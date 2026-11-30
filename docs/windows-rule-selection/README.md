@@ -28,3 +28,7 @@ python3 scripts/windows-rule-selection/select_rules.py --verify-archive hayabusa
 ```
 
 Rule provenance and attribution are available in the [pinned Hayabusa rule sources](https://github.com/Yamato-Security/hayabusa-rules/tree/fffbdd179c8c8c7554368c443f9ba2917877f108) and the [Detection Rule License](../../ttp-composite/windows/harness/RULE-LICENSE.md).
+
+## Behavior coverage
+
+[Coverage ledger](coverage.csv) joins each selected ID to its exact rule file, file hash, condition, authors and prospective behavior contract. Read the predicate in the [pinned upstream source](https://github.com/Yamato-Security/hayabusa-rules/tree/fffbdd179c8c8c7554368c443f9ba2917877f108) using the listed path. Six IDs already have four-language programs in the historical composite suite. Sixteen have new native fixture contracts. The remaining 34 have a rule-specific reason for event-only validation. These are implementation dispositions. A live result requires a verified behavior, attributable Sysmon capture, and a recorded Hayabusa decision for that exact rule ID. An offline event test contributes no runtime observations.
