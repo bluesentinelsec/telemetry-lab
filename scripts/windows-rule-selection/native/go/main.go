@@ -36,7 +36,7 @@ func perform(args []string) error {
 		}
 		return closeErr
 	default:
-		return fmt.Errorf("unknown operation")
+		return systemOperation(args[1], args[2], args[3])
 	}
 }
 

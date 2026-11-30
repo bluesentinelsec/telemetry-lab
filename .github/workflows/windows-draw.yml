@@ -47,9 +47,9 @@ jobs:
           probe="$PWD/draw-build/probe.exe"
           src=scripts/windows-rule-selection/native
           case "${{ matrix.runtime }}" in
-            ucrt|msvcrt) gcc -std=c11 -Wall -Wextra -Werror -O2 -municode "$src/c/main.c" -o "$probe" ;;
-            libstdcxx) clang++ -std=c++17 -stdlib=libstdc++ -O2 -municode "$src/cpp/main.cpp" -o "$probe" ;;
-            libcxx) clang++ -std=c++17 -stdlib=libc++ -O2 -municode "$src/cpp/main.cpp" -o "$probe" ;;
+            ucrt|msvcrt) gcc -std=c11 -Wall -Wextra -Werror -O2 -municode "$src/c/main.c" -lws2_32 -ladvapi32 -o "$probe" ;;
+            libstdcxx) clang++ -std=c++17 -stdlib=libstdc++ -O2 -municode "$src/cpp/main.cpp" -lws2_32 -ladvapi32 -o "$probe" ;;
+            libcxx) clang++ -std=c++17 -stdlib=libc++ -O2 -municode "$src/cpp/main.cpp" -lws2_32 -ladvapi32 -o "$probe" ;;
             go-cgo) (cd "$src/go" && CGO_ENABLED=1 CC=gcc go build -ldflags=-linkmode=external -o "$probe" .) ;;
             go-static) (cd "$src/go" && CGO_ENABLED=0 go build -o "$probe" .) ;;
           esac
@@ -62,11 +62,19 @@ jobs:
           rustup toolchain install 1.98.1 --profile minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           mkdir draw-build
-          rustc +1.98.1 -O -C target-feature=${{ matrix.runtime == 'rust-msvc-static' && '+crt-static' || '-crt-static' }} scripts/windows-rule-selection/native/rust/main.rs -o draw-build/probe.exe
+          $env:RUSTFLAGS = "-C target-feature=${{ matrix.runtime == 'rust-msvc-static' && '+crt-static' || '-crt-static' }}"
+          cargo +1.98.1 build --locked --release --manifest-path scripts/windows-rule-selection/native/rust/Cargo.toml --target-dir draw-target
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item draw-target/release/probe.exe draw-build/probe.exe
       - name: Verify runtime imports
         shell: pwsh
         run: |
           python -c "import sys; sys.path.insert(0,'ttp-composite/windows/harness'); from verify_programs import pe_imports,verify_imports; p='draw-build/probe.exe'; dlls=pe_imports(p); print(dlls); verify_imports(dlls,'${{ matrix.runtime }}',p)"
+      - name: Configure reserved local DNS fixtures on the disposable runner
+        shell: pwsh
+        run: |
+          Add-Content -Encoding ascii "$env:SystemRoot/System32/drivers/etc/hosts" "`n127.0.0.42 katz-panel.com.localhost _ldap.fixture.localhost"
+          Clear-DnsClientCache
       - name: Verify active and same-binary control receipts
         run: python scripts/windows-rule-selection/native/run_native.py --program draw-build/probe.exe --output draw-build/behavior.jsonl
       - if: always()
