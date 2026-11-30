@@ -32,3 +32,13 @@ Rule provenance and attribution are available in the [pinned Hayabusa rule sourc
 ## Behavior coverage
 
 [Coverage ledger](coverage.csv) joins each selected ID to its exact rule file, file hash, condition, authors and prospective behavior contract. Read the predicate in the [pinned upstream source](https://github.com/Yamato-Security/hayabusa-rules/tree/fffbdd179c8c8c7554368c443f9ba2917877f108) using the listed path. Six IDs already have four-language programs in the historical composite suite. Sixteen have new native fixture contracts. The remaining 34 have a rule-specific reason for event-only validation. These are implementation dispositions. A live result requires a verified behavior, attributable Sysmon capture, and a recorded Hayabusa decision for that exact rule ID. An offline event test contributes no runtime observations.
+
+## Offline detector validation
+
+[Paired event fixtures](replay.json) exercise each selected ID with one positive synthetic record and one control. Use the pinned Windows Hayabusa 4.1.0 distribution, with its binary, config and rules together. For a different operating system, place that platform's 4.1.0 executable beside the Windows distribution's config and rules. Run from the repository root.
+
+```sh
+python scripts/windows-rule-selection/replay.py --hayabusa /path/to/hayabusa --output replay-evidence
+```
+
+The verifier checks the 56 rule-file hashes, evaluates the synthetic records with the actual engine, and checks each exact rule ID and record number. It preserves its generated input, detector log, alerts and per-record decisions. Fixture field values are data supplied to the detector. They are never executed. A successful replay establishes a predicate match and control result, with no attribution to a runtime configuration.
