@@ -18,10 +18,8 @@ if ((Get-FileHash $hb).Hash -ne 'a9603a988b6a8360684dde95d9a65b1793e9415a6ee7cd8
 if ((Get-FileHash $profile).Hash -ne 'e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21') { throw 'Unexpected collection profile' }
 if ($exe.Contains("'")) {throw 'Apostrophe in probe path is unsupported for the event query'}
 $out = (New-Item -ItemType Directory -Path $Output).FullName
-& $sys -c | Out-File "$out/sensor.txt" -Encoding utf8
-if ($LASTEXITCODE) { throw 'Cannot inspect running Sysmon configuration' }
-# Sysmon prints the active config-file digest in its configuration dump.
-if ((Get-Content "$out/sensor.txt" -Raw) -notmatch (Get-FileHash $profile).Hash) { throw 'Running Sysmon profile mismatch' }
+& python "$PSScriptRoot/check_sensor.py" $sys $profile "$out/sensor.txt"
+if ($LASTEXITCODE) { throw 'Cannot verify running Sysmon configuration' }
 $low = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
 & python "$PSScriptRoot/run_native.py" --program $exe --output "$out/behavior.jsonl"
 $behaviorExit = $LASTEXITCODE
@@ -30,7 +28,12 @@ $high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
 $oldest = (Get-WinEvent -LogName $channel -Oldest -MaxEvents 1).RecordId
 if ($oldest -gt $low + 1) { throw 'Sensor log wrapped across the measurement window' }
 $window = "EventRecordID > $low and EventRecordID <= $high"
-$errors = @(Get-WinEvent -LogName $channel -FilterXPath "*[System[($window) and (EventID=255 or EventID=4 or EventID=16)]]" -ErrorAction SilentlyContinue)
+try {
+    $errors = @(Get-WinEvent -LogName $channel -FilterXPath "*[System[($window) and (EventID=255 or EventID=4 or EventID=16)]]" -ErrorAction Stop)
+} catch {
+    if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound,*') { throw }
+    $errors = @()
+}
 @{runtime=$Runtime;start_record=$low;end_record=$high;sensor_errors_or_changes=$errors.Count;
   behavior_exit=$behaviorExit;binary_sha256=(Get-FileHash $exe).Hash;
   sysmon_sha256=(Get-FileHash $sys).Hash;config_sha256=(Get-FileHash $profile).Hash;
