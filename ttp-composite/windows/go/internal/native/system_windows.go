@@ -132,11 +132,26 @@ func systemOperation(op, arg, value string) error {
 			}
 		}
 		return errors.New("missing IPv4 result")
-	case "library":
-		handle, err := syscall.LoadLibrary(filepath.Join(system32, "vss_ps.dll"))
+	case "library", "image_fixture":
+		pathName := filepath.Join(system32, "vss_ps.dll")
+		flags := uintptr(0x800) // LOAD_LIBRARY_SEARCH_SYSTEM32
+		if op == "image_fixture" {
+			absolute, err := filepath.Abs("ShellChromeAPI.dll")
+			if err != nil {
+				return err
+			}
+			pathName = absolute
+			flags = 1 // DONT_RESOLVE_DLL_REFERENCES
+		}
+		name, err := syscall.UTF16PtrFromString(pathName)
 		if err != nil {
 			return err
 		}
+		value, _, err := kernel.NewProc("LoadLibraryExW").Call(uintptr(unsafe.Pointer(name)), 0, flags)
+		if value == 0 {
+			return err
+		}
+		handle := syscall.Handle(value)
 		defer syscall.FreeLibrary(handle)
 		var path [260]uint16
 		n, _, err := kernel.NewProc("GetModuleFileNameW").Call(uintptr(handle), uintptr(unsafe.Pointer(&path[0])), uintptr(len(path)))
