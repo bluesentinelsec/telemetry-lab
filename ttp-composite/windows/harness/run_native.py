@@ -12,11 +12,12 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 
+from actor_cases import ACTOR_NAMES, CHILD_CASES, check_actor, stage_actor
 from system_cases import SYSTEM, check_system
 
 SELECTION = Path(__file__).with_name("selection.json")
-CALENDAR = {"future_dated_fixture"}
-CHILDREN = {"defaultpack_child", "local_identity", "mof_syntax", "teams_storage_marker"}
+CALENDAR = {"future_dated_fixture", "dns_timestamp"}
+CHILDREN = CHILD_CASES | {"defaultpack_child", "local_identity", "mof_syntax", "teams_storage_marker"}
 FILES = {
     "stream_provenance": "carrier.ps1:Zone.Identifier",
     "pe_file": "copy.exe",
@@ -40,7 +41,8 @@ def digest(path):
 
 def execute(program, mode, operation, source, target, work, receipt):
     receipt.update(start_utc=utc_now(), executable=str(program), executable_sha256=digest(program))
-    with subprocess.Popen([str(program), mode, str(source), str(target)], cwd=work,
+    mode_arg = "-verb:sync" if operation == "deployment_child" and mode == "active" else mode
+    with subprocess.Popen([str(program), mode_arg, str(source), str(target)], cwd=work,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
         receipt["pid"] = process.pid
         try:
@@ -173,6 +175,9 @@ def main():
                     raise ValueError("Staged executable digest mismatch")
                 with ExitStack() as stack:
                     work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+                    if case in ACTOR_NAMES:
+                        program = stage_actor(program, case, stack)
+                        receipt["actor_image"] = str(program)
                     if case in CALENDAR:
                         target = work / "calendar-fixture.txt"
                         if target.exists():
@@ -185,6 +190,8 @@ def main():
                             raise ValueError("NTFS creation time differs from the calendar fixture contract")
                     elif case in SYSTEM:
                         check_system(case, mode, program, stack, work, receipt, execute)
+                    elif case in CHILD_CASES:
+                        check_actor(case, mode, program, stack, work, receipt, execute)
                     elif case in CHILDREN:
                         check_child(case, mode, program, work, receipt)
                     else:
