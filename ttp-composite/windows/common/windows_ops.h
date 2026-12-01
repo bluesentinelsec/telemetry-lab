@@ -73,6 +73,14 @@ static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t
         const wchar_t *arguments[] = {L"reg.exe", L"add", arg, L"/v", L"ImagePath", L"/t", L"REG_SZ", L"/d", L"TelemetryFixture", L"/f", NULL};
         return fixed_child(L"reg.exe", arguments);
     }
+    if (wcscmp(op, L"classes_marker") == 0) {
+        if (wcslen(arg) != 32 || wcsspn(arg, L"0123456789abcdef") != 32) return 2;
+        wchar_t key[96];
+        if (FAILED(StringCchPrintfW(key, 96, L"HKCR\\ms-msdt\\TelemetryLab-%ls", arg))) return 1;
+        const wchar_t *arguments[] = {L"reg.exe", L"add", key, L"/v", L"TelemetryMarker",
+                                      L"/t", L"REG_SZ", L"/d", L"TelemetryFixture", L"/f", NULL};
+        return fixed_child(L"reg.exe", arguments);
+    }
     if (wcscmp(op, L"help_marker") == 0) {
         const wchar_t *prefix = L"HKLM\\SOFTWARE\\Microsoft\\HTMLHelp\\data-TelemetryLab-";
         if (wcsncmp(arg, prefix, wcslen(prefix)) != 0) return 2;
@@ -117,12 +125,13 @@ static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t
         WSACleanup();
         return rc != 0;
     }
-    if (wcscmp(op, L"library") == 0 || wcscmp(op, L"image_fixture") == 0) {
+    if (wcscmp(op, L"library") == 0 || wcscmp(op, L"image_fixture") == 0 || wcscmp(op, L"component_image") == 0) {
         WCHAR absolute[MAX_PATH];
         const wchar_t *name = L"vss_ps.dll";
         DWORD flags = LOAD_LIBRARY_SEARCH_SYSTEM32;
-        if (wcscmp(op, L"image_fixture") == 0) {
-            DWORD length = GetFullPathNameW(L"ShellChromeAPI.dll", MAX_PATH, absolute, NULL);
+        if (wcscmp(op, L"library") != 0) {
+            const wchar_t *basename = wcscmp(op, L"component_image") == 0 ? L"component-image-fixture.dll" : L"ShellChromeAPI.dll";
+            DWORD length = GetFullPathNameW(basename, MAX_PATH, absolute, NULL);
             if (!length || length >= MAX_PATH) return 1;
             name = absolute;
             flags = DONT_RESOLVE_DLL_REFERENCES;

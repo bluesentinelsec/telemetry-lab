@@ -18,7 +18,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -107,9 +107,10 @@ def check_system(case, mode, program, stack, work, receipt, execute):
         if ready.exists() != active or actual != (challenge if active else None):
             raise ValueError("Pipe readback differs from behavior contract")
         return
-    if case == "image_name_fixture":
-        original = Path(os.environ["SystemRoot"]) / "System32" / "version.dll"
-        image = work / "ShellChromeAPI.dll"
+    if case in {"image_name_fixture", "component_image"}:
+        installed, basename = ("comsvcs.dll", "component-image-fixture.dll") if case == "component_image" else ("version.dll", "ShellChromeAPI.dll")
+        original = Path(os.environ["SystemRoot"]) / "System32" / installed
+        image = work / basename
         shutil.copyfile(original, image)
         expected_digest = hashlib.sha256(original.read_bytes()).hexdigest()
         if hashlib.sha256(image.read_bytes()).hexdigest() != expected_digest:
