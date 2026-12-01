@@ -220,6 +220,17 @@
       "sha256": "1296f28508989234ec982ccf20043bdcde0abfbdf1dc5b1fee501e08c55d7acf",
       "authors": "frack113",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/registry/registry_set/registry_set_office_outlook_security_settings.yml"
+    },
+    {
+      "case_id": "future_dated_fixture",
+      "title": "File Creation Date Changed to Another Year",
+      "rule_id": "1117f7b2-3f59-682b-ad07-081d44ae5ddb",
+      "family": "Timestamp change",
+      "behavior": "Create a new, exclusively owned, fixed-name calendar fixture and assign its creation time to January 1, 2031 UTC. Independently read the NTFS creation time; the same-binary control leaves the file absent.",
+      "path": "sigma/sysmon/threat-hunting/file/file_change/file_change_win_date_changed_to_another_year.yml",
+      "sha256": "c793bb81ff4b9ede74efca3a167d991a3fd93424cef6cd56f52c3830929d213b",
+      "authors": "frack113, Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/threat-hunting/file/file_change/file_change_win_date_changed_to_another_year.yml"
     }
   ]
 }
