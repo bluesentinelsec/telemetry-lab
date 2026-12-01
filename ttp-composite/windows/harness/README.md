@@ -17,3 +17,10 @@ The optional CDK context `-c keepassTargetFixture=true` builds a lab-owned inert
 `KeePass.exe` on the qualification host using the Windows .NET Framework compiler.
 The fixture records source and executable hashes. Its identity-only self-check
 does not produce a remote-thread event and supplies no result for the selected rule.
+
+The amended Office network case uses one CDK-provisioned, lab-owned `Excel.exe`.
+The Windows host compiles it once from the fixture source and records its digest.
+Each language parent starts that same child. The child performs the TCP challenge
+exchange with the lab listener. Attribute the connection to the shared fixture
+and interpret runtime differences only at the parent-launch layer. The fixture
+is built solely for this test and contains no Microsoft Office application code.

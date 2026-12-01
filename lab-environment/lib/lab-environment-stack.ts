@@ -3,6 +3,7 @@ import { Construct } from 'constructs';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -422,6 +423,24 @@ export class LabEnvironmentStack extends cdk.Stack {
         requireImdsv2: true,
       });
       if (clientAddress) {
+        // Use the same source and installer as native Windows CI. The association
+        // provisions one socket-owning actor even when multiple runtime builds run.
+        const excelFiles = ['ExcelFixture.cs', 'install.ps1'];
+        const excelDir = 'C:\\lab\\fixtures\\excel-source';
+        const installExcel = [
+          "$ErrorActionPreference = 'Stop'",
+          `[void][IO.Directory]::CreateDirectory('${excelDir}')`,
+          ...excelFiles.map(filename => {
+            const content = fs.readFileSync(path.join(__dirname, '../scripts/excel-network', filename)).toString('base64');
+            return `[IO.File]::WriteAllBytes('${excelDir}\\${filename}', [Convert]::FromBase64String('${content}'))`;
+          }),
+          `& '${excelDir}\\install.ps1' -SourceFile '${excelDir}\\ExcelFixture.cs'`,
+        ];
+        new ssm.CfnAssociation(this, 'InstallExcelNetworkFixture', {
+          name: 'AWS-RunPowerShellScript',
+          targets: [{key: 'InstanceIds', values: [windows.instanceId]}],
+          parameters: {commands: installExcel},
+        });
         new ec2.CfnEIPAssociation(this, 'FixtureClientAssociation', {
           instanceId: windows.instanceId, allocationId: clientAddress.attrAllocationId,
         });
