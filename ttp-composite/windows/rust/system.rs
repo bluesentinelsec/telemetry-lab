@@ -69,13 +69,17 @@ pub fn perform(op: &OsStr, arg: &OsStr, value: &OsStr) -> io::Result<()> {
         println!("{}", addr.ip());
         return Ok(());
     }
-    if op == "library" {
-        unsafe {
-            let module = LoadLibraryExW(
-                wide(OsStr::new("vss_ps.dll")).as_ptr(),
-                ptr::null_mut(),
+    if op == "library" || op == "image_fixture" {
+        let (name, flags) = if op == "image_fixture" {
+            (std::env::current_dir()?.join("ShellChromeAPI.dll"), 1) // DONT_RESOLVE_DLL_REFERENCES
+        } else {
+            (
+                std::path::PathBuf::from("vss_ps.dll"),
                 LOAD_LIBRARY_SEARCH_SYSTEM32,
-            );
+            )
+        };
+        unsafe {
+            let module = LoadLibraryExW(wide(name.as_os_str()).as_ptr(), ptr::null_mut(), flags);
             if module.is_null() {
                 return Err(io::Error::last_os_error());
             }
