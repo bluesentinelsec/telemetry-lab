@@ -54,6 +54,7 @@ jobs:
           Clear-DnsClientCache
           New-Item -Type Directory -Force C:/Temp | Out-Null
           Copy-Item composite-dist/coverage C:/Temp/probes -Recurse
+          $env:TELEMETRY_CI_LOCAL_ECHO = '1'
           python ttp-composite/windows/harness/run_native.py --programs C:/Temp/probes --output behavior.jsonl
       - if: always()
         uses: actions/upload-artifact@v7
