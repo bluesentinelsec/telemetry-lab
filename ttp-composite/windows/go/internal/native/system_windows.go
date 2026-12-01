@@ -4,10 +4,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -84,6 +86,28 @@ func systemOperation(op, arg, value string) error {
 		return err
 	}
 	switch op {
+	case "echo8080":
+		ip := net.ParseIP(arg)
+		if ip == nil || ip.To4() == nil || len(value) != 24 {
+			return errors.New("invalid fixture arguments")
+		}
+		conn, err := net.DialTimeout("tcp4", net.JoinHostPort(ip.String(), "8080"), 5*time.Second)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(conn, value); err != nil {
+			return err
+		}
+		var reply [24]byte
+		if _, err := io.ReadFull(conn, reply[:]); err != nil {
+			return err
+		}
+		fmt.Println(string(reply[:]))
+		return nil
 	case "calendar":
 		file, err := os.OpenFile("calendar-fixture.txt", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {

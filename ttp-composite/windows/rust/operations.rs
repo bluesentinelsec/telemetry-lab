@@ -34,6 +34,24 @@ fn perform(op: &str) -> io::Result<()> {
             Err(io::Error::other("child process failed"))
         };
     }
+    if op == "echo8080" {
+        use std::io::{Read, Write};
+        use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+        use std::time::Duration;
+        let address: Ipv4Addr = args[1].to_str().and_then(|s| s.parse().ok())
+            .ok_or_else(|| io::Error::other("invalid fixture address"))?;
+        let nonce = args[2].to_str().filter(|s| s.len() == 24 && s.is_ascii())
+            .ok_or_else(|| io::Error::other("invalid nonce"))?;
+        let timeout = Duration::from_secs(5);
+        let mut stream = TcpStream::connect_timeout(&SocketAddr::from((address, 8080)), timeout)?;
+        stream.set_read_timeout(Some(timeout))?;
+        stream.set_write_timeout(Some(timeout))?;
+        stream.write_all(nonce.as_bytes())?;
+        let mut response = [0u8; 24];
+        stream.read_exact(&mut response)?;
+        println!("{}", std::str::from_utf8(&response).map_err(io::Error::other)?);
+        return Ok(());
+    }
     if op == "calendar" {
         use std::os::windows::fs::FileTimesExt;
         use std::time::{Duration, UNIX_EPOCH};
