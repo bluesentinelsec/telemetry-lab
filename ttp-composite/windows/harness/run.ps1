@@ -1,0 +1,80 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Programs,
+    [Parameter(Mandatory)][string]$Output,
+    [string[]]$Cases, [string[]]$Modes = @('control','active'), [string]$PlanFile,
+    [string]$Hayabusa, [string]$Sysmon = 'C:\lab\sysmon\Sysmon64.exe',
+    [string]$Profile = 'C:\lab\sysmon\config.xml', [switch]$ReturnBehaviorFailures
+)
+$ErrorActionPreference = 'Stop'
+$channel = 'Microsoft-Windows-Sysmon/Operational'
+$catalog = Get-Content "$PSScriptRoot/selection.json" -Raw | ConvertFrom-Json
+if (!$Hayabusa) {
+    $Hayabusa = (Get-ChildItem 'C:\lab\hayabusa' -Recurse -Filter 'hayabusa-*-win-x64.exe' | Select-Object -First 1).FullName
+}
+$hb = (Resolve-Path $Hayabusa).Path
+if ((Get-FileHash $hb).Hash -ne $catalog.provenance.executable_sha256) { throw 'Hayabusa binary mismatch' }
+if ((Get-FileHash $Sysmon).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') { throw 'Sysmon binary mismatch' }
+if ((Get-FileHash $Profile).Hash -ne 'e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21') { throw 'Collection profile mismatch' }
+$ruleRoot = Join-Path (Split-Path $hb) 'rules'
+foreach ($case in $catalog.candidates) {
+    if ((Get-FileHash (Join-Path $ruleRoot $case.path)).Hash -ne $case.sha256) {throw "Rule digest mismatch for $($case.rule_id)"}
+}
+$out = (New-Item -ItemType Directory -Path $Output).FullName
+& python "$PSScriptRoot/check_sensor.py" $Sysmon $Profile "$out/sensor.txt"
+if ($LASTEXITCODE) {throw 'Running sensor configuration differs'}
+if (!$Cases) {$Cases = @($catalog.candidates.case_id)}
+$slots = if ($PlanFile) {Get-Content $PlanFile -Raw | ConvertFrom-Json} else {
+    foreach ($case in $Cases) {foreach ($mode in $Modes) {@{case_id=$case;mode=$mode}}}
+}
+ConvertTo-Json -InputObject @($slots) | Set-Content "$out/slots.json" -Encoding UTF8
+@{slots=@($slots);expected_attempts=@($slots).Count} | ConvertTo-Json -Depth 5 | Set-Content "$out/run-plan.json" -Encoding UTF8
+$stage = "C:\Temp\TelemetryLab-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Force -Path 'C:\Temp' | Out-Null
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+    Copy-Item "$Programs/*" $stage
+    $build = Get-Content "$stage/build-manifest.json" -Raw | ConvertFrom-Json
+    foreach ($dll in $build.dependent_dlls) {
+        if ((Get-FileHash "$stage/$($dll.name)").Hash -ne $dll.sha256) {throw 'Staged runtime DLL mismatch'}
+    }
+    $low = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
+    & python "$PSScriptRoot/run_native.py" --programs $stage --plan "$out/slots.json" --output "$out/behavior.jsonl"
+    $nativeExit = $LASTEXITCODE
+    $attempts = @(Get-Content "$out/behavior.jsonl" -Encoding UTF8 | ForEach-Object {
+        $r = $_ | ConvertFrom-Json
+        $r | Add-Member -NotePropertyName process -NotePropertyValue @{pid=$r.pid;start_utc=$r.start_utc;end_utc=$r.end_utc}
+        $r | Add-Member -NotePropertyName staged_sha256 -NotePropertyValue $r.executable_sha256
+        $r
+    })
+    ConvertTo-Json -InputObject $attempts -Depth 6 | Set-Content "$out/attempts.json" -Encoding UTF8
+    Start-Sleep -Seconds 6
+    $high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
+    & wevtutil epl $channel "$out/events.evtx" "/q:*[System[EventRecordID > $low and EventRecordID <= $high]]"
+    if ($LASTEXITCODE) {throw 'Sysmon event export failed'}
+    $events = @(Get-WinEvent -Path "$out/events.evtx" -Oldest | ForEach-Object {
+        $event = $_
+        $xml = [xml]$event.ToXml()
+        $fields = @{}
+        foreach ($f in $xml.Event.EventData.Data) {
+            if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','ParentProcessGuid','ProcessGuid') {
+                $fields[$f.Name] = [string]$f.'#text'
+            }
+        }
+        @{event_id=$event.Id;record_id=$event.RecordId;time_utc=$event.TimeCreated.ToUniversalTime().ToString('o');fields=$fields}
+    })
+    ConvertTo-Json -InputObject $events -Depth 5 -Compress | Set-Content "$out/events.json" -Encoding UTF8
+    $first = (Get-WinEvent -LogName $channel -MaxEvents 1 -Oldest).RecordId
+    @{start_record=$low;end_record=$high;log_overwritten=($first -gt $low+1);sysmon_service=(Get-Service Sysmon64).Status.ToString();
+      error_events=@($events | Where-Object {$_.event_id -in 4,16,255})} | ConvertTo-Json -Depth 6 | Set-Content "$out/health.json" -Encoding UTF8
+    Copy-Item "$stage/build-manifest.json" $out
+    @{runtime=$build.runtime;os_build=[Environment]::OSVersion.Version.ToString();sysmon_sha256=(Get-FileHash $Sysmon).Hash;
+      config_sha256=(Get-FileHash $Profile).Hash;hayabusa_sha256=(Get-FileHash $hb).Hash} | ConvertTo-Json | Set-Content "$out/inventory.json" -Encoding UTF8
+    Push-Location (Split-Path $hb)
+    try {
+        & $hb dfir-timeline -f "$out/events.evtx" -o "$out/alerts.csv" -m low -p all-field-info --no-wizard > "$out/detector.log"
+        [IO.File]::WriteAllText("$out/detector-exit.txt", [string]$LASTEXITCODE)
+        if ($LASTEXITCODE) {throw 'Hayabusa evaluation failed'}
+    } finally {Pop-Location}
+    if ($nativeExit -and !$ReturnBehaviorFailures) {throw 'Native behavior failures recorded'}
+} finally {Remove-Item $stage -Recurse -Force}

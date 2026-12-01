@@ -11,5 +11,215 @@
     },
     "inventory_sha256": "ada9f35a9e2c179f05f84f842fe73f01d1e45f64f171b3328eb218c82f564035"
   },
-  "candidates": []
+  "candidates": [
+    {
+      "case_id": "stream_provenance",
+      "rule_id": "75138d9b-4f78-c928-ba2b-2f39c83b292a",
+      "title": "Unusual File Download From File Sharing Websites - File Stream",
+      "family": "Alternate stream",
+      "behavior": "Create an inert script-named carrier and write provenance text to its Zone.Identifier stream. Read the stream back independently.",
+      "path": "sigma/sysmon/create_stream_hash/create_stream_hash_file_sharing_domains_download_unusual_extension.yml",
+      "sha256": "0180175fc1c13f6211fabde657ee417be2256b744c05862992c899f7137559e2",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_stream_hash/create_stream_hash_file_sharing_domains_download_unusual_extension.yml"
+    },
+    {
+      "case_id": "dns_indicator",
+      "rule_id": "f6e9bad0-ca90-6f1c-c07d-c1b7b0e71d6c",
+      "title": "DNS Query To Katz Stealer Domains",
+      "family": "DNS",
+      "behavior": "Resolve an indicator-shaped subdomain of localhost using the Windows resolver and verify the loopback answer.",
+      "path": "sigma/sysmon/emerging-threats/2025/Malware/Katz-Stealer/dns_query_win_katz_stealer_domain.yml",
+      "sha256": "4c99d79e5e27282c9432649b24a904444034b92b985230e10c7b066d971e3be6",
+      "authors": "Swachchhanda Shrawan Poudel (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2025/Malware/Katz-Stealer/dns_query_win_katz_stealer_domain.yml"
+    },
+    {
+      "case_id": "dns_directory",
+      "rule_id": "2701ad60-af1a-a2fc-c2ff-fea10af75a0b",
+      "title": "DNS Server Discovery Via LDAP Query",
+      "family": "DNS",
+      "behavior": "Resolve an _ldap-prefixed local test name and verify the loopback answer. This exercises the name predicate only.",
+      "path": "sigma/sysmon/dns_query/dns_query_win_dns_server_discovery_via_ldap_query.yml",
+      "sha256": "e67e68d86307e2896785a1e2203a5b30276fdef315c5a609e7f88a13efd63d4d",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/dns_query/dns_query_win_dns_server_discovery_via_ldap_query.yml"
+    },
+    {
+      "case_id": "pe_file",
+      "rule_id": "637b003b-0264-fc60-1767-d6a688a5e302",
+      "title": "Sysmon File Executable Creation Detected",
+      "family": "Executable detection",
+      "behavior": "Copy a benign PE into a fresh directory and compare its bytes. Event 29 is outside the explicitly enabled profile.",
+      "path": "sigma/sysmon/sysmon/sysmon_file_executable_detected.yml",
+      "sha256": "52d02ea08ad9ac13dd8422dc23dcccd1c0f8ce4f07b497c2c14fb590efbd6db4",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/sysmon/sysmon_file_executable_detected.yml"
+    },
+    {
+      "case_id": "pe_directive",
+      "rule_id": "f12a81df-f0e4-022e-19bc-611939b04b6b",
+      "title": "Potentially Suspicious Self Extraction Directive File Created",
+      "family": "Executable detection",
+      "behavior": "Copy the same benign PE to a .sed filename and compare its bytes. Event 29 is outside the explicitly enabled profile.",
+      "path": "sigma/sysmon/file/file_executable_detected/file_executable_detected_win_susp_embeded_sed_file.yml",
+      "sha256": "b1eb86d9b88fbbe163dd7e7fafb1a482fb78372b4caf476cbb9ae89a8f1e48b3",
+      "authors": "Joseliyo Sanchez, @Joseliyo_Jstnk",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_executable_detected/file_executable_detected_win_susp_embeded_sed_file.yml"
+    },
+    {
+      "case_id": "hive_filename",
+      "rule_id": "e1d639f3-4c34-c242-084c-e65391d5888a",
+      "title": "Registry Hive File Staged Outside Standard User Profile Path",
+      "family": "File creation",
+      "behavior": "Write fixture bytes under an owned NTUSER.DAT filename and verify content. The file contains no user hive data.",
+      "path": "sigma/sysmon/file/file_event/file_event_win_susp_registry_hive_file_creation.yml",
+      "sha256": "b837209db0d672f50e405b47025527972f2a485a8f6f7b73418cbe1348f64277",
+      "authors": "Swachchhanda Shrawan Poudel (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_event/file_event_win_susp_registry_hive_file_creation.yml"
+    },
+    {
+      "case_id": "update_filename",
+      "rule_id": "92eb9d11-401e-4a2c-9cf9-3caab548c9ba",
+      "title": "Goofy Guineapig Backdoor IOC",
+      "family": "File creation",
+      "behavior": "Create an inert config.dat only in an exclusively reserved, previously absent fixed directory. Verify contents and refuse collisions.",
+      "path": "sigma/sysmon/emerging-threats/2021/Malware/Goofy-Guineapig/file_event_win_malware_goofy_guineapig_file_indicators.yml",
+      "sha256": "59bccddca76a8772e55a9e6e4ad233fd64d862d6736772a0bedba13b5676a474",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2021/Malware/Goofy-Guineapig/file_event_win_malware_goofy_guineapig_file_indicators.yml"
+    },
+    {
+      "case_id": "module_file",
+      "rule_id": "103362bb-15b7-3bed-7f8c-fd7a15fe31f4",
+      "title": "PowerShell Module File Created By Non-PowerShell Process",
+      "family": "File creation",
+      "behavior": "Write an inert PowerShell module into a fixture directory matching the module hierarchy and verify the file bytes.",
+      "path": "sigma/sysmon/file/file_event/file_event_win_powershell_module_uncommon_creation.yml",
+      "sha256": "839bc7b4638f830cd55af4e2ec9b22797a47dbd2f78923c3426a76f2bef387a4",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_event/file_event_win_powershell_module_uncommon_creation.yml"
+    },
+    {
+      "case_id": "support_filename",
+      "rule_id": "d95a89f6-c6bd-bcdc-f4d8-49282a6f31e0",
+      "title": "GoToAssist Temporary Installation Artefact",
+      "family": "File creation",
+      "behavior": "Create inert text under the specified support-tool path fragment and verify bytes.",
+      "path": "sigma/sysmon/file/file_event/file_event_win_gotoopener_artefact.yml",
+      "sha256": "812bf915cf0d77f9fb65257529c6bf70dc968114fcf1f9dce84c15996e73328a",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_event/file_event_win_gotoopener_artefact.yml"
+    },
+    {
+      "case_id": "appdata_filename",
+      "rule_id": "38fe3d3a-d397-ce42-ba3b-df0756a71d38",
+      "title": "Suspicious File Creation In Uncommon AppData Folder",
+      "family": "File creation",
+      "behavior": "Create an inert script-named file under a unique nonstandard AppData child and verify bytes.",
+      "path": "sigma/sysmon/file/file_event/file_event_win_new_files_in_uncommon_appdata_folder.yml",
+      "sha256": "82bdac3be6e8dc990871a162f2f1464db009380e5263885aca38353eed59a2fb",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_event/file_event_win_new_files_in_uncommon_appdata_folder.yml"
+    },
+    {
+      "case_id": "delete_log",
+      "rule_id": "8984fd15-594d-6d0d-fca6-2e1bebbab4dd",
+      "title": "TeamViewer Log File Deleted",
+      "family": "File deletion",
+      "behavior": "Remove a pre-seeded fixture log in an owned directory. Verify its initial content and final absence.",
+      "path": "sigma/sysmon/file/file_delete/file_delete_win_delete_teamviewer_logs.yml",
+      "sha256": "bd3c0e002cc00737d8fa58a9ddb37d8941ce5e28b7508051e0f1125fe174b527",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_delete/file_delete_win_delete_teamviewer_logs.yml"
+    },
+    {
+      "case_id": "system_library",
+      "rule_id": "6c8b96f5-59cc-95e3-15cb-985b55ea28a1",
+      "title": "Suspicious Volume Shadow Copy VSS_PS.dll Load",
+      "family": "Image load",
+      "behavior": "Load the system copy of vss_ps.dll by absolute system path and corroborate the loaded module path.",
+      "path": "sigma/sysmon/image_load/image_load_dll_vss_ps_susp_load.yml",
+      "sha256": "9bc3443eaa46d81422a85f2a5e6223f0dc27b3afbb83a845afebf7f5b00178c9",
+      "authors": "Markus Neis, @markus_neis",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/image_load/image_load_dll_vss_ps_susp_load.yml"
+    },
+    {
+      "case_id": "pipe_service",
+      "rule_id": "0c8c3136-fdc8-792c-0323-898d9ad7ea40",
+      "title": "PsExec Default Named Pipe",
+      "family": "Named pipe",
+      "behavior": "Create the fixed local pipe with first-instance exclusivity; verify a challenge received by a separate client.",
+      "path": "sigma/sysmon/threat-hunting/pipe_created/pipe_created_sysinternals_psexec_default_pipe.yml",
+      "sha256": "2378aa56fdff8b158cbde2ebc26373dc6bfbb2e7fd32a69dca576adec21e7887",
+      "authors": "Thomas Patzke",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/threat-hunting/pipe_created/pipe_created_sysinternals_psexec_default_pipe.yml"
+    },
+    {
+      "case_id": "pipe_indicator",
+      "rule_id": "b9911007-039a-4ec4-e8b2-eb5af8094ef4",
+      "title": "RedSun - Named Pipe Created",
+      "family": "Named pipe",
+      "behavior": "Create the fixed local pipe with first-instance exclusivity; verify a challenge received by a separate client.",
+      "path": "sigma/sysmon/emerging-threats/2026/Exploits/RedSun/pipe_created_win_exploit_redsun_named_pipe.yml",
+      "sha256": "89cadb7e0d30b83701764668d42ec50dda1ae4ab024142da14860856be92959a",
+      "authors": "Swachchhanda Shrawan Poudel (Nextron Systems), @unresolvedhost",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2026/Exploits/RedSun/pipe_created_win_exploit_redsun_named_pipe.yml"
+    },
+    {
+      "case_id": "local_identity",
+      "rule_id": "4fa70927-1d1a-8d72-74b9-1ac6902d8e46",
+      "title": "Potential CobaltStrike Process Patterns",
+      "family": "Process creation",
+      "behavior": "Launch the system command interpreter to query the local user identity. Compare child output with the independently queried current account.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_hktl_cobaltstrike_process_patterns.yml",
+      "sha256": "14b185262de31d66ed191baddb67b3cd78e8d615d95acb83fac955b9413b0ed0",
+      "authors": "Florian Roth (Nextron Systems), Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_hktl_cobaltstrike_process_patterns.yml"
+    },
+    {
+      "case_id": "mof_syntax",
+      "rule_id": "556448b9-4aa4-64bc-02b1-406fcb3f27e0",
+      "title": "Potentially Suspicious Mofcomp Execution",
+      "family": "Process creation",
+      "behavior": "Launch the installed MOF compiler in syntax-check mode on an owned, valid class declaration, verify the compiler reports a successful parse.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_mofcomp_execution.yml",
+      "sha256": "49844b5347452f1c26caf75640bda75393485156b96c59b8b6df48ea866253c0",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_mofcomp_execution.yml"
+    },
+    {
+      "case_id": "registry_display",
+      "rule_id": "ce6bf61e-b708-a6e9-b5e9-ca5cfad5a396",
+      "title": "Registry Hide Function from User",
+      "family": "Registry",
+      "behavior": "Write and read back a DWORD in a private HKCU fixture key matching the rule suffix.",
+      "path": "sigma/sysmon/registry/registry_set/registry_set_hide_function_user.yml",
+      "sha256": "fb7e09c553cd7bce438c55b08b3fec5e7f354cd69929b94f5d48b1ae728a3f85",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/registry/registry_set/registry_set_hide_function_user.yml"
+    },
+    {
+      "case_id": "registry_ime",
+      "rule_id": "bba5b2da-b87f-bf9d-400f-4250ea169e31",
+      "title": "Suspicious Path In Keyboard Layout IME File Registry Value",
+      "family": "Registry",
+      "behavior": "Write and read back an inert path string in a private HKCU fixture key matching the rule fragments.",
+      "path": "sigma/sysmon/registry/registry_set/registry_set_ime_suspicious_paths.yml",
+      "sha256": "ce0e79646becfe586be8102aeda9d7347015eafe4bd9d0171d8ad3f53dea68a1",
+      "authors": "X__Junior (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/registry/registry_set/registry_set_ime_suspicious_paths.yml"
+    },
+    {
+      "case_id": "registry_outlook",
+      "rule_id": "274d29f4-4665-62d0-12a9-e2bd25d2d7c6",
+      "title": "Outlook Security Settings Updated - Registry",
+      "family": "Registry",
+      "behavior": "Write and read back an inert value under a private HKCU fixture key matching the rule fragments.",
+      "path": "sigma/sysmon/registry/registry_set/registry_set_office_outlook_security_settings.yml",
+      "sha256": "1296f28508989234ec982ccf20043bdcde0abfbdf1dc5b1fee501e08c55d7acf",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/registry/registry_set/registry_set_office_outlook_security_settings.yml"
+    }
+  ]
 }

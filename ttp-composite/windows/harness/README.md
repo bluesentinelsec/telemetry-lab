@@ -1,5 +1,7 @@
-# Windows composite cohort
+# Native Windows rule tests
 
-The active cohort follows the [frozen 56-rule draw](../../../docs/windows-rule-selection/selected.csv). Each measured case must have a native implementation and independent behavior verification.
+The draw contains 56 distinct rule IDs. The disposition and behavior contract for every ID are in `docs/windows-rule-selection/native-scope.csv`. An unimplemented ID has no executable and produces no detection outcome. Each implemented rule has one standalone program per supported language. Each runtime build uses the same executable for its active and control attempts.
 
-The original purposive selection and its qualification records are historical. See the [archived catalog](../../../docs/coverage-expansion/validation/historical-windows-selection.json). A distinct checkout of commit `60dad863` reproduces the corresponding source tree.
+On a disposable Windows host, map both `katz-panel.com.localhost` and `_ldap.fixture.localhost` to `127.0.0.42` in the hosts file. Use the English Windows Server 2025 image, the repository Sysmon profile and the pinned Hayabusa distribution identified in selection.json. The host needs Python 3.12. From PowerShell, invoke `./run.ps1 -Programs <compiled-coverage-directory> -Output <new-evidence-directory>` and then `python analyze.py <evidence-directory>`. Inspect the qualification rows for completed operations, valid misses, invalid observations and control results. The analyzer's CLI exits nonzero for valid misses as well as invalid observations.
+
+The measured program performs each operation. The Python harness prepares uniquely owned fixtures and checks readback. The PowerShell collector retains real Sysmon events and Hayabusa output and stages binaries under C:\Temp for the process-parent rule. A collision with a fixed fixture path is an invalid attempt.

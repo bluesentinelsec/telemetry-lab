@@ -123,10 +123,9 @@ def verify(directory, runtime, objdump='objdump', compiler='gcc'):
         if data[:2]!=b'MZ':raise ValueError(f'{case}: not a PE executable')
         imports=pe_imports(p,objdump)
         verify_imports(imports,runtime,case)
-        # Each executable embeds its sole fixed case ID; no unrelated case IDs.
-        terminator='\n' if runtime in ('go-cgo','go-static') or rust_metadata else '\0'
-        markers={c for c in cases if ('COMPOSITE_CASE '+c+terminator).encode() in data}
-        if markers != {case}:raise ValueError(f'{case}: incorrect case markers {markers}')
+        reported = subprocess.check_output([str(p.resolve()), '--id'], text=True, timeout=10).strip()
+        if reported != case:
+            raise ValueError(f'{case}: standalone executable reported {reported!r}')
         entry=dict(case_id=case,sha256=hashlib.sha256(data).hexdigest(),imports=imports)
         if runtime in ('go-cgo','go-static'):
             info=subprocess.check_output(['go','version','-m',str(p)],text=True)

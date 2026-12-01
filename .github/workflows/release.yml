@@ -59,7 +59,7 @@ jobs:
           # The primitive/tool workflows deposit their per-config artifacts, and
           # build-composites deposits the composite-<config> artifacts, all into
           # the same components/ dir; assemble-release.sh keys them apart by name.
-          for wf in build-c build-cpp build-go build-rust build-composites build-tmon build-tmon-windows build-tap; do
+          for wf in build-c build-cpp build-go build-rust build-composites windows-native build-tmon build-tmon-windows build-tap; do
             rid=$(gh run list --workflow "$wf.yml" --branch main --status success \
                     --limit 1 --json databaseId -q '.[0].databaseId')
             [ -n "$rid" ] || { echo "::error::no green main run for $wf.yml"; exit 1; }

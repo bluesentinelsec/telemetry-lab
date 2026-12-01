@@ -1,0 +1,62 @@
+name: Build Windows native composites
+on:
+  push:
+    branches: [main]
+    paths: ['ttp-composite/windows/**', '.github/workflows/windows-native.yml']
+  pull_request:
+    paths:
+      - 'ttp-composite/windows/**'
+      - 'docs/windows-rule-selection/**'
+      - '.github/workflows/windows-native.yml'
+  workflow_dispatch:
+
+jobs:
+  behaviors:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runtime: ucrt, msystem: UCRT64, prefix: ucrt-x86_64, lang: c}
+          - {runtime: msvcrt, msystem: MINGW64, prefix: x86_64, lang: c}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - if: matrix.lang == 'go'
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: ttp-composite/windows/go/go.mod
+      - if: matrix.lang != 'rust'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          path-type: inherit
+          install: >-
+            mingw-w64-${{ matrix.prefix }}-gcc
+            ${{ matrix.lang == 'cpp' && 'mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-libc++' || '' }}
+      - if: matrix.lang != 'rust'
+        shell: msys2 {0}
+        run: |
+          set -eu
+          python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" composite-dist/coverage --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
+      - name: Compare the source roster with the frozen draw
+        run: python -m unittest discover -s ttp-composite/windows/harness -p test_native_scope.py
+      - name: Verify independent behavior receipts
+        shell: pwsh
+        run: |
+          Add-Content -Encoding ascii "$env:SystemRoot/System32/drivers/etc/hosts" "`n127.0.0.42 katz-panel.com.localhost _ldap.fixture.localhost"
+          Clear-DnsClientCache
+          New-Item -Type Directory -Force C:/Temp | Out-Null
+          Copy-Item composite-dist/coverage C:/Temp/probes -Recurse
+          python ttp-composite/windows/harness/run_native.py --programs C:/Temp/probes --output behavior.jsonl
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: behavior-${{ matrix.runtime }}
+          path: behavior.jsonl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: composite-windows-${{ matrix.lang == 'c' && 'c-' || matrix.lang == 'cpp' && 'cpp-' || '' }}${{ matrix.runtime }}
+          path: composite-dist/
