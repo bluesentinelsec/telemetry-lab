@@ -132,11 +132,15 @@ func systemOperation(op, arg, value string) error {
 			}
 		}
 		return errors.New("missing IPv4 result")
-	case "library", "image_fixture":
+	case "library", "image_fixture", "component_image":
 		pathName := filepath.Join(system32, "vss_ps.dll")
 		flags := uintptr(0x800) // LOAD_LIBRARY_SEARCH_SYSTEM32
-		if op == "image_fixture" {
-			absolute, err := filepath.Abs("ShellChromeAPI.dll")
+		if op != "library" {
+			basename := "ShellChromeAPI.dll"
+			if op == "component_image" {
+				basename = "component-image-fixture.dll"
+			}
+			absolute, err := filepath.Abs(basename)
 			if err != nil {
 				return err
 			}

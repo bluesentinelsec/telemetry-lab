@@ -418,6 +418,39 @@
       "sha256": "267ae5db131fb9440db9b2867f653f47175128fbd81b586b089cd71f422d2ebb",
       "authors": "Nasreddine Bencherchali (Nextron Systems)",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/image_load/image_load_side_load_shell_chrome_api.yml"
+    },
+    {
+      "case_id": "service_mode_fixture",
+      "rule_id": "22af60d5-e1a2-bc7d-0217-f1b824c64cd4",
+      "title": "Service Startup Type Change Via Wmic.EXE",
+      "family": "Process creation",
+      "behavior": "A wmic.exe-named fixture accepts one fixed manual-start request and updates its test-owned service record. The measured event is process creation.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_wmic_service_startup_change.yml",
+      "sha256": "5348985fc2077d45c4bc65768686f2ab4ded82285f34e2ee31332509e4679fd6",
+      "authors": "Swachchhanda Shrawan Poudel (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_wmic_service_startup_change.yml"
+    },
+    {
+      "case_id": "component_image",
+      "rule_id": "97ed33b3-cb57-f6d6-631e-cea1c26564c1",
+      "title": "Suspicious Renamed Comsvcs DLL Loaded By Rundll32",
+      "family": "Image load",
+      "behavior": "A measured rundll32.exe-named fixture maps a copy of the installed comsvcs.dll under a different basename with DLL entry points and import resolution disabled. Compare the Sysmon image-load import hash with the pinned rule.",
+      "path": "sigma/sysmon/image_load/image_load_dll_comsvcs_load_renamed_version_by_rundll32.yml",
+      "sha256": "1afb1891dcec384b22cf9a184ffa52f44a6dadb2bd60ac9a544522b68511db29",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/image_load/image_load_dll_comsvcs_load_renamed_version_by_rundll32.yml"
+    },
+    {
+      "case_id": "classes_marker",
+      "rule_id": "73241487-2965-01bb-25d9-7306639a8a3b",
+      "title": "Suspicious Set Value of MSDT in Registry (CVE-2022-30190)",
+      "family": "Registry",
+      "behavior": "Set an inert marker through HKEY_CLASSES_ROOT on a unique, per-user ms-msdt fixture subkey. Verify the value and retain the actual Sysmon target path. No protocol command or handler is installed or invoked.",
+      "path": "sigma/sysmon/emerging-threats/2022/Exploits/CVE-2022-30190/registry_set_exploit_cve_2022_30190_msdt_follina.yml",
+      "sha256": "7bc1c1c481d0967ac477adc39f2571b4e51012477003d94befa6fcda3455a853",
+      "authors": "Sittikorn S",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2022/Exploits/CVE-2022-30190/registry_set_exploit_cve_2022_30190_msdt_follina.yml"
     }
   ]
 }
