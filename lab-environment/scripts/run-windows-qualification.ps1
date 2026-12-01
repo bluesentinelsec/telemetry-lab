@@ -21,9 +21,9 @@ try {
     Expand-Archive "$root/input.zip" "$root/input"
     $argsForRun = @{Payload="$root/input"; Output="$root/run"}
     if (Test-Path "$root/input/cases.json") {
-        $cases = @(Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json)
+        $cases = Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json
         if (!$cases.Count) {throw 'Empty qualification case list'}
-        $argsForRun.Cases = $cases
+        $argsForRun.Cases = @($cases)
     }
     & "$root/input/harness/qualify_lab.ps1" @argsForRun
     $status = 'completed'
