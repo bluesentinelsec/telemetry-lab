@@ -33,8 +33,8 @@ For an unattended run, set `-c qualificationPayload=/absolute/path/to/input.zip`
 on a single disposable Windows qualification host. The archive contains the harness,
 the eight CI artifacts under `builds/<artifact>/coverage`, the pinned Hayabusa and
 embedded Python archives, and `config.xml`. Include the official `sysmon.zip` for offline setup. The harness verifies the executable digest. An optional `cases.json` array selects
-a targeted fixture acceptance run. Without that file, the harness requires all
-cases in the implementation catalog. The instance role reads the CDK asset and
+a targeted fixture acceptance run. Without that file, the harness checks the case catalog against the 56 IDs in
+the amended draw before provisioning the sensor. The instance role reads the CDK asset and
 publishes `native-qualification/evidence.zip` in the stack's private data bucket.
 Download evidence before teardown. The case list and manifest determine which
 rules were actually observed.

@@ -4,7 +4,19 @@ param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Out
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
 $catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
-if (!$Cases) { $Cases = @($catalog.candidates.case_id) }
+if (!$Cases) {
+    # Canonical signed-off draw: lowercase IDs, ordinal order, one LF per ID.
+    [string[]]$ids = @($catalog.candidates | ForEach-Object { $_.rule_id.ToLowerInvariant() })
+    [Array]::Sort($ids, [StringComparer]::Ordinal)
+    $bytes = [Text.Encoding]::ASCII.GetBytes(($ids -join "`n") + "`n")
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $digest = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() }
+    finally { $hash.Dispose() }
+    if ($ids.Count -ne 56 -or $digest -ne 'c6099f49cec10db058200163624864aa917a3804b6911054973aa42ce04256c3') {
+        throw "Full run requires the 56 amended rule IDs. The implementation catalog has $($ids.Count). Supply an explicit case list for a partial run."
+    }
+    $Cases = @($catalog.candidates.case_id)
+}
 if (@($Cases | Select-Object -Unique).Count -ne $Cases.Count -or @($Cases | Where-Object {$_ -notin $catalog.candidates.case_id}).Count) {
     throw 'Unknown or duplicate case in requested qualification'
 }
