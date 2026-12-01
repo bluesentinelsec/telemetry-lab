@@ -19,7 +19,7 @@ try {
         }
     } while ($true)
     Expand-Archive "$root/input.zip" "$root/input"
-    $argsForRun = @{Payload="$root/input"; Output="$root/run"}
+    $argsForRun = @{Payload="$root/input"; Output="$root/run"; DisposableStage=$true}
     if (Test-Path "$root/input/cases.json") {
         $cases = Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json
         if (!$cases.Count) {throw 'Empty qualification case list'}

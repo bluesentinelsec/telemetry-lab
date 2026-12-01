@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Output,
     [string[]]$Cases, [string[]]$Modes = @('control','active'), [string]$PlanFile,
     [string]$Hayabusa, [string]$Sysmon = 'C:\lab\sysmon\Sysmon64.exe',
-    [string]$Profile = 'C:\lab\sysmon\config.xml', [switch]$ReturnBehaviorFailures
+    [string]$Profile = 'C:\lab\sysmon\config.xml', [switch]$ReturnBehaviorFailures, [switch]$DisposableStage
 )
 $ErrorActionPreference = 'Stop'
 function Remove-OwnedFile([string]$path) {
@@ -57,7 +57,13 @@ try {
         if ((Get-FileHash "$stage/$($dll.name)").Hash -ne $dll.sha256) {throw 'Staged runtime DLL mismatch'}
     }
     $low = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
-    & python "$PSScriptRoot/run_native.py" --programs $stage --plan "$out/slots.json" --output "$out/behavior.jsonl"
+    $workspaceArgs = @()
+    if ($DisposableStage) {
+        $workspaceArgs = @('--disposable-stage')
+        @{path=$stage; lifetime='disposable Windows instance'; cleanup='CDK stack teardown'} |
+            ConvertTo-Json | Set-Content "$out/stage-lifetime.json" -Encoding UTF8
+    }
+    & python "$PSScriptRoot/run_native.py" --programs $stage --plan "$out/slots.json" --output "$out/behavior.jsonl" @workspaceArgs
     $nativeExit = $LASTEXITCODE
     $attempts = @(Get-Content "$out/behavior.jsonl" -Encoding UTF8 | ForEach-Object {
         $r = $_ | ConvertFrom-Json
@@ -97,11 +103,13 @@ try {
     } finally {Pop-Location}
     if ($nativeExit -and !$ReturnBehaviorFailures) {throw 'Native behavior failures recorded'}
 } finally {
-    try {
-        Get-ChildItem -LiteralPath $stage -File -Recurse | ForEach-Object {Remove-OwnedFile $_.FullName}
-        Remove-Item -LiteralPath $stage -Recurse -Force
-    } catch {
-        $_ | Out-String | Set-Content "$out/cleanup-error.txt"
-        throw
+    if (!$DisposableStage) {
+        try {
+            Get-ChildItem -LiteralPath $stage -File -Recurse | ForEach-Object {Remove-OwnedFile $_.FullName}
+            Remove-Item -LiteralPath $stage -Recurse -Force
+        } catch {
+            $_ | Out-String | Set-Content "$out/cleanup-error.txt"
+            throw
+        }
     }
 }

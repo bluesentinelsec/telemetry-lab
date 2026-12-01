@@ -74,7 +74,15 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         'ProcessGuid': next((v for k,v in e['fields'].items() if k.lower()=='sourceprocessguid'), None),
         'ProcessId': next((v for k,v in e['fields'].items() if k.lower()=='sourceprocessid'), None)})
         if e['event_id'] in (8,10) else e for e in events]
-    process=attempt['process'];start=timestamp(process['start_utc']);end=timestamp(process['end_utc'])
+    process = attempt.get('process') or {}
+    if not all(process.get(key) for key in ('pid', 'start_utc', 'end_utc')) or not attempt.get('executable'):
+        return dict(case_id=attempt['case_id'], runtime=attempt['runtime'], mode=attempt['mode'],
+                    rule_id=attempt['rule_id'], valid=False, outcome='invalid', behavior_ok=False,
+                    error=attempt.get('error', 'Missing process receipt'), process_start_matches=0,
+                    matched_selected_rule_ids=[], ambiguous_record_ids=[], conflicting_guid_record_ids=[],
+                    reused_owner_record_ids=[], unattributed_target_record_ids=[], process_guids=[],
+                    target_record_ids=[], attributable_event_ids=[])
+    start=timestamp(process['start_utc']);end=timestamp(process['end_utc'])
     starts=[e for e in events if e['event_id']==1
             and str(e['fields'].get('ProcessId'))==str(process['pid'])
             and e['fields'].get('Image','').lower()==attempt['executable'].lower()

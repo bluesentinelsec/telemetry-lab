@@ -1,6 +1,6 @@
 # Run from an extracted lab payload containing harness, builds, detector.zip, python.zip and config.xml.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases)
+param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage)
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
 $catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
@@ -60,7 +60,7 @@ $failures = @()
 foreach ($build in $builds) {
     $destination = Join-Path $results.FullName $build.Name
     try {
-        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases
+        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases -DisposableStage:$DisposableStage
     } catch {
         $failures += "$($build.Name) $_"
     }

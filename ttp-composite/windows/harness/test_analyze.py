@@ -69,6 +69,12 @@ class AttributionTests(unittest.TestCase):
     def test_pid_reuse_does_not_join(self):
         events=copy.deepcopy(self.events);events[0]['time_utc']='2026-09-22T11:00:00Z'
         self.assertEqual(evaluate(self.attempt,events,[])['outcome'],'invalid')
+    def test_fixture_failure_before_launch_is_one_invalid_slot(self):
+        self.attempt.update(process={'pid': None, 'start_utc': None, 'end_utc': None}, behavior_ok=False)
+        result = evaluate(self.attempt, self.events, [])
+        self.assertEqual(result['outcome'], 'invalid')
+        self.assertEqual(result['process_guids'], [])
+
     def test_inherited_shell_requires_the_selected_logon_context(self):
         self.attempt['case_id'] = 'inherited_shell'
         for user, logon, outcome in (
