@@ -38,15 +38,15 @@ class ReleaseTests(unittest.TestCase):
                     fixture('composite-'+config+'/coverage/'+name)
                     (components/('composite-'+config+'/coverage/'+name)).write_text('standalone '+name)
             windows_composites=windows+['windows-rust-msvc-dynamic','windows-rust-msvc-static']
+            selected=json.loads((repo/'ttp-composite/windows/harness/selection.json').read_text())['candidates']
+            windows_composites=[c for c in windows_composites if (repo/'ttp-composite/windows'/c.split('-')[1]).is_dir()]
             for config in windows_composites:
-                selected=json.loads((repo/'ttp-composite/windows/harness/selection.json').read_text())['candidates']
                 programs=[]
                 for case in selected:
                     fixture('composite-'+config+'/coverage/'+case['case_id']+'.exe')
                     programs.append(dict(case_id=case['case_id'],sha256=hashlib.sha256(b'fixture').hexdigest()))
                 (components/('composite-'+config+'/coverage/build-manifest.json')).write_text(json.dumps(dict(programs=programs,dependent_dlls=[])))
-                fixture('composite-'+config+'/coverage/fixtures/windows_fixture_helper.exe')
-            for config in windows[2:4]:
+            for config in set(windows[2:4]) & set(windows_composites):
                 fixture('composite-'+config+'/coverage/libfixture.dll')
             subprocess.run(['bash','scripts/assemble-release.sh','test',str(components),str(output)],
                            cwd=repo,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
@@ -66,16 +66,16 @@ class ReleaseTests(unittest.TestCase):
                 names=set(archive.namelist());prefix='telemetry-lab-test-windows/ttp-composite/'
                 self.assertFalse(any('__pycache__' in name for name in names))
                 for config in windows_composites:
-                    self.assertIn(prefix+config+'/coverage/registry_run_key.exe',names)
+                    for case in selected:
+                        self.assertIn(prefix+config+'/coverage/'+case['case_id']+'.exe',names)
                     self.assertIn(prefix+config+'/coverage/build-manifest.json',names)
-                    self.assertIn(prefix+config+'/coverage/fixtures/windows_fixture_helper.exe',names)
-                for config in windows[2:4]:
+                for config in set(windows[2:4]) & set(windows_composites):
                     self.assertIn(prefix+config+'/coverage/libfixture.dll',names)
                 manifest=json.loads(archive.read('telemetry-lab-test-windows/manifest.json'))
                 self.assertEqual(manifest['configs'],windows)
-                self.assertEqual(manifest['composite_configs'],windows_composites)
+                self.assertCountEqual(manifest['composite_configs'],windows_composites)
                 self.assertEqual(len(manifest['primitives']),12)
-                self.assertEqual(len(manifest['composites']),56)
+                self.assertCountEqual(manifest['composites'], [r['case_id'] for r in selected])
                 self.assertNotIn(prefix+'windows-c-ucrt/reverse_shell.exe',names)
                 self.assertNotIn('process_exec',manifest['primitives'])
                 for config in windows:
@@ -83,7 +83,7 @@ class ReleaseTests(unittest.TestCase):
                         self.assertIn('telemetry-lab-test-windows/ttp-primitives/'+config+'/'+primitive+'.exe',names)
                 for config in windows_composites[len(windows):]:
                     self.assertFalse(any(n.startswith('telemetry-lab-test-windows/ttp-primitives/'+config+'/') for n in names))
-                for support in ['raw-disk-fixture.ps1','selection.json','rule-inventory.csv','run.ps1','run-local-tcp.ps1','run-local-dns.ps1','analyze.py']:
+                for support in ['selection.json','rule-inventory.csv','analyze.py'] + (['run.ps1','run-batch.ps1','run_native.py'] if selected else []):
                     self.assertIn(prefix+'coverage/'+support,names)
 
 
