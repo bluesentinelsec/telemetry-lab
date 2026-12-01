@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import socket
 import secrets
 import time
@@ -17,7 +18,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -108,7 +109,16 @@ def check_system(case, mode, program, stack, work, receipt, execute):
         if ready.exists() != active or actual != (challenge if active else None):
             raise ValueError("Pipe readback differs from behavior contract")
         return
-    if case in DNS:
+    if case == "image_name_fixture":
+        original = Path(os.environ["SystemRoot"]) / "System32" / "version.dll"
+        image = work / "ShellChromeAPI.dll"
+        shutil.copyfile(original, image)
+        expected_digest = hashlib.sha256(original.read_bytes()).hexdigest()
+        if hashlib.sha256(image.read_bytes()).hexdigest() != expected_digest:
+            raise ValueError("Image fixture bytes differ from their system source")
+        receipt.update(module_source=str(original), module_sha256=expected_digest)
+        argument, op, expected = str(image), "image_fixture", str(image)
+    elif case in DNS:
         argument, op, expected = DNS[case], "dns", "127.0.0.42"
         receipt["query_name"] = argument
     else:

@@ -117,8 +117,17 @@ static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t
         WSACleanup();
         return rc != 0;
     }
-    if (wcscmp(op, L"library") == 0) {
-        HMODULE module = LoadLibraryExW(L"vss_ps.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (wcscmp(op, L"library") == 0 || wcscmp(op, L"image_fixture") == 0) {
+        WCHAR absolute[MAX_PATH];
+        const wchar_t *name = L"vss_ps.dll";
+        DWORD flags = LOAD_LIBRARY_SEARCH_SYSTEM32;
+        if (wcscmp(op, L"image_fixture") == 0) {
+            DWORD length = GetFullPathNameW(L"ShellChromeAPI.dll", MAX_PATH, absolute, NULL);
+            if (!length || length >= MAX_PATH) return 1;
+            name = absolute;
+            flags = DONT_RESOLVE_DLL_REFERENCES;
+        }
+        HMODULE module = LoadLibraryExW(name, NULL, flags);
         if (!module) return 1;
         WCHAR path[MAX_PATH];
         DWORD n = GetModuleFileNameW(module, path, MAX_PATH);
