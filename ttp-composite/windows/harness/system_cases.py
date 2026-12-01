@@ -57,6 +57,8 @@ def check_system(case, mode, program, stack, work, receipt, execute):
                 if data != nonce.encode("ascii"):
                     raise ValueError("Listener received a different challenge")
                 client.sendall(data)
+                if client.recv(1):
+                    raise ValueError("Unexpected data after TCP challenge")
         with ThreadPoolExecutor(max_workers=1) as pool:
             server = pool.submit(echo) if active else None
             execute(program, mode, case, host, nonce, work, receipt)

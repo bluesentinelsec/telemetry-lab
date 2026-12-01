@@ -32,7 +32,7 @@ try {
     $_ | Out-String | Set-Content "$evidence/qualification-error.txt" -Encoding UTF8
 } finally {
     [void][IO.Directory]::CreateDirectory($evidence)
-    foreach ($fixture in @('keepass-mock', 'excel-mock')) {
+    foreach ($fixture in @('keepass-mock', 'excel-mock', 'defaultpack-mock')) {
         $provenance = "C:/lab/fixtures/$fixture/provenance.json"
         if (Test-Path $provenance) {Copy-Item $provenance "$evidence/$fixture-provenance.json"}
     }

@@ -6,12 +6,16 @@ On a disposable Windows host, map both `katz-panel.com.localhost` and `_ldap.fix
 
 The measured program performs each operation. The Python harness prepares uniquely owned fixtures and checks readback. The PowerShell collector retains real Sysmon events and Hayabusa output and stages binaries under C:\Temp for the process-parent rule. A collision with a fixed fixture path is an invalid attempt.
 
-The `uncommon_port` case requires the approved lab listener. Deploy the CDK app with
+Both network cases use a listener on the measured Windows host. Deploy with
 `-c windowsOnly=true -c windowsQualificationOnly=true -c uncommonPortFixture=true`.
-CDK provisions both addresses, limits port 8080 to the Windows client's address,
-starts the echo service and writes the destination to the Windows host. All resources
-belong to the disposable stack. Behavior-only CI uses a real loopback echo and
-cannot qualify this rule's public-destination predicate.
+CDK assigns `198.18.0.42/32` to the Windows loopback interface. The harness binds
+only that address on TCP port 8080 and verifies a fresh challenge per attempt.
+The address belongs to the IANA benchmarking range and falls outside the two
+pinned rules' excluded destination ranges. Hosted Windows CI uses the same setup.
+
+CDK also builds a shared `DefaultPack.exe`. It starts the system `hostname.exe`
+so the child process-creation record carries the selected parent-image suffix.
+The launch chain identifies which process each language implementation owns.
 
 The optional CDK context `-c keepassTargetFixture=true` builds a lab-owned inert
 `KeePass.exe` on the qualification host using the Windows .NET Framework compiler.
@@ -28,7 +32,7 @@ is built solely for this test and contains no Microsoft Office application code.
 For an unattended run, set `-c qualificationPayload=/absolute/path/to/input.zip`
 on a single disposable Windows qualification host. The archive contains the harness,
 the eight CI artifacts under `builds/<artifact>/coverage`, the pinned Hayabusa and
-embedded Python archives, and `config.xml`. An optional `cases.json` array selects
+embedded Python archives, and `config.xml`. Include the official `sysmon.zip` for offline setup. The harness verifies the executable digest. An optional `cases.json` array selects
 a targeted fixture acceptance run. Without that file, the harness requires all
 cases in the implementation catalog. The instance role reads the CDK asset and
 publishes `native-qualification/evidence.zip` in the stack's private data bucket.

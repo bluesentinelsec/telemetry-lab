@@ -239,41 +239,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       'bash /opt/lab/inventory-self.sh || true',
     );
 
-    // Debian 13 (trixie), x86_64 -- matches the debian:trixie container used in
-    // CI, so the libc substrate is identical. AMI resolved by owner + name
-    // filter (never a hardcoded ID), so it is correct in any region.
-    let listenerAddress: ec2.CfnEIP | undefined;
-    let clientAddress: ec2.CfnEIP | undefined;
-    if (props.uncommonPortFixture) {
-      if (!props.windowsQualificationOnly || hostPairs !== 1) {
-        throw new Error('uncommonPortFixture requires one Windows qualification host');
-      }
-      clientAddress = new ec2.CfnEIP(this, 'FixtureClientAddress', {domain: 'vpc'});
-      listenerAddress = new ec2.CfnEIP(this, 'FixtureListenerAddress', {domain: 'vpc'});
-      const group = new ec2.SecurityGroup(this, 'FixtureListenerGroup', {
-        vpc, allowAllOutbound: false, description: 'Echo fixture for the single Windows client',
-      });
-      group.addIngressRule(ec2.Peer.ipv4(`${clientAddress.ref}/32`), ec2.Port.tcp(8080));
-      const program = fs.readFileSync(path.join(__dirname, '../scripts/uncommon-port-listener.py')).toString('base64');
-      const setup = ec2.UserData.forLinux();
-      setup.addCommands(
-        'set -eu',
-        `echo '${program}' | base64 -d > /opt/uncommon-port-listener.py`,
-        "cat > /etc/systemd/system/uncommon-port.service <<'UNIT'",
-        '[Unit]', 'Description=Telemetry lab TCP challenge fixture', 'After=network.target',
-        '[Service]', 'DynamicUser=yes', 'NoNewPrivileges=yes', 'ProtectSystem=strict',
-        'ExecStart=/usr/bin/python3 -u /opt/uncommon-port-listener.py', 'Restart=on-failure',
-        '[Install]', 'WantedBy=multi-user.target', 'UNIT',
-        'systemctl daemon-reload', 'systemctl enable --now uncommon-port.service',
-      );
-      const listener = new ec2.Instance(this, 'UncommonPortListener', {
-        vpc, vpcSubnets: {subnetType: ec2.SubnetType.PUBLIC},
-        instanceType: new ec2.InstanceType('t3.micro'), machineImage: ec2.MachineImage.latestAmazonLinux2023(),
-        securityGroup: group, userData: setup, requireImdsv2: true,
-      });
-      new ec2.CfnEIPAssociation(this, 'FixtureListenerAssociation', {
-        instanceId: listener.instanceId, allocationId: listenerAddress.attrAllocationId,
-      });
+    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || hostPairs !== 1)) {
+      throw new Error('uncommonPortFixture requires one Windows qualification host');
     }
 
     if (props.qualificationPayload && (!props.windowsQualificationOnly || hostPairs !== 1)) {
@@ -282,6 +249,10 @@ export class LabEnvironmentStack extends cdk.Stack {
     const qualificationPayload = props.qualificationPayload
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
+
+    if (qualificationPayload) {
+      vpc.addGatewayEndpoint('QualificationS3', {service: ec2.GatewayVpcEndpointAwsService.S3});
+    }
 
     const hosts: ec2.Instance[] = [];
     for (let index = 1; index <= hostPairs; index++) {
@@ -340,20 +311,22 @@ export class LabEnvironmentStack extends cdk.Stack {
             "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
           );
         }
-        if (listenerAddress) {
+        const stageScript = (relativePath: string) => {
+          const name = path.basename(relativePath);
+          const content = fs.readFileSync(path.join(__dirname, '../scripts', relativePath)).toString('base64');
           windowsUserData.addCommands(
-            'New-Item -ItemType Directory -Force -Path C:\\lab\\fixtures | Out-Null',
-            `[IO.File]::WriteAllText('C:\\lab\\fixtures\\uncommon-port.txt', '${listenerAddress.ref}', [Text.Encoding]::ASCII)`,
+            `[IO.File]::WriteAllBytes('C:\\lab\\${name}', [Convert]::FromBase64String('${content}'))`,
           );
-          const excelFiles = ['ExcelFixture.cs', 'install.ps1'];
-          const excelDir = 'C:\\lab\\fixtures\\excel-source';
+        };
+        stageScript('excel-network/install.ps1');
+        stageScript('native-fixtures/DefaultPackFixture.cs');
+        windowsUserData.addCommands("& 'C:\\lab\\install.ps1' -Actor defaultpack -SourceFile 'C:\\lab\\DefaultPackFixture.cs'");
+        if (props.uncommonPortFixture) {
+          stageScript('native-fixtures/install-local-address.ps1');
+          stageScript('excel-network/ExcelFixture.cs');
           windowsUserData.addCommands(
-            `[void][IO.Directory]::CreateDirectory('${excelDir}')`,
-            ...excelFiles.map(filename => {
-              const content = fs.readFileSync(path.join(__dirname, '../scripts/excel-network', filename)).toString('base64');
-              return `[IO.File]::WriteAllBytes('${excelDir}\\${filename}', [Convert]::FromBase64String('${content}'))`;
-            }),
-            `& '${excelDir}\\install.ps1' -SourceFile '${excelDir}\\ExcelFixture.cs'`,
+            "& 'C:\\lab\\install-local-address.ps1'",
+            "& 'C:\\lab\\install.ps1' -Actor excel -SourceFile 'C:\\lab\\ExcelFixture.cs'",
           );
         }
         if (qualificationPayload) {
@@ -448,11 +421,6 @@ export class LabEnvironmentStack extends cdk.Stack {
         userDataCausesReplacement: props.windowsQualificationOnly,
         requireImdsv2: true,
       });
-      if (clientAddress) {
-        new ec2.CfnEIPAssociation(this, 'FixtureClientAssociation', {
-          instanceId: windows.instanceId, allocationId: clientAddress.attrAllocationId,
-        });
-      }
       if (qualificationPayload) qualificationPayload.grantRead(windows.role);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);

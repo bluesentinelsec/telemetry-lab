@@ -17,8 +17,12 @@ Add-Content "$out/python/python312._pth" "$payloadPath/harness" -Encoding ascii
 $env:Path = "$out/python;$env:Path"
 $sysDir = 'C:\lab\sysmon'
 New-Item -Type Directory $sysDir | Out-Null
-Invoke-WebRequest -UseBasicParsing https://download.sysinternals.com/files/Sysmon.zip -OutFile "$out/sysmon.zip"
-Expand-Archive "$out/sysmon.zip" $sysDir
+$sysmonArchive = "$payloadPath/sysmon.zip"
+if (!(Test-Path $sysmonArchive)) {
+    $sysmonArchive = "$out/sysmon.zip"
+    Invoke-WebRequest -UseBasicParsing https://download.sysinternals.com/files/Sysmon.zip -OutFile $sysmonArchive
+}
+Expand-Archive $sysmonArchive $sysDir
 $sys = "$sysDir/Sysmon64.exe"
 if ((Get-FileHash $sys).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') {throw 'Sysmon build mismatch'}
 Copy-Item "$payloadPath/config.xml" "$sysDir/config.xml"

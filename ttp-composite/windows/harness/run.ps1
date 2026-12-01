@@ -75,7 +75,7 @@ try {
         $xml = [xml]$event.ToXml()
         $fields = @{}
         foreach ($f in $xml.Event.EventData.Data) {
-            if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','ParentProcessGuid','ProcessGuid') {
+            if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','ParentProcessGuid','ProcessGuid','ParentImage','DestinationIp','DestinationPort','Initiated') {
                 $fields[$f.Name] = [string]$f.'#text'
             }
         }

@@ -198,7 +198,7 @@ test('twenty Linux replication hosts use the frozen AMI and omit Windows', () =>
   expect(JSON.stringify(template.toJSON())).not.toContain('WindowsInstanceId');
 });
 
-test('uncommon-port fixture permits only the declared Windows client and TCP port', () => {
+test('qualification provisions its actor fixtures and TCP listener on the single Windows host', () => {
   const app = new cdk.App();
   const stack = new LabEnvironmentStack(app, 'Qualification', {
     env: {account: '123456789012', region: 'us-west-2'},
@@ -206,19 +206,18 @@ test('uncommon-port fixture permits only the declared Windows client and TCP por
     qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
   });
   const template = Template.fromStack(stack);
-  template.resourceCountIs('AWS::EC2::Instance', 2);
-  template.resourceCountIs('AWS::EC2::EIP', 2);
-  template.resourceCountIs('AWS::EC2::EIPAssociation', 2);
+  template.resourceCountIs('AWS::EC2::Instance', 1);
+  template.resourceCountIs('AWS::EC2::EIP', 0);
+  template.resourceCountIs('AWS::EC2::EIPAssociation', 0);
+  template.resourceCountIs('AWS::EC2::SecurityGroupIngress', 0);
+  template.hasResourceProperties('AWS::EC2::VPCEndpoint', {VpcEndpointType: 'Gateway'});
   const groups = Object.values(template.findResources('AWS::EC2::SecurityGroup'));
-  const ingress = groups.flatMap(g => g.Properties.SecurityGroupIngress ?? []);
-  expect(ingress).toHaveLength(1);
-  expect(ingress[0]).toMatchObject({IpProtocol: 'tcp', FromPort: 8080, ToPort: 8080});
-  expect(JSON.stringify(ingress[0].CidrIp)).toMatch(/FixtureClientAddress.*\/32/);
+  expect(groups.flatMap(g => g.Properties.SecurityGroupIngress ?? [])).toHaveLength(0);
   const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
   expect(data).toContain('ExcelFixture.cs');
   expect(data).toContain('run-qualification.ps1');
-  expect(data).toContain('uncommon-port.txt');
+  expect(data).toContain('install-local-address.ps1');
   expect(data).toContain('install-keepass-fixture.ps1');
-  expect(data).toContain('systemctl enable --now uncommon-port.service');
+  expect(data).toContain('DefaultPackFixture.cs');
   expect(data).not.toContain('Set-MpPreference');
 });
