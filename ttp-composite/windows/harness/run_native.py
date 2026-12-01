@@ -14,6 +14,7 @@ from pathlib import Path
 from system_cases import SYSTEM, check_system
 
 SELECTION = Path(__file__).with_name("selection.json")
+CALENDAR = {"future_dated_fixture"}
 CHILDREN = {"local_identity", "mof_syntax"}
 FILES = {
     "stream_provenance": "carrier.ps1:Zone.Identifier",
@@ -120,7 +121,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--programs", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--case", choices=sorted(FILES.keys() | SYSTEM | CHILDREN), action="append")
+    parser.add_argument("--case", choices=sorted(FILES.keys() | SYSTEM | CHILDREN | CALENDAR), action="append")
     parser.add_argument("--mode", choices=("control", "active"), action="append")
     parser.add_argument("--plan", type=Path, help="ordered JSON array of case_id/mode pairs")
     args = parser.parse_args()
@@ -150,7 +151,17 @@ def main():
                     raise ValueError("Staged executable digest mismatch")
                 with ExitStack() as stack:
                     work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-                    if case in SYSTEM:
+                    if case in CALENDAR:
+                        target = work / "calendar-fixture.txt"
+                        if target.exists():
+                            raise FileExistsError(target)
+                        execute(program, mode, "calendar", "unused", "unused", work, receipt)
+                        created = target.stat().st_birthtime_ns if target.exists() else None
+                        receipt.update(target=str(target), creation_time_ns=created)
+                        expected = 1924992000 * 10**9 if mode == "active" else None
+                        if created != expected:
+                            raise ValueError("NTFS creation time differs from the calendar fixture contract")
+                    elif case in SYSTEM:
                         check_system(case, mode, program, stack, work, receipt, execute)
                     elif case in CHILDREN:
                         check_child(case, mode, program, work, receipt)
