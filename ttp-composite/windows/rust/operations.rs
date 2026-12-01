@@ -23,6 +23,7 @@ fn perform(case: &str, op: &str) -> io::Result<()> {
     } else if args[0] != "active" {
         return Err(io::Error::other("unknown mode"));
     }
+    let classes_key;
     let fixture_child: Option<(&str, Vec<&str>)> = match op {
         "hostname" => Some(("hostname.exe", vec![])),
         "version" => Some(("cmd.exe", vec!["/d", "/c", "ver"])),
@@ -44,6 +45,31 @@ fn perform(case: &str, op: &str) -> io::Result<()> {
                     key,
                     "/v",
                     "ImagePath",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    "TelemetryFixture",
+                    "/f",
+                ],
+            ))
+        }
+        "classes_marker" => {
+            let token = args[1]
+                .to_str()
+                .filter(|s| {
+                    s.len() == 32
+                        && s.bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                })
+                .ok_or_else(|| io::Error::other("invalid registry fixture identifier"))?;
+            classes_key = format!(r"HKCR\ms-msdt\TelemetryLab-{token}");
+            Some((
+                "reg.exe",
+                vec![
+                    "add",
+                    &classes_key,
+                    "/v",
+                    "TelemetryMarker",
                     "/t",
                     "REG_SZ",
                     "/d",
