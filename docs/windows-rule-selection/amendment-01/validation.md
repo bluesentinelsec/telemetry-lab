@@ -13,3 +13,17 @@ CloudFormation reported DELETE_COMPLETE for the disposable acceptance stack. All
 ## Host-local fixture revision
 
 The revised catalog implements 24 of the 56 selected rules in all four languages. The added process-creation case uses one shared `DefaultPack.exe` that starts the system `hostname.exe`. Both network cases connect to `198.18.0.42:8080` on the Windows loopback interface. This benchmarking address falls outside the pinned rules' destination exclusions. The fixture change leaves all 56 selected rule IDs and their original draw ranks intact.
+
+The eight hosted Windows builds produced 192 active and 192 control receipts. All 384 passed their independent behavior checks. Both network cases recorded the on-host listener address in every runtime. [Windows build and receipt artifacts](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46721551183)
+
+The CDK acceptance run exercised three fixture-dependent rules on Windows Server 2025. The first deployment stopped before collection when Windows PowerShell passed the list of case IDs as one string. A corrected deployment used the same payload. For each alert, the retained Sysmon record ID, process GUID chain and rule ID identify the operation.
+
+| Selected rule | Attributed event in each active run | Active attempts with exact-rule alert | Controls passing |
+| --- | --- | ---: | ---: |
+| Communication To Uncommon Destination Ports | Sysmon 3, measured process initiated TCP to 198.18.0.42:8080 | 8/8 | 8/8 |
+| Office Application Initiated Network Connection To Non-Local IP | Sysmon 3, shared Excel.exe child initiated TCP to 198.18.0.42:8080 | 8/8 | 8/8 |
+| Uncommon Child Process Of Defaultpack.EXE | Sysmon 1, hostname.exe with DefaultPack.exe as parent | 8/8 | 8/8 |
+
+All eight detector invocations returned zero. The C++ libstdc++ run recorded a staging cleanup failure for libgcc_s_seh-1.dll after collection. The stack retained an overall failed run status. The repository analyzer reproduced its three alerts and three passing controls from the archived records on the investigator workstation. The other seven builds produced their qualification summaries on the Windows host. The combined raw archive SHA-256 is `03280a48ddf4a8c961be12bb2931a2d97508badc51fc81e76af9e14f9ef7aa82`.
+
+The raw archive was downloaded and verified before teardown. CloudFormation reported DELETE_COMPLETE and EC2 reported the Windows host terminated.

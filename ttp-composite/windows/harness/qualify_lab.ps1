@@ -41,10 +41,20 @@ foreach ($build in $builds) {
     $destination = Join-Path $results.FullName $build.Name
     try {
         & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases
-        & python "$payloadPath/harness/check_results.py" $destination @Cases
-        if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
     } catch {
         $failures += "$($build.Name) $_"
+    }
+    # A staging cleanup error can occur after collection and detector evaluation.
+    # Preserve both the qualification rows and the original run failure.
+    if (Test-Path "$destination/detector-exit.txt") {
+        try {
+            & python "$payloadPath/harness/check_results.py" $destination @Cases
+            if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
+        } catch {
+            $failures += "$($build.Name) $_"
+        }
+    } else {
+        $failures += "$($build.Name) missing detector output"
     }
 }
 if ($failures.Count) {throw ($failures -join "`n")}
