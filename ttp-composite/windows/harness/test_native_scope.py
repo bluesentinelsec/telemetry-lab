@@ -2,7 +2,7 @@ import csv
 import json
 import unittest
 from pathlib import Path
-from run_native import CHILDREN, FILES, SYSTEM
+from run_native import CALENDAR, CHILDREN, FILES, SYSTEM
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -23,7 +23,7 @@ class ScopeTest(unittest.TestCase):
         spec = json.loads((ROOT / "ttp-composite/windows/harness/selection.json").read_text())
         implemented = {r["case_id"]: r["rule_id"] for r in ledger if r["disposition"] == "native"}
         self.assertEqual(implemented, {c["case_id"]: c["rule_id"] for c in spec["candidates"]})
-        self.assertEqual(set(implemented), FILES.keys() | SYSTEM | CHILDREN)
+        self.assertEqual(set(implemented), FILES.keys() | SYSTEM | CHILDREN | CALENDAR)
         for language, ext in [("c", "c")]:
             files = (ROOT / "ttp-composite/windows" / language).glob("*/main." + ext)
             self.assertCountEqual((p.parent.name for p in files), implemented)

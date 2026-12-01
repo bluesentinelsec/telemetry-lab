@@ -7,6 +7,19 @@
 #include <wchar.h>
 
 static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t *value) {
+    if (wcscmp(op, L"calendar") == 0) {
+        HANDLE file = CreateFileW(L"calendar-fixture.txt", FILE_WRITE_ATTRIBUTES, 0, NULL,
+                                  CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file == INVALID_HANDLE_VALUE) return 1;
+        SYSTEMTIME date = {0};
+        date.wYear = 2031;
+        date.wMonth = 1;
+        date.wDay = 1;
+        FILETIME created;
+        BOOL assigned = SystemTimeToFileTime(&date, &created) && SetFileTime(file, &created, NULL, NULL);
+        BOOL closed = CloseHandle(file);
+        return !assigned || !closed;
+    }
     if (wcscmp(op, L"dns") == 0) {
         WSADATA data;
         if (WSAStartup(MAKEWORD(2, 2), &data)) return 1;
