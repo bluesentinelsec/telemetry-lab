@@ -8,6 +8,24 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($env:TELEMETRY_CI_LOCAL_ECHO -eq '1') {throw 'Live qualification requires the CDK network fixture'}
+function Remove-OwnedFile([string]$path) {
+  # Verify the cleanup postcondition: a sensor can delay or veto deletion
+  # without Remove-Item raising an exception. Only harness-owned paths enter here.
+  $lastError='File still exists after deletion request'
+  for($retry=0;$retry -le 100;$retry++) {
+    if (!(Test-Path -LiteralPath $path)) { return }
+    try { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+    catch [System.IO.IOException], [System.UnauthorizedAccessException] { $lastError=$_.Exception.Message }
+    if (!(Test-Path -LiteralPath $path)) {
+      if($retry){@{path=$path;retries=$retry;removed=$true} | ConvertTo-Json -Compress | Add-Content "$Output\cleanup-retries.jsonl"}
+      return
+    }
+    if($retry -lt 100){Start-Sleep -Milliseconds 100}
+  }
+  @{path=$path;retries=100;removed=$false;error=$lastError} | ConvertTo-Json -Compress | Add-Content "$Output\cleanup-retries.jsonl"
+  throw [System.IO.IOException]::new("Cleanup postcondition failed for ${path}: $lastError")
+}
+
 $channel = 'Microsoft-Windows-Sysmon/Operational'
 $catalog = Get-Content "$PSScriptRoot/selection.json" -Raw | ConvertFrom-Json
 if (!$Hayabusa) {
@@ -78,4 +96,12 @@ try {
         if ($LASTEXITCODE) {throw 'Hayabusa evaluation failed'}
     } finally {Pop-Location}
     if ($nativeExit -and !$ReturnBehaviorFailures) {throw 'Native behavior failures recorded'}
-} finally {Remove-Item $stage -Recurse -Force}
+} finally {
+    try {
+        Get-ChildItem -LiteralPath $stage -File -Recurse | ForEach-Object {Remove-OwnedFile $_.FullName}
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    } catch {
+        $_ | Out-String | Set-Content "$out/cleanup-error.txt"
+        throw
+    }
+}
