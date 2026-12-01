@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ SELECTION = Path(__file__).with_name("selection.json")
 CALENDAR = {"future_dated_fixture", "dns_timestamp"}
 CHILDREN = CHILD_CASES | {"defaultpack_child", "local_identity", "mof_syntax", "teams_storage_marker"}
 FILES = {
+    "visible_pe_zone": "carrier.exe:Zone.Identifier",
     "stream_provenance": "carrier.ps1:Zone.Identifier",
     "pe_file": "copy.exe",
     "pe_directive": "copy.sed",
@@ -76,6 +78,20 @@ def check_file(case, mode, program, stack, work, receipt):
     target = parent / FILES[case]
     target.parent.mkdir(parents=True, exist_ok=True)
     source = work / "input"
+    if case == "visible_pe_zone":
+        carrier = work / "carrier.exe"
+        original = Path(os.environ["SystemRoot"]) / "System32" / "hostname.exe"
+        shutil.copyfile(original, carrier)
+        baseline = digest(original)
+        if digest(carrier) != baseline or target.exists():
+            raise ValueError("Visible executable fixture setup failed")
+        execute(program, mode, case, "unused", "unused", work, receipt)
+        content = target.read_bytes() if target.exists() else None
+        receipt.update(target=str(target), carrier_sha256=baseline, after_carrier_sha256=digest(carrier),
+                       zone_text=content.decode("ascii") if content is not None else None)
+        if digest(carrier) != baseline or content != (b"[ZoneTransfer]\r\nZoneId=3\r\n" if mode == "active" else None):
+            raise ValueError("Unexpected carrier bytes or zone marker")
+        return
     if case == "stream_provenance":
         (work / "carrier.ps1").touch()
         source.write_bytes(b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://github.com/telemetry-fixture\r\n")
