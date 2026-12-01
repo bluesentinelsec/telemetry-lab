@@ -446,11 +446,22 @@
       "rule_id": "73241487-2965-01bb-25d9-7306639a8a3b",
       "title": "Suspicious Set Value of MSDT in Registry (CVE-2022-30190)",
       "family": "Registry",
-      "behavior": "Set an inert marker through HKEY_CLASSES_ROOT on a unique, per-user ms-msdt fixture subkey. Verify the value and retain the actual Sysmon target path. No protocol command or handler is installed or invoked.",
+      "behavior": "Set an inert marker through HKEY_CLASSES_ROOT on a unique, machine-backed ms-msdt fixture subkey. Verify the value and retain the actual Sysmon target path. No protocol command or handler is installed or invoked.",
       "path": "sigma/sysmon/emerging-threats/2022/Exploits/CVE-2022-30190/registry_set_exploit_cve_2022_30190_msdt_follina.yml",
       "sha256": "7bc1c1c481d0967ac477adc39f2571b4e51012477003d94befa6fcda3455a853",
       "authors": "Sittikorn S",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2022/Exploits/CVE-2022-30190/registry_set_exploit_cve_2022_30190_msdt_follina.yml"
+    },
+    {
+      "case_id": "visible_pe_zone",
+      "rule_id": "e5cca2eb-74d0-c45b-ec14-3c09f568f8c0",
+      "title": "Hidden Executable In NTFS Alternate Data Stream",
+      "family": "Alternate stream",
+      "behavior": "Write only fixed Zone.Identifier text on a visible copy of the Windows hostname executable. Verify both streams independently and inspect the real Event 15 hash field.",
+      "path": "sigma/sysmon/create_stream_hash/create_stream_hash_ads_executable.yml",
+      "sha256": "83e8613e436ccaca6581ca123cc2b04d309a4834c477e702695241eadb3f81f7",
+      "authors": "Florian Roth (Nextron Systems), @0xrawsec",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_stream_hash/create_stream_hash_ads_executable.yml"
     }
   ]
 }
