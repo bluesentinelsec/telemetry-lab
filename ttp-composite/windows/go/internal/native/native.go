@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 func perform(op string, args []string) error {
@@ -19,6 +20,40 @@ func perform(op string, args []string) error {
 		return fmt.Errorf("unknown mode")
 	}
 	switch op {
+	case "hostname":
+		cmd := exec.Command(filepath.Join(system32, "hostname.exe"))
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
+	case "version":
+		cmd := exec.Command(filepath.Join(system32, "cmd.exe"), "/d", "/c", "ver")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
+	case "support_read":
+		cmd := exec.Command(filepath.Join(system32, "cmd.exe"), "/d", "/c", "type", ".\\Temp\\ScreenConnect\\marker.txt")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
+	case "marker_read":
+		cmd := exec.Command(filepath.Join(system32, "cmd.exe"), "/d", "/c", "type", "gthread-3.6.dll")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
+	case "attribute":
+		cmd := exec.Command(filepath.Join(system32, "attrib.exe"), "+s", ".\\Downloads\\fixture.bat")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
+	case "service_marker":
+		if !strings.HasPrefix(args[1], "HKCU\\Software\\TelemetryLab-") {
+			return fmt.Errorf("invalid fixture key")
+		}
+		cmd := exec.Command(filepath.Join(system32, "reg.exe"), "add", args[1], "/v", "ImagePath", "/t", "REG_SZ", "/d", "TelemetryFixture", "/f")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
+	case "help_marker":
+		if !strings.HasPrefix(args[1], "HKLM\\SOFTWARE\\Microsoft\\HTMLHelp\\data-TelemetryLab-") {
+			return fmt.Errorf("invalid fixture key")
+		}
+		cmd := exec.Command(filepath.Join(system32, "reg.exe"), "add", args[1], "/v", "TelemetryMarker", "/t", "REG_SZ", "/d", "TelemetryFixture", "/f")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
 	case "defaultpack":
 		cmd := exec.Command(`C:\lab\fixtures\defaultpack-mock\DefaultPack.exe`)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
