@@ -407,6 +407,17 @@
       "sha256": "b4d98010e918327c14dee6a86a456458cc77636910fb66ce64584142e73e0b5a",
       "authors": "Nasreddine Bencherchali (Nextron Systems), frack113",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/threat-hunting/process_creation/proc_creation_win_susp_elevated_system_shell.yml"
+    },
+    {
+      "case_id": "image_name_fixture",
+      "title": "DLL Sideloading Of ShellChromeAPI.DLL",
+      "rule_id": "48a951a7-a562-f985-7630-f8f242bf1f3c",
+      "family": "Image load",
+      "behavior": "Map an absolute, test-owned ShellChromeAPI.dll copy of the Windows version library as an image without resolving imports or invoking its entry point. Verify its digest and the reported module path.",
+      "path": "sigma/sysmon/image_load/image_load_side_load_shell_chrome_api.yml",
+      "sha256": "267ae5db131fb9440db9b2867f653f47175128fbd81b586b089cd71f422d2ebb",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/image_load/image_load_side_load_shell_chrome_api.yml"
     }
   ]
 }
