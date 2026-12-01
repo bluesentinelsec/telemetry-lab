@@ -19,6 +19,10 @@ func perform(op string, args []string) error {
 		return fmt.Errorf("unknown mode")
 	}
 	switch op {
+	case "defaultpack":
+		cmd := exec.Command(`C:\lab\fixtures\defaultpack-mock\DefaultPack.exe`)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
 	case "office_echo":
 		cmd := exec.Command(`C:\lab\fixtures\excel-mock\Excel.exe`, args[2])
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
