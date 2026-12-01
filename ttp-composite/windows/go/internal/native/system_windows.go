@@ -84,6 +84,18 @@ func systemOperation(op, arg, value string) error {
 		return err
 	}
 	switch op {
+	case "calendar":
+		file, err := os.OpenFile("calendar-fixture.txt", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		created := syscall.NsecToFiletime(1924992000 * 1_000_000_000)
+		assignErr := syscall.SetFileTime(syscall.Handle(file.Fd()), &created, nil, nil)
+		closeErr := file.Close()
+		if assignErr != nil {
+			return assignErr
+		}
+		return closeErr
 	case "dns":
 		ips, err := net.LookupIP(arg)
 		if err != nil {
