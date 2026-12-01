@@ -27,3 +27,29 @@ The CDK acceptance run exercised three fixture-dependent rules on Windows Server
 All eight detector invocations returned zero. The C++ libstdc++ run recorded a staging cleanup failure for libgcc_s_seh-1.dll after collection. The stack retained an overall failed run status. The repository analyzer reproduced its three alerts and three passing controls from the archived records on the investigator workstation. The other seven builds produced their qualification summaries on the Windows host. The combined raw archive SHA-256 is `03280a48ddf4a8c961be12bb2931a2d97508badc51fc81e76af9e14f9ef7aa82`.
 
 The raw archive was downloaded and verified before teardown. CloudFormation reported DELETE_COMPLETE and EC2 reported the Windows host terminated.
+
+## Thirteen additional fixture cases
+
+The catalog now has 37 of the 56 amended rule IDs, each implemented in C, C++, Go and Rust (148 language implementations). Nineteen selected IDs remain unimplemented in all four languages. The eight Windows builds produced 296 active and 296 control receipts. Each receipt passed its behavior check and identified the measured executable by its manifest digest. [Windows build artifacts](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46731821553)
+
+The disposable Windows Server 2025 CDK run explicitly requested the 13 additions. All 208 planned attempts produced records. Counts below are attempts with at least one exact-rule alert on an attributable Sysmon record. A single attempted behavior can produce multiple records.
+
+| Case | Active attempts with target alert | Passing controls |
+| --- | ---: | ---: |
+| Azure hostname on the local listener | 8/8 | 8/8 |
+| Deployment utility fixture launching hostname | 8/8 | 8/8 |
+| DNS-named actor updating the creation date | 8/8 | 8/8 |
+| Exchange-named parent launching hostname | 8/8 | 8/8 |
+| Registry utility updating an inert mock service value | 8/8 | 8/8 |
+| HTML Help-named parent launching a version query | 8/8 | 8/8 |
+| HTMLHelp registry marker | 8/8 | 8/8 |
+| Mapping the selected DLL basename | 8/8 | 8/8 |
+| Management utility fixture launching hostname | 8/8 | 8/8 |
+| Command interpreter reading the playbook-named text marker | 8/8 | 8/8 |
+| Support utility fixture reading a local text marker | 8/8 | 8/8 |
+| System attribute on an empty batch file | 8/8 | 8/8 |
+| Inherited shell version query | 0 eligible, 8 prerequisite failures | 8/8 |
+
+All eight shell children inherited the local Administrator token. Their real Sysmon process-creation records carried logon ID `0x4d48f`. The rule requires `0x3e7` and an authority-account name. The original analyzer labeled these eight observations `valid-miss`. Reanalysis of the preserved records labels them `prerequisite-unmet`. The same check distinguishes missing context fields from a known mismatch and preserves a valid miss when the required context is present.
+
+The original archive SHA-256 is `f0bf18df4a80f0a9638504a7d61a94999445059620d978a026780c2ba911de2a`. The run retained a failed overall status after the C/MSVCRT staging cleanup could not remove its dctask64.exe fixture. The raw archive, per-build results, and subsequent reanalysis were retained independently. CloudFormation reported DELETE_COMPLETE and EC2 confirmed instance termination. An unfiltered run now checks the complete amended draw before installing the collector.

@@ -69,6 +69,22 @@ class AttributionTests(unittest.TestCase):
     def test_pid_reuse_does_not_join(self):
         events=copy.deepcopy(self.events);events[0]['time_utc']='2026-09-22T11:00:00Z'
         self.assertEqual(evaluate(self.attempt,events,[])['outcome'],'invalid')
+    def test_inherited_shell_requires_the_selected_logon_context(self):
+        self.attempt['case_id'] = 'inherited_shell'
+        for user, logon, outcome in (
+            (r'LAB\Administrator', '0x51ab', 'prerequisite-unmet'),
+            ('', '', 'prerequisite-unverified'),
+            (r'NT AUTHORITY\SYSTEM', '0x3e7', 'valid-miss'),
+        ):
+            with self.subTest(user=user, logon=logon):
+                self.events[0]['fields'].update(User=user, LogonId=logon)
+                result = evaluate(self.attempt, self.events, [])
+                self.assertEqual(result['outcome'], outcome)
+                self.assertEqual(result['valid'], outcome == 'valid-miss')
+        self.attempt['mode'] = 'control'
+        self.events[0]['fields'].update(User=r'LAB\Administrator', LogonId='0x51ab')
+        self.assertEqual(evaluate(self.attempt, self.events, [])['outcome'], 'control-pass')
+
     def test_control_alert_is_failure(self):
         self.attempt['mode']='control'
         self.assertEqual(evaluate(self.attempt,self.events,[dict(RuleID='target',RecordID='2')])['outcome'],'control-failed')

@@ -109,6 +109,16 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
              else 'control-pass' if attempt['mode']=='control' else 'alert' if fired else 'valid-miss')
     if valid and ambiguous:
         valid=False;outcome='attribution-incomplete'
+    # The version query inherits the measured program's token. Use its uniquely
+    # attributed start record to check the required context independently of an alert.
+    if valid and attempt['case_id'] == 'inherited_shell' and attempt['mode'] == 'active':
+        fields = starts[0]['fields']
+        user = fields.get('User', '').upper()
+        logon = fields.get('LogonId', '').lower()
+        if not logon or not user:
+            valid, outcome = False, 'prerequisite-unverified'
+        elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
+            valid, outcome = False, 'prerequisite-unmet'
     return dict(case_id=attempt['case_id'],runtime=attempt['runtime'],mode=attempt['mode'],
                 rule_id=attempt['rule_id'],valid=valid,outcome=outcome,
                 behavior_ok=attempt['behavior_ok'],process_start_matches=len(starts),
@@ -154,7 +164,7 @@ def analyze(directory, write_result=True):
         row['rule_authors']=rule.get('authors','')
         row['rule_source_url']=rule.get('source_url','')
     result=dict(healthy=healthy,complete=complete,expected_attempts=plan['expected_attempts'],recorded_attempts=len(attempts),attempts=rows,
-                counts={key:sum(r['outcome']==key for r in rows) for key in ['alert','valid-miss','control-pass','control-failed','attribution-incomplete','invalid']})
+                counts={key:sum(r['outcome']==key for r in rows) for key in ['alert','valid-miss','control-pass','control-failed','attribution-incomplete','prerequisite-unmet','prerequisite-unverified','invalid']})
     if write_result:(directory/'qualification.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result['counts']))
     return result
