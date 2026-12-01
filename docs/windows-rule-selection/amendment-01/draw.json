@@ -1,0 +1,9 @@
+{
+  "amendment": "01",
+  "original_rule_id": "9e46a1da-a1a9-6f30-dd2d-32a32069a03b",
+  "family": "Network connection",
+  "frame_commit": "7b4885ebb7c5f73585e913594794779e7c5a3f4b",
+  "frame_sha256": "dc1234a3d7610049030018464a1fa47d54da4653650c36b8ca3d62dac9530949",
+  "drawn_at_utc": "2026-12-01T17:55:03.988647+00:00",
+  "seed": "b7aa32782e388f3ce8a23e27068d97e0fd41bb8c3ace552c62ae93496fefaec1"
+}

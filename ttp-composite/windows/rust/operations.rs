@@ -13,6 +13,16 @@ fn perform(op: &str) -> io::Result<()> {
     if args[0] != "active" {
         return Err(io::Error::other("unknown mode"));
     }
+    if op == "office_echo" {
+        let status = process::Command::new(r"C:\lab\fixtures\excel-mock\Excel.exe")
+            .arg(&args[2])
+            .status()?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other("shared Excel fixture failed"))
+        };
+    }
     if op == "identity" || op == "mof" {
         let system = std::path::PathBuf::from(
             env::var_os("SystemRoot").ok_or_else(|| io::Error::other("missing SystemRoot"))?,
@@ -38,9 +48,13 @@ fn perform(op: &str) -> io::Result<()> {
         use std::io::{Read, Write};
         use std::net::{Ipv4Addr, SocketAddr, TcpStream};
         use std::time::Duration;
-        let address: Ipv4Addr = args[1].to_str().and_then(|s| s.parse().ok())
+        let address: Ipv4Addr = args[1]
+            .to_str()
+            .and_then(|s| s.parse().ok())
             .ok_or_else(|| io::Error::other("invalid fixture address"))?;
-        let nonce = args[2].to_str().filter(|s| s.len() == 24 && s.is_ascii())
+        let nonce = args[2]
+            .to_str()
+            .filter(|s| s.len() == 24 && s.is_ascii())
             .ok_or_else(|| io::Error::other("invalid nonce"))?;
         let timeout = Duration::from_secs(5);
         let mut stream = TcpStream::connect_timeout(&SocketAddr::from((address, 8080)), timeout)?;
@@ -49,7 +63,10 @@ fn perform(op: &str) -> io::Result<()> {
         stream.write_all(nonce.as_bytes())?;
         let mut response = [0u8; 24];
         stream.read_exact(&mut response)?;
-        println!("{}", std::str::from_utf8(&response).map_err(io::Error::other)?);
+        println!(
+            "{}",
+            std::str::from_utf8(&response).map_err(io::Error::other)?
+        );
         return Ok(());
     }
     if op == "calendar" {

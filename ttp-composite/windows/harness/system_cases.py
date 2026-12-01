@@ -1,6 +1,8 @@
 """Owned Windows fixtures and independent receipt checks for OS event cases."""
 
 import ipaddress
+import hashlib
+import json
 import os
 import socket
 import secrets
@@ -16,7 +18,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "uncommon_port"}
+SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "uncommon_port", "office_network"}
 
 
 def receive(pipe, ready):
@@ -31,12 +33,13 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
-    if case == "uncommon_port":
+    if case in {"uncommon_port", "office_network"}:
         nonce = secrets.token_hex(12)
         local_check = os.environ.get("TELEMETRY_CI_LOCAL_ECHO") == "1"
         if local_check:
             host = "127.0.0.1"
             listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind((host, 8080))
             listener.listen(1)
             listener.settimeout(10)
@@ -45,6 +48,13 @@ def check_system(case, mode, program, stack, work, receipt, execute):
             if not ipaddress.IPv4Address(host).is_global:
                 raise ValueError("Qualification requires the CDK-owned public IPv4 endpoint")
         receipt.update(destination=host, port=8080, challenge=nonce, local_behavior_check=local_check)
+        if case == "office_network":
+            actor = Path(r"C:\lab\fixtures\excel-mock\Excel.exe")
+            provenance = json.loads(actor.with_name("provenance.json").read_text(encoding="utf-8-sig"))
+            digest = hashlib.sha256(actor.read_bytes()).hexdigest()
+            if provenance["binary_sha256"].lower() != digest or provenance["identity"] != "telemetry-lab-excel-network-fixture":
+                raise ValueError("Shared Excel fixture identity mismatch")
+            receipt.update(socket_actor=str(actor), socket_actor_sha256=digest)
         def echo():
             client, _ = listener.accept()
             with client:
@@ -54,7 +64,7 @@ def check_system(case, mode, program, stack, work, receipt, execute):
                 client.sendall(data)
         with ThreadPoolExecutor(max_workers=1) as pool:
             server = pool.submit(echo) if active and local_check else None
-            execute(program, mode, "echo8080", host, nonce, work, receipt)
+            execute(program, mode, case, host, nonce, work, receipt)
             if server:
                 server.result()
         if receipt["stdout"].strip() != (nonce if active else ""):

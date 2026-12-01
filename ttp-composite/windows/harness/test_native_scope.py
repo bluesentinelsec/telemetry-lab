@@ -14,7 +14,7 @@ def read_csv(name):
 
 class ScopeTest(unittest.TestCase):
     def test_frozen_draw_and_implementations(self):
-        selected = read_csv("selected.csv")
+        selected = read_csv("amendment-01/selected.csv")
         ledger = read_csv("native-scope.csv")
         self.assertEqual(len(selected), 56)
         self.assertCountEqual([r["rule_id"] for r in selected], [r["rule_id"] for r in ledger])
