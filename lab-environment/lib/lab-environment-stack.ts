@@ -58,6 +58,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly windowsOnly?: boolean;
   readonly windowsQualificationOnly?: boolean;
   readonly uncommonPortFixture?: boolean;
+  readonly keepassTargetFixture?: boolean;
   /** Root volume size in GiB for both hosts. Default: 150. */
   readonly diskGiB?: number;
   /** Optional frozen Debian AMI for replication studies. */
@@ -91,6 +92,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     // IMDSv2 templates are added during synthesis; use CDK's stack-unique names.
     this.node.setContext('@aws-cdk/aws-ec2:uniqueImdsv2TemplateName', true);
 
+    if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
     if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
     const hostPairs = props.hostPairs ?? 1;
@@ -318,6 +320,17 @@ export class LabEnvironmentStack extends cdk.Stack {
       const windowsUserData = ec2.UserData.forWindows();
       if (props.windowsQualificationOnly) {
         windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+        if (props.keepassTargetFixture) {
+          for (const filename of ['KeePassFixture.cs', 'install-keepass-fixture.ps1']) {
+            const content = fs.readFileSync(path.join(__dirname, '../scripts', filename)).toString('base64');
+            windowsUserData.addCommands(
+              `[IO.File]::WriteAllBytes('C:\\lab\\${filename}', [Convert]::FromBase64String('${content}'))`,
+            );
+          }
+          windowsUserData.addCommands(
+            "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
+          );
+        }
         if (listenerAddress) {
           windowsUserData.addCommands(
             'New-Item -ItemType Directory -Force -Path C:\\lab\\fixtures | Out-Null',

@@ -202,7 +202,7 @@ test('uncommon-port fixture permits only the declared Windows client and TCP por
   const app = new cdk.App();
   const stack = new LabEnvironmentStack(app, 'Qualification', {
     env: {account: '123456789012', region: 'us-west-2'},
-    windowsOnly: true, windowsQualificationOnly: true, uncommonPortFixture: true,
+    windowsOnly: true, windowsQualificationOnly: true, uncommonPortFixture: true, keepassTargetFixture: true,
   });
   const template = Template.fromStack(stack);
   template.resourceCountIs('AWS::EC2::Instance', 2);
@@ -215,6 +215,7 @@ test('uncommon-port fixture permits only the declared Windows client and TCP por
   expect(JSON.stringify(ingress[0].CidrIp)).toMatch(/FixtureClientAddress.*\/32/);
   const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
   expect(data).toContain('uncommon-port.txt');
+  expect(data).toContain('install-keepass-fixture.ps1');
   expect(data).toContain('systemctl enable --now uncommon-port.service');
   expect(data).not.toContain('Set-MpPreference');
 });

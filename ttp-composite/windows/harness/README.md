@@ -12,3 +12,8 @@ CDK provisions both addresses, limits port 8080 to the Windows client's address,
 starts the echo service and writes the destination to the Windows host. All resources
 belong to the disposable stack. Behavior-only CI uses a real loopback echo and
 cannot qualify this rule's public-destination predicate.
+
+The optional CDK context `-c keepassTargetFixture=true` builds a lab-owned inert
+`KeePass.exe` on the qualification host using the Windows .NET Framework compiler.
+The fixture records source and executable hashes. Its identity-only self-check
+does not produce a remote-thread event and supplies no result for the selected rule.
