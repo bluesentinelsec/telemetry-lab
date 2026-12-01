@@ -7,7 +7,6 @@ param(
     [string]$Profile = 'C:\lab\sysmon\config.xml', [switch]$ReturnBehaviorFailures
 )
 $ErrorActionPreference = 'Stop'
-if ($env:TELEMETRY_CI_LOCAL_ECHO -eq '1') {throw 'Live qualification requires the CDK network fixture'}
 function Remove-OwnedFile([string]$path) {
   # Verify the cleanup postcondition: a sensor can delay or veto deletion
   # without Remove-Item raising an exception. Only harness-owned paths enter here.

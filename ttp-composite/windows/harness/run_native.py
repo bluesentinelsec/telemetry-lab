@@ -16,7 +16,7 @@ from system_cases import SYSTEM, check_system
 
 SELECTION = Path(__file__).with_name("selection.json")
 CALENDAR = {"future_dated_fixture"}
-CHILDREN = {"local_identity", "mof_syntax", "teams_storage_marker"}
+CHILDREN = {"defaultpack_child", "local_identity", "mof_syntax", "teams_storage_marker"}
 FILES = {
     "stream_provenance": "carrier.ps1:Zone.Identifier",
     "pe_file": "copy.exe",
@@ -98,6 +98,17 @@ def check_file(case, mode, program, stack, work, receipt):
 
 
 def check_child(case, mode, program, work, receipt):
+    if case == "defaultpack_child":
+        actor = Path(r"C:\lab\fixtures\defaultpack-mock\DefaultPack.exe")
+        provenance = json.loads(actor.with_name("provenance.json").read_text(encoding="utf-8-sig"))
+        receipt.update(parent_fixture=str(actor), fixture_sha256=digest(actor))
+        if provenance["identity"] != "telemetry-lab-defaultpack-parent" or provenance["binary_sha256"].lower() != receipt["fixture_sha256"]:
+            raise ValueError("DefaultPack fixture identity mismatch")
+        execute(program, mode, case, "unused", "unused", work, receipt)
+        expected = os.environ["COMPUTERNAME"] if mode == "active" else ""
+        if receipt["stdout"].strip().casefold() != expected.casefold():
+            raise ValueError("DefaultPack child hostname readback mismatch")
+        return
     if case == "teams_storage_marker":
         marker = work / "fixture" / "Microsoft" / "Teams" / "Local Storage" / "leveldb" / "telemetry-marker.txt"
         marker.parent.mkdir(parents=True)
