@@ -28,3 +28,7 @@ python3 scripts/windows-rule-selection/select_rules.py --verify-archive hayabusa
 ```
 
 Rule provenance and attribution are available in the [pinned Hayabusa rule sources](https://github.com/Yamato-Security/hayabusa-rules/tree/fffbdd179c8c8c7554368c443f9ba2917877f108) and the [Detection Rule License](../../ttp-composite/windows/harness/RULE-LICENSE.md).
+
+## Investigator-authorized amendment
+
+Amendment 01 replaces the original Dropbox seat after the investigator declined an external network dependency. The parent roster and original protocol are preserved. Use the [amended 56-rule roster](amendment-01/selected.csv) for implementation and report the [exception and replacement draw](amendment-01/README.md).
