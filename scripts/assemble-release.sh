@@ -118,7 +118,10 @@ assemble() {
   # Manifest.
   local cfgjson primjson compjson compcfgjson
   cfgjson=$(printf '"%s",' $configs); cfgjson="[${cfgjson%,}]"
-  compcfgjson=$(printf '"%s",' $composite_configs); compcfgjson="[${compcfgjson%,}]"
+  compcfgjson='[]'
+  if [ -n "$composite_configs" ]; then
+    compcfgjson=$(printf '"%s",' $composite_configs); compcfgjson="[${compcfgjson%,}]"
+  fi
   primjson=$(printf '"%s",' $prims); primjson="[${primjson%,}]"
   compjson=$(python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open("ttp-composite/"+p+"/harness/"+("manifest.json" if p=="linux" else "selection.json"))); print(json.dumps([c["id" if p=="linux" else "case_id"] for c in d["cases" if p=="linux" else "candidates"]]))' "$os")
   cat > "$root/manifest.json" <<EOF
