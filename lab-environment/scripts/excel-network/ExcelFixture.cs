@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -16,7 +15,7 @@ internal static class ExcelFixture
             return 0;
         }
         if (args.Length != 1 || !Regex.IsMatch(args[0], @"\A[0-9a-f]{24}\z")) return 2;
-        var address = IPAddress.Parse(File.ReadAllText(@"C:\lab\fixtures\uncommon-port.txt").Trim());
+        var address = IPAddress.Parse("198.18.0.42");
         if (address.AddressFamily != AddressFamily.InterNetwork) return 2;
         var message = Encoding.ASCII.GetBytes(args[0]);
         using (var client = new TcpClient(AddressFamily.InterNetwork))
