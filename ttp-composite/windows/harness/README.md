@@ -24,3 +24,13 @@ Each language parent starts that same child. The child performs the TCP challeng
 exchange with the lab listener. Attribute the connection to the shared fixture
 and interpret runtime differences only at the parent-launch layer. The fixture
 is built solely for this test and contains no Microsoft Office application code.
+
+For an unattended run, set `-c qualificationPayload=/absolute/path/to/input.zip`
+on a single disposable Windows qualification host. The archive contains the harness,
+the eight CI artifacts under `builds/<artifact>/coverage`, the pinned Hayabusa and
+embedded Python archives, and `config.xml`. An optional `cases.json` array selects
+a targeted fixture acceptance run. Without that file, the harness requires all
+cases in the implementation catalog. The instance role reads the CDK asset and
+publishes `native-qualification/evidence.zip` in the stack's private data bucket.
+Download evidence before teardown. The case list and manifest determine which
+rules were actually observed.

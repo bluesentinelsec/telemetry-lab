@@ -203,6 +203,7 @@ test('uncommon-port fixture permits only the declared Windows client and TCP por
   const stack = new LabEnvironmentStack(app, 'Qualification', {
     env: {account: '123456789012', region: 'us-west-2'},
     windowsOnly: true, windowsQualificationOnly: true, uncommonPortFixture: true, keepassTargetFixture: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
   });
   const template = Template.fromStack(stack);
   template.resourceCountIs('AWS::EC2::Instance', 2);
@@ -214,12 +215,8 @@ test('uncommon-port fixture permits only the declared Windows client and TCP por
   expect(ingress[0]).toMatchObject({IpProtocol: 'tcp', FromPort: 8080, ToPort: 8080});
   expect(JSON.stringify(ingress[0].CidrIp)).toMatch(/FixtureClientAddress.*\/32/);
   const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
-  template.resourceCountIs('AWS::SSM::Association', 1);
-  const [association] = Object.values(template.findResources('AWS::SSM::Association'));
-  expect(association.Properties.Name).toBe('AWS-RunPowerShellScript');
-  expect(association.Properties.Targets[0].Key).toBe('InstanceIds');
-  expect(JSON.stringify(association.Properties.Targets)).toContain('WindowsHost');
-  expect(association.Properties.Parameters.commands.join(' ')).toContain('ExcelFixture.cs');
+  expect(data).toContain('ExcelFixture.cs');
+  expect(data).toContain('run-qualification.ps1');
   expect(data).toContain('uncommon-port.txt');
   expect(data).toContain('install-keepass-fixture.ps1');
   expect(data).toContain('systemctl enable --now uncommon-port.service');

@@ -3,7 +3,7 @@ import { Construct } from 'constructs';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-import * as ssm from 'aws-cdk-lib/aws-ssm';
+import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -59,6 +59,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly windowsOnly?: boolean;
   readonly windowsQualificationOnly?: boolean;
   readonly uncommonPortFixture?: boolean;
+  readonly qualificationPayload?: string;
   readonly keepassTargetFixture?: boolean;
   /** Root volume size in GiB for both hosts. Default: 150. */
   readonly diskGiB?: number;
@@ -275,6 +276,13 @@ export class LabEnvironmentStack extends cdk.Stack {
       });
     }
 
+    if (props.qualificationPayload && (!props.windowsQualificationOnly || hostPairs !== 1)) {
+      throw new Error('qualificationPayload requires one Windows qualification host');
+    }
+    const qualificationPayload = props.qualificationPayload
+      ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
+      : undefined;
+
     const hosts: ec2.Instance[] = [];
     for (let index = 1; index <= hostPairs; index++) {
     // Preserve the existing first pair's logical IDs when scaling up.
@@ -336,6 +344,25 @@ export class LabEnvironmentStack extends cdk.Stack {
           windowsUserData.addCommands(
             'New-Item -ItemType Directory -Force -Path C:\\lab\\fixtures | Out-Null',
             `[IO.File]::WriteAllText('C:\\lab\\fixtures\\uncommon-port.txt', '${listenerAddress.ref}', [Text.Encoding]::ASCII)`,
+          );
+        }
+        if (listenerAddress) {
+          const excelFiles = ['ExcelFixture.cs', 'install.ps1'];
+          const excelDir = 'C:\\lab\\fixtures\\excel-source';
+          windowsUserData.addCommands(
+            `[void][IO.Directory]::CreateDirectory('${excelDir}')`,
+            ...excelFiles.map(filename => {
+              const content = fs.readFileSync(path.join(__dirname, '../scripts/excel-network', filename)).toString('base64');
+              return `[IO.File]::WriteAllBytes('${excelDir}\\${filename}', [Convert]::FromBase64String('${content}'))`;
+            }),
+            `& '${excelDir}\\install.ps1' -SourceFile '${excelDir}\\ExcelFixture.cs'`,
+          );
+        }
+        if (qualificationPayload) {
+          const source = fs.readFileSync(path.join(__dirname, '../scripts/run-windows-qualification.ps1')).toString('base64');
+          windowsUserData.addCommands(
+            `[IO.File]::WriteAllBytes('C:\\lab\\run-qualification.ps1', [Convert]::FromBase64String('${source}'))`,
+            `& 'C:\\lab\\run-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'`,
           );
         }
       } else {
@@ -420,31 +447,15 @@ export class LabEnvironmentStack extends cdk.Stack {
         securityGroup: egressOnlySecurityGroup('WindowsSecurityGroup' + suffix, 'windows-2025'),
         blockDevices: [{ deviceName: '/dev/sda1', volume: rootVolume() }],
         userData: windowsUserData,
+        userDataCausesReplacement: props.windowsQualificationOnly,
         requireImdsv2: true,
       });
       if (clientAddress) {
-        // Use the same source and installer as native Windows CI. The association
-        // provisions one socket-owning actor even when multiple runtime builds run.
-        const excelFiles = ['ExcelFixture.cs', 'install.ps1'];
-        const excelDir = 'C:\\lab\\fixtures\\excel-source';
-        const installExcel = [
-          "$ErrorActionPreference = 'Stop'",
-          `[void][IO.Directory]::CreateDirectory('${excelDir}')`,
-          ...excelFiles.map(filename => {
-            const content = fs.readFileSync(path.join(__dirname, '../scripts/excel-network', filename)).toString('base64');
-            return `[IO.File]::WriteAllBytes('${excelDir}\\${filename}', [Convert]::FromBase64String('${content}'))`;
-          }),
-          `& '${excelDir}\\install.ps1' -SourceFile '${excelDir}\\ExcelFixture.cs'`,
-        ];
-        new ssm.CfnAssociation(this, 'InstallExcelNetworkFixture', {
-          name: 'AWS-RunPowerShellScript',
-          targets: [{key: 'InstanceIds', values: [windows.instanceId]}],
-          parameters: {commands: installExcel},
-        });
         new ec2.CfnEIPAssociation(this, 'FixtureClientAssociation', {
           instanceId: windows.instanceId, allocationId: clientAddress.attrAllocationId,
         });
       }
+      if (qualificationPayload) qualificationPayload.grantRead(windows.role);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);
       new cdk.CfnOutput(this, 'WindowsInstanceId' + suffix, { value: windows.instanceId });

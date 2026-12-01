@@ -1,0 +1,43 @@
+# Executed on the disposable host with its CDK-assigned instance role.
+param([Parameter(Mandatory)][string]$AssetBucket, [Parameter(Mandatory)][string]$AssetKey,
+      [Parameter(Mandatory)][string]$OutputBucket, [Parameter(Mandatory)][string]$Region)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$root = 'C:\lab\native-qualification'
+[void][IO.Directory]::CreateDirectory($root)
+$evidence = "$root/run/evidence"
+$status = 'failed'
+try {
+    $deadline = (Get-Date).AddMinutes(4)
+    do {
+        try {
+            Read-S3Object -BucketName $AssetBucket -Key $AssetKey -File "$root/input.zip" -Region $Region | Out-Null
+            break
+        } catch {
+            if ((Get-Date) -ge $deadline) {throw}
+            Start-Sleep -Seconds 5
+        }
+    } while ($true)
+    Expand-Archive "$root/input.zip" "$root/input"
+    $argsForRun = @{Payload="$root/input"; Output="$root/run"}
+    if (Test-Path "$root/input/cases.json") {
+        $cases = @(Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json)
+        if (!$cases.Count) {throw 'Empty qualification case list'}
+        $argsForRun.Cases = $cases
+    }
+    & "$root/input/harness/qualify_lab.ps1" @argsForRun
+    $status = 'completed'
+} catch {
+    [void][IO.Directory]::CreateDirectory($evidence)
+    $_ | Out-String | Set-Content "$evidence/qualification-error.txt" -Encoding UTF8
+} finally {
+    [void][IO.Directory]::CreateDirectory($evidence)
+    foreach ($fixture in @('keepass-mock', 'excel-mock')) {
+        $provenance = "C:/lab/fixtures/$fixture/provenance.json"
+        if (Test-Path $provenance) {Copy-Item $provenance "$evidence/$fixture-provenance.json"}
+    }
+    [IO.File]::WriteAllText("$evidence/status.txt", $status)
+    Compress-Archive "$evidence/*" "$root/evidence.zip"
+    Write-S3Object -BucketName $OutputBucket -Key 'native-qualification/evidence.zip' -File "$root/evidence.zip" -Region $Region | Out-Null
+}
+if ($status -ne 'completed') {throw 'Windows qualification failed; inspect the private evidence archive'}
