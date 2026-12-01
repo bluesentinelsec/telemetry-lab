@@ -39,7 +39,46 @@ static int exchange_nonce(const wchar_t *address, const wchar_t *challenge) {
     return failed;
 }
 
+static int fixed_child(const wchar_t *image, const wchar_t *const *arguments) {
+    wchar_t directory[MAX_PATH], path[MAX_PATH];
+    if (!GetSystemDirectoryW(directory, MAX_PATH)) return 1;
+    if (FAILED(StringCchPrintfW(path, MAX_PATH, L"%ls\\%ls", directory, image))) return 1;
+    return _wspawnv(_P_WAIT, path, arguments) != 0;
+}
+
 static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t *value) {
+    if (wcscmp(op, L"hostname") == 0) {
+        const wchar_t *arguments[] = {L"hostname.exe", NULL};
+        return fixed_child(L"hostname.exe", arguments);
+    }
+    if (wcscmp(op, L"version") == 0) {
+        const wchar_t *arguments[] = {L"cmd.exe", L"/d", L"/c", L"ver", NULL};
+        return fixed_child(L"cmd.exe", arguments);
+    }
+    if (wcscmp(op, L"support_read") == 0) {
+        const wchar_t *arguments[] = {L"cmd.exe", L"/d", L"/c", L"type", L".\\Temp\\ScreenConnect\\marker.txt", NULL};
+        return fixed_child(L"cmd.exe", arguments);
+    }
+    if (wcscmp(op, L"marker_read") == 0) {
+        const wchar_t *arguments[] = {L"cmd.exe", L"/d", L"/c", L"type", L"gthread-3.6.dll", NULL};
+        return fixed_child(L"cmd.exe", arguments);
+    }
+    if (wcscmp(op, L"attribute") == 0) {
+        const wchar_t *arguments[] = {L"attrib.exe", L"+s", L".\\Downloads\\fixture.bat", NULL};
+        return fixed_child(L"attrib.exe", arguments);
+    }
+    if (wcscmp(op, L"service_marker") == 0) {
+        const wchar_t *prefix = L"HKCU\\Software\\TelemetryLab-";
+        if (wcsncmp(arg, prefix, wcslen(prefix)) != 0) return 2;
+        const wchar_t *arguments[] = {L"reg.exe", L"add", arg, L"/v", L"ImagePath", L"/t", L"REG_SZ", L"/d", L"TelemetryFixture", L"/f", NULL};
+        return fixed_child(L"reg.exe", arguments);
+    }
+    if (wcscmp(op, L"help_marker") == 0) {
+        const wchar_t *prefix = L"HKLM\\SOFTWARE\\Microsoft\\HTMLHelp\\data-TelemetryLab-";
+        if (wcsncmp(arg, prefix, wcslen(prefix)) != 0) return 2;
+        const wchar_t *arguments[] = {L"reg.exe", L"add", arg, L"/v", L"TelemetryMarker", L"/t", L"REG_SZ", L"/d", L"TelemetryFixture", L"/f", NULL};
+        return fixed_child(L"reg.exe", arguments);
+    }
     if (wcscmp(op, L"defaultpack") == 0) {
         const wchar_t *parent = L"C:\\lab\\fixtures\\defaultpack-mock\\DefaultPack.exe";
         return _wspawnl(_P_WAIT, parent, L"DefaultPack.exe", (const wchar_t *)NULL) != 0;
