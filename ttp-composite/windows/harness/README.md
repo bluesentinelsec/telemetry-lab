@@ -17,6 +17,20 @@ CDK also builds a shared `DefaultPack.exe`. It starts the system `hostname.exe`
 so the child process-creation record carries the selected parent-image suffix.
 The launch chain identifies which process each language implementation owns.
 
+Some rules select the image name of the measured process. For those cases the
+harness creates an exclusive copy of the language binary under the required
+fixture name in its staged runtime directory. The attempt records the executable
+path and SHA-256. The same binary runs in active and control mode. Readbacks
+include a child's hostname or version, a nonce from a test-owned text file,
+file attributes, NTFS creation time, or an inert registry marker. The actor
+contracts and the use of system utilities are listed per rule in the inventory.
+
+The Azure hostname case uses a second loopback address, `198.18.0.43`. CDK adds
+an exact hosts-file entry for `telemetry-fixture.azurewebsites.net` and the
+harness checks forward and reverse resolution before measuring the connection.
+The inherited-shell case issues a version query using the runner's existing
+token. Its logon predicate requires a LocalSystem qualification host.
+
 The optional CDK context `-c keepassTargetFixture=true` builds a lab-owned inert
 `KeePass.exe` on the qualification host using the Windows .NET Framework compiler.
 The fixture records source and executable hashes. Its identity-only self-check
