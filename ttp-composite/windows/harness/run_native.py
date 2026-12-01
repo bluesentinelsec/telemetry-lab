@@ -42,7 +42,10 @@ def digest(path):
 def execute(program, mode, operation, source, target, work, receipt):
     receipt.update(start_utc=utc_now(), executable=str(program), executable_sha256=digest(program))
     mode_arg = "-verb:sync" if operation == "deployment_child" and mode == "active" else mode
-    with subprocess.Popen([str(program), mode_arg, str(source), str(target)], cwd=work,
+    arguments = [mode_arg, str(source), str(target)]
+    if operation == "service_mode_fixture" and mode == "active":
+        arguments = ["service", "where", "Name='TelemetryLabFixture'", "call", "ChangeStartMode", "Manual"]
+    with subprocess.Popen([str(program), *arguments], cwd=work,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
         receipt["pid"] = process.pid
         try:
