@@ -275,6 +275,138 @@
       "sha256": "af29acc942b56e6b534c2fa4c8ce83d0eff3bc739ee8206ae046f1f697f3a3a1",
       "authors": "frack113",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_defaultpack_uncommon_child_process.yml"
+    },
+    {
+      "case_id": "exchange_parent",
+      "title": "WMI Backdoor Exchange Transport Agent",
+      "rule_id": "f437101a-c305-4280-4062-c0a4301377c0",
+      "family": "Process creation",
+      "behavior": "A measured EdgeTransport.exe fixture starts the system hostname utility. Verify its host name.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_wmi_backdoor_exchange_transport_agent.yml",
+      "sha256": "700dca6fcd3b0c8ede7f791c881b4a4f67cde80f90a026a519afffee66ad9039",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_wmi_backdoor_exchange_transport_agent.yml"
+    },
+    {
+      "case_id": "help_parent",
+      "title": "HTML Help HH.EXE Suspicious Child Process",
+      "rule_id": "904c8b37-1597-cbe5-228c-dae38370f0b4",
+      "family": "Process creation",
+      "behavior": "A measured hh.exe fixture starts the system command interpreter with its fixed ver command. Verify the OS version output.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_hh_html_help_susp_child_process.yml",
+      "sha256": "f7afb1d505570e5a38b1cb87f040dfb549c393666f2c163d3afe992fb7c36a67",
+      "authors": "Maxim Pavlunin, Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_hh_html_help_susp_child_process.yml"
+    },
+    {
+      "case_id": "management_child",
+      "title": "ManageEngine Endpoint Central Dctask64.EXE Potential Abuse",
+      "rule_id": "17d0fe9a-8771-ca6b-faff-84778a0ee63c",
+      "family": "Process creation",
+      "behavior": "A measured dctask64.exe fixture accepts the fixed invokeexe hostname request and starts the system hostname utility. Verify its host name.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_dctask64_arbitrary_command_and_dll_execution.yml",
+      "sha256": "e7856e0078ed53714092ff032539c1a963f385d07ee4bcefce9bc45718410973",
+      "authors": "Florian Roth (Nextron Systems), Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_dctask64_arbitrary_command_and_dll_execution.yml"
+    },
+    {
+      "case_id": "support_child",
+      "title": "Remote Access Tool - ScreenConnect Remote Command Execution",
+      "rule_id": "64630d4d-2216-4b0c-5d32-0c63bf9d7be0",
+      "family": "Process creation",
+      "behavior": "A measured ScreenConnect.ClientService.exe fixture starts a local command interpreter that reads a test-owned marker under Temp/ScreenConnect. Verify the nonce.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_remote_access_tools_screenconnect_remote_execution.yml",
+      "sha256": "44b7cc5596698354eab1b997fd24787aaea817df92bd6dece9b02484d159fa3c",
+      "authors": "Ali Alwashali",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_remote_access_tools_screenconnect_remote_execution.yml"
+    },
+    {
+      "case_id": "playbook_filename",
+      "title": "HackTool - RedMimicry Winnti Playbook Execution",
+      "rule_id": "2666b22a-9c81-6ff8-a1d6-fff365a6429c",
+      "family": "Process creation",
+      "behavior": "Use the system command interpreter to read a test-owned text marker named gthread-3.6.dll. Verify its nonce.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_hktl_redmimicry_winnti_playbook.yml",
+      "sha256": "55a53f239b9dfbd01582f7acbba49822087b081d337e8a9646b5413c8043442b",
+      "authors": "Alexander Rausch",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_hktl_redmimicry_winnti_playbook.yml"
+    },
+    {
+      "case_id": "dns_timestamp",
+      "title": "Unusual File Modification by dns.exe",
+      "rule_id": "f1b70b86-3772-c2b6-9b57-16a6f0b57e98",
+      "family": "Timestamp change",
+      "behavior": "A measured dns.exe fixture assigns a known creation date to a fresh calendar-fixture.txt file. Verify its NTFS creation time.",
+      "path": "sigma/sysmon/file/file_change/file_change_win_unusual_modification_by_dns_exe.yml",
+      "sha256": "1fb02f4efbf74c602c5eb86c52ef963dcf5c081525f11cf46f86699d47ccc2cc",
+      "authors": "Tim Rauch (Nextron Systems), Elastic (idea)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_change/file_change_win_unusual_modification_by_dns_exe.yml"
+    },
+    {
+      "case_id": "system_attribute",
+      "title": "Set Suspicious Files as System Files Using Attrib.EXE",
+      "rule_id": "9aebfa0b-7720-db4a-6320-6eee3a652c3d",
+      "family": "Process creation",
+      "behavior": "Run the system attrib utility on an empty fixture.bat in an owned Downloads subdirectory and read back the system attribute.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_attrib_system_susp_paths.yml",
+      "sha256": "ec905b074dd34fb2febd1c8eeaa921d5898f27f44fd42ec8423fee809eae5ff1",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_attrib_system_susp_paths.yml"
+    },
+    {
+      "case_id": "azure_hostname",
+      "title": "Network Connection Initiated To AzureWebsites.NET By Non-Browser Process",
+      "rule_id": "b58a610f-ba04-d91c-719b-9221c96501fe",
+      "family": "Network connection",
+      "behavior": "Use a TCP challenge on a second host-local address. Verify its hosts-file name and reverse lookup against the selected destination hostname suffix.",
+      "path": "sigma/sysmon/network_connection/net_connection_win_domain_azurewebsites.yml",
+      "sha256": "58e812e5b843e26c1cf2699ecbb685cf79606d0e6710a11828d231cf9e219ab2",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/network_connection/net_connection_win_domain_azurewebsites.yml"
+    },
+    {
+      "case_id": "fixture_service_value",
+      "title": "Changing Existing Service ImagePath Value Via Reg.EXE",
+      "rule_id": "8cb0a7eb-beeb-75ce-8f2f-5ca2409b0050",
+      "family": "Process creation",
+      "behavior": "Run reg.exe to set an inert ImagePath value on a mock service key in a private HKCU tree. Verify the stored value; no service is registered.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_reg_service_imagepath_change.yml",
+      "sha256": "85754d7cfd232f38aca0c4ab74909d8cd21facbe08a7ed5966544a1ad969e29a",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_reg_service_imagepath_change.yml"
+    },
+    {
+      "case_id": "htmlhelp_marker",
+      "title": "RedMimicry Winnti Playbook Registry Manipulation",
+      "rule_id": "650005cf-5074-ee69-cbdd-29b2cd94c80d",
+      "family": "Registry",
+      "behavior": "Write an inert marker value in an owned HTMLHelp data-prefixed subkey and read it back.",
+      "path": "sigma/sysmon/registry/registry_event/registry_event_redmimicry_winnti_reg.yml",
+      "sha256": "1c71997e32f784b1bf11ae6b91084cbcdf757146bc5385ffc05899681258394a",
+      "authors": "Alexander Rausch",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/registry/registry_event/registry_event_redmimicry_winnti_reg.yml"
+    },
+    {
+      "case_id": "deployment_child",
+      "title": "Execute Files with Msdeploy.exe",
+      "rule_id": "8942a0b9-1353-b295-02ed-3660caeae9fe",
+      "family": "Process creation",
+      "behavior": "The measured msdeploy.exe fixture recognizes one fixed local synchronization request and starts the system hostname utility. It has no remote deployment capability.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_lolbin_msdeploy.yml",
+      "sha256": "6be70ab3bfe3ce02ba557cfcb4a4c4d5e8129676918ae07ef40ba953d6aa332e",
+      "authors": "Beyu Denis, oscd.community",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_lolbin_msdeploy.yml"
+    },
+    {
+      "case_id": "inherited_shell",
+      "title": "Elevated System Shell Spawned",
+      "rule_id": "c005c1ff-e6dd-15e5-b3bb-fe0dc1dd67bf",
+      "family": "Process creation",
+      "behavior": "Start the system command interpreter for a fixed version query under the existing runner token. Only a qualification host already running as LocalSystem satisfies the selected logon predicate.",
+      "path": "sigma/sysmon/threat-hunting/process_creation/proc_creation_win_susp_elevated_system_shell.yml",
+      "sha256": "b4d98010e918327c14dee6a86a456458cc77636910fb66ce64584142e73e0b5a",
+      "authors": "Nasreddine Bencherchali (Nextron Systems), frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/threat-hunting/process_creation/proc_creation_win_susp_elevated_system_shell.yml"
     }
   ]
 }

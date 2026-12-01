@@ -17,7 +17,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "uncommon_port", "office_network"}
+SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -32,9 +32,16 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
-    if case in {"uncommon_port", "office_network"}:
+    if case in {"uncommon_port", "office_network", "azure_hostname"}:
         nonce = secrets.token_hex(12)
         host = "198.18.0.42"
+        if case == "azure_hostname":
+            host = "198.18.0.43"
+            expected_name = "telemetry-fixture.azurewebsites.net"
+            observed = socket.gethostbyaddr(host)[0].rstrip(".").casefold()
+            if observed != expected_name or socket.gethostbyname(expected_name) != host:
+                raise ValueError("Forward and reverse fixture names differ from the local mapping")
+            receipt["destination_hostname"] = observed
         listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         listener.bind((host, 8080))

@@ -2,7 +2,7 @@
 mod system;
 use std::{env, fs, io, process};
 
-fn perform(op: &str) -> io::Result<()> {
+fn perform(case: &str, op: &str) -> io::Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     if args.len() != 3 {
         return Err(io::Error::other("expected mode, source, destination"));
@@ -10,8 +10,84 @@ fn perform(op: &str) -> io::Result<()> {
     if args[0] == "control" {
         return Ok(());
     }
-    if args[0] != "active" {
+    if case == "management_child" && (args[1] != "invokeexe" || args[2] != "hostname") {
+        return Err(io::Error::other("invalid fixture request"));
+    }
+    if case == "deployment_child" {
+        if args[0] != "-verb:sync"
+            || args[1] != "-source:RunCommand=hostname"
+            || args[2] != "-dest:runCommand=local-fixture"
+        {
+            return Err(io::Error::other("invalid fixture request"));
+        }
+    } else if args[0] != "active" {
         return Err(io::Error::other("unknown mode"));
+    }
+    let fixture_child: Option<(&str, Vec<&str>)> = match op {
+        "hostname" => Some(("hostname.exe", vec![])),
+        "version" => Some(("cmd.exe", vec!["/d", "/c", "ver"])),
+        "support_read" => Some((
+            "cmd.exe",
+            vec!["/d", "/c", "type", ".\\Temp\\ScreenConnect\\marker.txt"],
+        )),
+        "marker_read" => Some(("cmd.exe", vec!["/d", "/c", "type", "gthread-3.6.dll"])),
+        "attribute" => Some(("attrib.exe", vec!["+s", ".\\Downloads\\fixture.bat"])),
+        "service_marker" => {
+            let key = args[1]
+                .to_str()
+                .filter(|s| s.starts_with("HKCU\\Software\\TelemetryLab-"))
+                .ok_or_else(|| io::Error::other("invalid fixture key"))?;
+            Some((
+                "reg.exe",
+                vec![
+                    "add",
+                    key,
+                    "/v",
+                    "ImagePath",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    "TelemetryFixture",
+                    "/f",
+                ],
+            ))
+        }
+        "help_marker" => {
+            let key = args[1]
+                .to_str()
+                .filter(|s| {
+                    s.starts_with("HKLM\\SOFTWARE\\Microsoft\\HTMLHelp\\data-TelemetryLab-")
+                })
+                .ok_or_else(|| io::Error::other("invalid fixture key"))?;
+            Some((
+                "reg.exe",
+                vec![
+                    "add",
+                    key,
+                    "/v",
+                    "TelemetryMarker",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    "TelemetryFixture",
+                    "/f",
+                ],
+            ))
+        }
+        _ => None,
+    };
+    if let Some((image, arguments)) = fixture_child {
+        let root =
+            env::var_os("SystemRoot").ok_or_else(|| io::Error::other("missing SystemRoot"))?;
+        let status =
+            process::Command::new(std::path::PathBuf::from(root).join("System32").join(image))
+                .args(arguments)
+                .status()?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other("fixture child failed"))
+        };
     }
     if op == "defaultpack" {
         let status =
@@ -105,7 +181,7 @@ pub fn run(case: &str, op: &str) {
         println!("{case}");
         return;
     }
-    if let Err(error) = perform(op) {
+    if let Err(error) = perform(case, op) {
         eprintln!("{error}");
         process::exit(1);
     }
