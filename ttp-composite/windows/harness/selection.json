@@ -231,6 +231,17 @@
       "sha256": "c793bb81ff4b9ede74efca3a167d991a3fd93424cef6cd56f52c3830929d213b",
       "authors": "frack113, Florian Roth (Nextron Systems)",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/threat-hunting/file/file_change/file_change_win_date_changed_to_another_year.yml"
+    },
+    {
+      "case_id": "uncommon_port",
+      "title": "Communication To Uncommon Destination Ports",
+      "rule_id": "77ba2a0c-c77c-84b2-e3f8-3a223ed04686",
+      "family": "Network connection",
+      "behavior": "Connect to the CDK-owned public IPv4 echo fixture on TCP 8080 and verify the returned per-attempt nonce.",
+      "path": "sigma/sysmon/network_connection/net_connection_win_susp_malware_callback_ports_uncommon.yml",
+      "sha256": "d0bd154ee0561110a956936bf0b416151a1a2c8a8194420ded4918a3b8a849c5",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/network_connection/net_connection_win_susp_malware_callback_ports_uncommon.yml"
     }
   ]
 }
