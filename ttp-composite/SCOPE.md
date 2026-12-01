@@ -1,6 +1,6 @@
 # Current Windows scope
 
-Windows composite selection follows the [56-rule draw](../docs/windows-rule-selection/README.md). The Windows implementation and qualification counts below describe the superseded purposive cohort. Linux scope continues to use its documented profile.
+Windows implementation follows the [amended 56-rule roster](../docs/windows-rule-selection/amendment-01/selected.csv). The [amendment record](../docs/windows-rule-selection/amendment-01/README.md) documents the Dropbox exception and its seeded replacement. Current implementation status is recorded per rule in the [native scope ledger](../docs/windows-rule-selection/native-scope.csv). The Windows counts below describe the historical pre-defense cohort. Linux scope continues to use its documented profile.
 
 # TTP composite scope
 

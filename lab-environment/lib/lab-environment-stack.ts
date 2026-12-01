@@ -345,8 +345,6 @@ export class LabEnvironmentStack extends cdk.Stack {
             'New-Item -ItemType Directory -Force -Path C:\\lab\\fixtures | Out-Null',
             `[IO.File]::WriteAllText('C:\\lab\\fixtures\\uncommon-port.txt', '${listenerAddress.ref}', [Text.Encoding]::ASCII)`,
           );
-        }
-        if (listenerAddress) {
           const excelFiles = ['ExcelFixture.cs', 'install.ps1'];
           const excelDir = 'C:\\lab\\fixtures\\excel-source';
           windowsUserData.addCommands(
