@@ -34,6 +34,13 @@ fn perform(op: &str) -> io::Result<()> {
             Err(io::Error::other("child process failed"))
         };
     }
+    if op == "calendar" {
+        use std::os::windows::fs::FileTimesExt;
+        use std::time::{Duration, UNIX_EPOCH};
+        let file = fs::File::create_new("calendar-fixture.txt")?;
+        let created = UNIX_EPOCH + Duration::from_secs(1_924_992_000);
+        return file.set_times(fs::FileTimes::new().set_created(created));
+    }
     if op == "delete" {
         return fs::remove_file(&args[2]);
     }
