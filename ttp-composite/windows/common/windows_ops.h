@@ -40,6 +40,10 @@ static int exchange_nonce(const wchar_t *address, const wchar_t *challenge) {
 }
 
 static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t *value) {
+    if (wcscmp(op, L"defaultpack") == 0) {
+        const wchar_t *parent = L"C:\\lab\\fixtures\\defaultpack-mock\\DefaultPack.exe";
+        return _wspawnl(_P_WAIT, parent, L"DefaultPack.exe", (const wchar_t *)NULL) != 0;
+    }
     if (wcscmp(op, L"office_echo") == 0) {
         const wchar_t *actor = L"C:\\lab\\fixtures\\excel-mock\\Excel.exe";
         return _wspawnl(_P_WAIT, actor, L"Excel.exe", value, (const wchar_t *)NULL) != 0;

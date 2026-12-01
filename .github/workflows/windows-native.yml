@@ -2,11 +2,12 @@ name: Build Windows native composites
 on:
   push:
     branches: [main]
-    paths: ['ttp-composite/windows/**', 'lab-environment/scripts/excel-network/**', '.github/workflows/windows-native.yml']
+    paths: ['ttp-composite/windows/**', 'lab-environment/scripts/excel-network/**', 'lab-environment/scripts/native-fixtures/**', '.github/workflows/windows-native.yml']
   pull_request:
     paths:
       - 'ttp-composite/windows/**'
       - 'lab-environment/scripts/excel-network/**'
+      - 'lab-environment/scripts/native-fixtures/**'
       - 'docs/windows-rule-selection/**'
       - '.github/workflows/windows-native.yml'
   workflow_dispatch:
@@ -53,9 +54,9 @@ jobs:
           Clear-DnsClientCache
           New-Item -Type Directory -Force C:/Temp | Out-Null
           Copy-Item composite-dist/coverage C:/Temp/probes -Recurse
+          ./lab-environment/scripts/native-fixtures/install-local-address.ps1
+          ./lab-environment/scripts/excel-network/install.ps1 -Actor defaultpack -SourceFile ./lab-environment/scripts/native-fixtures/DefaultPackFixture.cs
           ./lab-environment/scripts/excel-network/install.ps1 -SourceFile ./lab-environment/scripts/excel-network/ExcelFixture.cs
-          [IO.File]::WriteAllText('C:\lab\fixtures\uncommon-port.txt','127.0.0.1')
-          $env:TELEMETRY_CI_LOCAL_ECHO = '1'
           python ttp-composite/windows/harness/run_native.py --programs C:/Temp/probes --output behavior.jsonl
       - if: always()
         uses: actions/upload-artifact@v7
