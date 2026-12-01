@@ -57,6 +57,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsQualificationOnly?: boolean;
+  readonly uncommonPortFixture?: boolean;
   /** Root volume size in GiB for both hosts. Default: 150. */
   readonly diskGiB?: number;
   /** Optional frozen Debian AMI for replication studies. */
@@ -237,6 +238,40 @@ export class LabEnvironmentStack extends cdk.Stack {
     // Debian 13 (trixie), x86_64 -- matches the debian:trixie container used in
     // CI, so the libc substrate is identical. AMI resolved by owner + name
     // filter (never a hardcoded ID), so it is correct in any region.
+    let listenerAddress: ec2.CfnEIP | undefined;
+    let clientAddress: ec2.CfnEIP | undefined;
+    if (props.uncommonPortFixture) {
+      if (!props.windowsQualificationOnly || hostPairs !== 1) {
+        throw new Error('uncommonPortFixture requires one Windows qualification host');
+      }
+      clientAddress = new ec2.CfnEIP(this, 'FixtureClientAddress', {domain: 'vpc'});
+      listenerAddress = new ec2.CfnEIP(this, 'FixtureListenerAddress', {domain: 'vpc'});
+      const group = new ec2.SecurityGroup(this, 'FixtureListenerGroup', {
+        vpc, allowAllOutbound: false, description: 'Echo fixture for the single Windows client',
+      });
+      group.addIngressRule(ec2.Peer.ipv4(`${clientAddress.ref}/32`), ec2.Port.tcp(8080));
+      const program = fs.readFileSync(path.join(__dirname, '../scripts/uncommon-port-listener.py')).toString('base64');
+      const setup = ec2.UserData.forLinux();
+      setup.addCommands(
+        'set -eu',
+        `echo '${program}' | base64 -d > /opt/uncommon-port-listener.py`,
+        "cat > /etc/systemd/system/uncommon-port.service <<'UNIT'",
+        '[Unit]', 'Description=Telemetry lab TCP challenge fixture', 'After=network.target',
+        '[Service]', 'DynamicUser=yes', 'NoNewPrivileges=yes', 'ProtectSystem=strict',
+        'ExecStart=/usr/bin/python3 -u /opt/uncommon-port-listener.py', 'Restart=on-failure',
+        '[Install]', 'WantedBy=multi-user.target', 'UNIT',
+        'systemctl daemon-reload', 'systemctl enable --now uncommon-port.service',
+      );
+      const listener = new ec2.Instance(this, 'UncommonPortListener', {
+        vpc, vpcSubnets: {subnetType: ec2.SubnetType.PUBLIC},
+        instanceType: new ec2.InstanceType('t3.micro'), machineImage: ec2.MachineImage.latestAmazonLinux2023(),
+        securityGroup: group, userData: setup, requireImdsv2: true,
+      });
+      new ec2.CfnEIPAssociation(this, 'FixtureListenerAssociation', {
+        instanceId: listener.instanceId, allocationId: listenerAddress.attrAllocationId,
+      });
+    }
+
     const hosts: ec2.Instance[] = [];
     for (let index = 1; index <= hostPairs; index++) {
     // Preserve the existing first pair's logical IDs when scaling up.
@@ -283,6 +318,12 @@ export class LabEnvironmentStack extends cdk.Stack {
       const windowsUserData = ec2.UserData.forWindows();
       if (props.windowsQualificationOnly) {
         windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+        if (listenerAddress) {
+          windowsUserData.addCommands(
+            'New-Item -ItemType Directory -Force -Path C:\\lab\\fixtures | Out-Null',
+            `[IO.File]::WriteAllText('C:\\lab\\fixtures\\uncommon-port.txt', '${listenerAddress.ref}', [Text.Encoding]::ASCII)`,
+          );
+        }
       } else {
         windowsUserData.addCommands(
         'New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null',
@@ -367,6 +408,11 @@ export class LabEnvironmentStack extends cdk.Stack {
         userData: windowsUserData,
         requireImdsv2: true,
       });
+      if (clientAddress) {
+        new ec2.CfnEIPAssociation(this, 'FixtureClientAssociation', {
+          instanceId: windows.instanceId, allocationId: clientAddress.attrAllocationId,
+        });
+      }
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);
       new cdk.CfnOutput(this, 'WindowsInstanceId' + suffix, { value: windows.instanceId });

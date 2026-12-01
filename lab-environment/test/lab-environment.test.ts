@@ -197,3 +197,24 @@ test('twenty Linux replication hosts use the frozen AMI and omit Windows', () =>
   template.hasOutput('DebianInstanceIdPair20', {});
   expect(JSON.stringify(template.toJSON())).not.toContain('WindowsInstanceId');
 });
+
+test('uncommon-port fixture permits only the declared Windows client and TCP port', () => {
+  const app = new cdk.App();
+  const stack = new LabEnvironmentStack(app, 'Qualification', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, uncommonPortFixture: true,
+  });
+  const template = Template.fromStack(stack);
+  template.resourceCountIs('AWS::EC2::Instance', 2);
+  template.resourceCountIs('AWS::EC2::EIP', 2);
+  template.resourceCountIs('AWS::EC2::EIPAssociation', 2);
+  const groups = Object.values(template.findResources('AWS::EC2::SecurityGroup'));
+  const ingress = groups.flatMap(g => g.Properties.SecurityGroupIngress ?? []);
+  expect(ingress).toHaveLength(1);
+  expect(ingress[0]).toMatchObject({IpProtocol: 'tcp', FromPort: 8080, ToPort: 8080});
+  expect(JSON.stringify(ingress[0].CidrIp)).toMatch(/FixtureClientAddress.*\/32/);
+  const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
+  expect(data).toContain('uncommon-port.txt');
+  expect(data).toContain('systemctl enable --now uncommon-port.service');
+  expect(data).not.toContain('Set-MpPreference');
+});

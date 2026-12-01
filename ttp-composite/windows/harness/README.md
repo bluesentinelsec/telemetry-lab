@@ -5,3 +5,10 @@ The draw contains 56 distinct rule IDs. The disposition and behavior contract fo
 On a disposable Windows host, map both `katz-panel.com.localhost` and `_ldap.fixture.localhost` to `127.0.0.42` in the hosts file. Use the English Windows Server 2025 image, the repository Sysmon profile and the pinned Hayabusa distribution identified in selection.json. The host needs Python 3.12. From PowerShell, invoke `./run.ps1 -Programs <compiled-coverage-directory> -Output <new-evidence-directory>` and then `python analyze.py <evidence-directory>`. Inspect the qualification rows for completed operations, valid misses, invalid observations and control results. The analyzer's CLI exits nonzero for valid misses as well as invalid observations.
 
 The measured program performs each operation. The Python harness prepares uniquely owned fixtures and checks readback. The PowerShell collector retains real Sysmon events and Hayabusa output and stages binaries under C:\Temp for the process-parent rule. A collision with a fixed fixture path is an invalid attempt.
+
+The `uncommon_port` case requires the approved lab listener. Deploy the CDK app with
+`-c windowsOnly=true -c windowsQualificationOnly=true -c uncommonPortFixture=true`.
+CDK provisions both addresses, limits port 8080 to the Windows client's address,
+starts the echo service and writes the destination to the Windows host. All resources
+belong to the disposable stack. Behavior-only CI uses a real loopback echo and
+cannot qualify this rule's public-destination predicate.
