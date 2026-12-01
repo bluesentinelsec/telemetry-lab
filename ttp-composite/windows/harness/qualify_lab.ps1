@@ -1,8 +1,13 @@
 # Run from an extracted lab payload containing harness, builds, detector.zip, python.zip and config.xml.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases)
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
+$catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
+if (!$Cases) { $Cases = @($catalog.candidates.case_id) }
+if (@($Cases | Select-Object -Unique).Count -ne $Cases.Count -or @($Cases | Where-Object {$_ -notin $catalog.candidates.case_id}).Count) {
+    throw 'Unknown or duplicate case in requested qualification'
+}
 $out = (New-Item -ItemType Directory -Path $Output).FullName
 if ((Get-FileHash "$payloadPath/detector.zip").Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') {throw 'Hayabusa archive mismatch'}
 Expand-Archive "$payloadPath/detector.zip" "$out/detector"
@@ -31,8 +36,8 @@ $failures = @()
 foreach ($build in $builds) {
     $destination = Join-Path $results.FullName $build.Name
     try {
-        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb
-        & python "$payloadPath/harness/check_results.py" $destination
+        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases
+        & python "$payloadPath/harness/check_results.py" $destination @Cases
         if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
     } catch {
         $failures += "$($build.Name) $_"
