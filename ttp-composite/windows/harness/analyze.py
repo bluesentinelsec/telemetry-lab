@@ -44,7 +44,7 @@ def fixture_evidence(attempt, events, guids):
             fields = e['fields']
             if e['event_id'] != 7 or not fields.get('ImageLoaded', '').lower().endswith(r'\component-image-fixture.dll'):
                 continue
-            values = dict(item.partition('=')[::2] for item in fields.get('Hashes', '').upper().split(','))
+            values = dict(item.split('=', 1) for item in fields.get('Hashes', '').upper().split(',') if '=' in item)
             if values.get('SHA256', '').lower() != attempt['module_sha256'].lower():
                 continue
             if values.get('IMPHASH'):
