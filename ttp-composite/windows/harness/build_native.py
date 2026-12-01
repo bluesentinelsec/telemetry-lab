@@ -12,6 +12,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def compile_program(runtime, case, output):
+    if runtime.startswith("rust-msvc-"):
+        feature = "+crt-static" if runtime.endswith("-static") else "-crt-static"
+        subprocess.run(["rustc", "+1.98.1", "--edition=2021", "--target", "x86_64-pc-windows-msvc",
+                        "-O", "-C", "target-feature=" + feature, str(ROOT / "rust" / case / "main.rs"),
+                        "-o", str(output)], check=True)
+        return "rustc"
     if runtime in ("go-cgo", "go-static"):
         enabled = runtime == "go-cgo"
         flags = ["-ldflags=-linkmode=external"] if enabled else []
@@ -33,7 +39,7 @@ def compile_program(runtime, case, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx", "go-cgo", "go-static"])
+    parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx", "go-cgo", "go-static", "rust-msvc-dynamic", "rust-msvc-static"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--runtime-bin", type=Path, required=True)
     args = parser.parse_args()
@@ -44,6 +50,12 @@ def main():
         case = entry["case_id"]
         compiler = compile_program(args.runtime, case, output / (case + ".exe"))
     bundle(output, args.runtime_bin)
+    if args.runtime.startswith("rust-msvc-"):
+        crt = args.runtime.removeprefix("rust-msvc-")
+        build = dict(target="x86_64-pc-windows-msvc", crt=crt,
+                     rustflags="-C target-feature=" + ("+" if crt == "static" else "-") + "crt-static",
+                     rustc_verbose=subprocess.check_output(["rustc", "+1.98.1", "-vV"], text=True))
+        (output / "rust-build.json").write_text(json.dumps(build, indent=2) + "\n")
     verify(output, args.runtime, compiler=compiler)
 
 

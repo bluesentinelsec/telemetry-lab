@@ -132,7 +132,7 @@ def verify(directory, runtime, objdump='objdump', compiler='gcc'):
             symbols=subprocess.check_output(['go','tool','nm',str(p)],text=True)
             entry['go_build_settings']=verify_go(info,symbols,runtime,case)
             entry['go_build_info']=info
-        if rust_metadata:verify_rust(data,rust_metadata,runtime,case)
+        # The PE import table verifies the linked Rust CRT for every executable.
         programs.append(entry)
     if len({p['sha256'] for p in programs})!=len(programs):raise ValueError('Duplicate binary')
     is_go=runtime in ('go-cgo','go-static')

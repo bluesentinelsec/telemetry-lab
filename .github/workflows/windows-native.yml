@@ -23,6 +23,8 @@ jobs:
           - {runtime: libcxx, msystem: UCRT64, prefix: ucrt-x86_64, lang: cpp}
           - {runtime: go-cgo, msystem: UCRT64, prefix: ucrt-x86_64, lang: go}
           - {runtime: go-static, msystem: UCRT64, prefix: ucrt-x86_64, lang: go}
+          - {runtime: rust-msvc-static, lang: rust}
+          - {runtime: rust-msvc-dynamic, lang: rust}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -45,6 +47,16 @@ jobs:
         run: |
           set -eu
           python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" composite-dist/coverage --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
+      - if: matrix.lang == 'rust'
+        uses: ilammy/msvc-dev-cmd@v1
+      - if: matrix.lang == 'rust'
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          if ($LASTEXITCODE) {throw 'Rust installation failed'}
+          $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter '*.CRT' | Select-Object -First 1
+          if (!$crt) {throw 'Cannot locate the MSVC redistributable'}
+          python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" composite-dist/coverage --runtime-bin $crt.FullName
       - name: Compare the source roster with the frozen draw
         run: python -m unittest discover -s ttp-composite/windows/harness -p test_native_scope.py
       - name: Verify independent behavior receipts

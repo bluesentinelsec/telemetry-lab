@@ -94,7 +94,7 @@ assemble() {
     done
   fi
   local composite_configs="$configs"
-  if [ "$os" = windows ]; then composite_configs="windows-c-ucrt windows-c-msvcrt windows-cpp-libstdcxx windows-cpp-libcxx windows-go-cgo windows-go-static"; fi
+  if [ "$os" = windows ]; then composite_configs="windows-c-ucrt windows-c-msvcrt windows-cpp-libstdcxx windows-cpp-libcxx windows-go-cgo windows-go-static windows-rust-msvc-static windows-rust-msvc-dynamic"; fi
   for cfg in $composite_configs; do
     local cdst="$root/ttp-composite/$cfg"
     mkdir -p "$cdst"

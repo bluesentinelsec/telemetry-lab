@@ -24,6 +24,6 @@ class ScopeTest(unittest.TestCase):
         implemented = {r["case_id"]: r["rule_id"] for r in ledger if r["disposition"] == "native"}
         self.assertEqual(implemented, {c["case_id"]: c["rule_id"] for c in spec["candidates"]})
         self.assertEqual(set(implemented), FILES.keys() | SYSTEM | CHILDREN)
-        for language, ext in [("c", "c"), ("cpp", "cpp"), ("go", "go")]:
+        for language, ext in [("c", "c"), ("cpp", "cpp"), ("go", "go"), ("rust", "rs")]:
             files = (ROOT / "ttp-composite/windows" / language).glob("*/main." + ext)
             self.assertCountEqual((p.parent.name for p in files), implemented)
