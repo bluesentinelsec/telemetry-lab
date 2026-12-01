@@ -242,6 +242,17 @@
       "sha256": "d0bd154ee0561110a956936bf0b416151a1a2c8a8194420ded4918a3b8a849c5",
       "authors": "Florian Roth (Nextron Systems)",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/network_connection/net_connection_win_susp_malware_callback_ports_uncommon.yml"
+    },
+    {
+      "case_id": "teams_storage_marker",
+      "title": "Potentially Suspicious Command Targeting Teams Sensitive Files",
+      "rule_id": "667777ac-31ae-30d8-67a9-d89195393282",
+      "family": "Process creation",
+      "behavior": "Launch a child of the same language build to read a random marker under a new, test-owned Teams storage directory. Compare its stdout with the original marker. Only the child receives the Teams path.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_teams_suspicious_command_line_cred_access.yml",
+      "sha256": "4eddbe08ef14fdbd5432baed9b7e51ab86005f84e934327ae51f595ab9264f25",
+      "authors": "@SerkinValery",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_teams_suspicious_command_line_cred_access.yml"
     }
   ]
 }

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ from system_cases import SYSTEM, check_system
 
 SELECTION = Path(__file__).with_name("selection.json")
 CALENDAR = {"future_dated_fixture"}
-CHILDREN = {"local_identity", "mof_syntax"}
+CHILDREN = {"local_identity", "mof_syntax", "teams_storage_marker"}
 FILES = {
     "stream_provenance": "carrier.ps1:Zone.Identifier",
     "pe_file": "copy.exe",
@@ -97,6 +98,16 @@ def check_file(case, mode, program, stack, work, receipt):
 
 
 def check_child(case, mode, program, work, receipt):
+    if case == "teams_storage_marker":
+        marker = work / "fixture" / "Microsoft" / "Teams" / "Local Storage" / "leveldb" / "telemetry-marker.txt"
+        marker.parent.mkdir(parents=True)
+        expected = secrets.token_hex(16)
+        marker.write_bytes(expected.encode("ascii"))
+        receipt.update(marker=str(marker), marker_sha256=digest(marker))
+        execute(program, mode, case, "unused", "unused", work, receipt)
+        if receipt["stdout"] != (expected if mode == "active" else ""):
+            raise ValueError("Child readback differs from the test-owned storage marker")
+        return
     system32 = Path(os.environ["SystemRoot"]) / "System32"
     source = work / "fixture.mof"
     if case == "mof_syntax":
