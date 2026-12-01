@@ -1,6 +1,11 @@
 # Native Windows regression: an image mapping must be released before deletion.
 param([string]$Runner = "$PSScriptRoot\..\..\ttp-composite\windows\harness\run.ps1")
 $ErrorActionPreference='Stop'
+if (!(Test-Path -LiteralPath $Runner)) {
+  $catalog = Get-Content (Join-Path (Split-Path $Runner) 'selection.json') -Raw | ConvertFrom-Json
+  if (@($catalog.candidates).Count -eq 0) {return}
+  throw 'The current Windows sample requires the native runner'
+}
 $tokens=$null;$parseErrors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile((Resolve-Path $Runner),[ref]$tokens,[ref]$parseErrors)
 if($parseErrors.Count){throw 'Runner parse failed'}
