@@ -85,33 +85,33 @@ def check_actor(case, mode, program, stack, work, receipt, execute):
         import winreg
         parent = r"Software\Classes\ms-msdt"
         try:
-            winreg.OpenKey(winreg.HKEY_CURRENT_USER, parent).Close()
+            winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, parent).Close()
         except FileNotFoundError:
-            winreg.CreateKey(winreg.HKEY_CURRENT_USER, parent).Close()
+            winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, parent).Close()
             def remove_empty_parent():
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, parent) as key:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, parent) as key:
                     subkeys, values, _ = winreg.QueryInfoKey(key)
                 if subkeys or values:
                     raise RuntimeError("Registry fixture parent gained unrelated entries")
-                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, parent)
+                winreg.DeleteKey(winreg.HKEY_LOCAL_MACHINE, parent)
             stack.callback(remove_empty_parent)
         token = uuid.uuid4().hex
         leaf = "TelemetryLab-" + token
         private_key = parent + "\\" + leaf
         try:
-            winreg.OpenKey(winreg.HKEY_CURRENT_USER, private_key).Close()
+            winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, private_key).Close()
         except FileNotFoundError:
             pass
         else:
             raise FileExistsError(private_key)
-        winreg.CreateKey(winreg.HKEY_CURRENT_USER, private_key).Close()
-        stack.callback(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, private_key)
+        winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, private_key).Close()
+        stack.callback(winreg.DeleteKey, winreg.HKEY_LOCAL_MACHINE, private_key)
         merged_key = "ms-msdt\\" + leaf
-        # Verify that this account's merged view actually exposes the owned key.
+        # Verify that the merged classes view actually exposes the owned key.
         winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, merged_key).Close()
         receipt.update(requested_registry_path="HKCR\\" + merged_key, value_name="TelemetryMarker")
         execute(program, mode, case, token, target, work, receipt)
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, private_key) as key:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, private_key) as key:
             try:
                 observed = winreg.QueryValueEx(key, "TelemetryMarker")
             except FileNotFoundError:
