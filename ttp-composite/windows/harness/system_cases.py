@@ -1,6 +1,8 @@
 """Owned Windows fixtures and independent receipt checks for OS event cases."""
 
+import ipaddress
 import os
+import socket
 import secrets
 import time
 import uuid
@@ -14,7 +16,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library"}
+SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "uncommon_port"}
 
 
 def receive(pipe, ready):
@@ -29,6 +31,35 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
+    if case == "uncommon_port":
+        nonce = secrets.token_hex(12)
+        local_check = os.environ.get("TELEMETRY_CI_LOCAL_ECHO") == "1"
+        if local_check:
+            host = "127.0.0.1"
+            listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            listener.bind((host, 8080))
+            listener.listen(1)
+            listener.settimeout(10)
+        else:
+            host = Path(r"C:\lab\fixtures\uncommon-port.txt").read_text(encoding="ascii").strip()
+            if not ipaddress.IPv4Address(host).is_global:
+                raise ValueError("Qualification requires the CDK-owned public IPv4 endpoint")
+        receipt.update(destination=host, port=8080, challenge=nonce, local_behavior_check=local_check)
+        def echo():
+            client, _ = listener.accept()
+            with client:
+                client.settimeout(5)
+                with client.makefile("rb") as stream:
+                    data = stream.read(24)
+                client.sendall(data)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            server = pool.submit(echo) if active and local_check else None
+            execute(program, mode, "echo8080", host, nonce, work, receipt)
+            if server:
+                server.result()
+        if receipt["stdout"].strip() != (nonce if active else ""):
+            raise ValueError("TCP echo readback differs from the challenge")
+        return
     if case in REGISTRY:
         import winreg
         suffix, name, op = REGISTRY[case]

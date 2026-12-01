@@ -6,7 +6,40 @@
 #include <strsafe.h>
 #include <wchar.h>
 
+/* A single fixed-size exchange on the approved listener's port. */
+static int exchange_nonce(const wchar_t *address, const wchar_t *challenge) {
+    char expected[24], received[24];
+    if (wcslen(challenge) != sizeof expected) return 1;
+    for (size_t i = 0; i < sizeof expected; ++i) {
+        if (!wcschr(L"0123456789abcdef", challenge[i])) return 1;
+        expected[i] = (char)challenge[i];
+    }
+    WSADATA data;
+    if (WSAStartup(MAKEWORD(2, 2), &data)) return 1;
+    SOCKET client = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    struct sockaddr_in destination = {0};
+    destination.sin_family = AF_INET;
+    destination.sin_port = htons(8080);
+    int failed = client == INVALID_SOCKET || InetPtonW(AF_INET, address, &destination.sin_addr) != 1
+        || connect(client, (struct sockaddr *)&destination, sizeof destination) == SOCKET_ERROR;
+    int written = 0, read_count = 0;
+    while (!failed && written < 24) {
+        int n = send(client, expected + written, 24 - written, 0);
+        if (n <= 0) failed = 1; else written += n;
+    }
+    while (!failed && read_count < 24) {
+        int n = recv(client, received + read_count, 24 - read_count, 0);
+        if (n <= 0) failed = 1; else read_count += n;
+    }
+    if (!failed && memcmp(expected, received, sizeof expected) == 0) wprintf(L"%ls\n", challenge);
+    else failed = 1;
+    if (client != INVALID_SOCKET) closesocket(client);
+    WSACleanup();
+    return failed;
+}
+
 static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t *value) {
+    if (wcscmp(op, L"echo8080") == 0) return exchange_nonce(arg, value);
     if (wcscmp(op, L"calendar") == 0) {
         HANDLE file = CreateFileW(L"calendar-fixture.txt", FILE_WRITE_ATTRIBUTES, 0, NULL,
                                   CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);

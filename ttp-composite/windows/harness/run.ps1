@@ -7,6 +7,7 @@ param(
     [string]$Profile = 'C:\lab\sysmon\config.xml', [switch]$ReturnBehaviorFailures
 )
 $ErrorActionPreference = 'Stop'
+if ($env:TELEMETRY_CI_LOCAL_ECHO -eq '1') {throw 'Live qualification requires the CDK network fixture'}
 $channel = 'Microsoft-Windows-Sysmon/Operational'
 $catalog = Get-Content "$PSScriptRoot/selection.json" -Raw | ConvertFrom-Json
 if (!$Hayabusa) {
