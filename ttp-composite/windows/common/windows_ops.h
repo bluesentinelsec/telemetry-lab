@@ -76,6 +76,10 @@ static int launch_fixture(const wchar_t *op, const wchar_t *source) {
     ZeroMemory(&start, sizeof start);
     ZeroMemory(&child, sizeof child);
     start.cb = sizeof start;
+    start.dwFlags = STARTF_USESTDHANDLES;
+    start.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    start.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+    start.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     if (!CreateProcessW(image, command, NULL, NULL, TRUE, 0, NULL, NULL, &start, &child)) return 1;
     CloseHandle(child.hThread);
     DWORD code = 1;
