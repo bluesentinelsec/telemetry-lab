@@ -47,6 +47,15 @@ func perform(op string, args []string) error {
 		cmd := exec.Command(filepath.Join(system32, "reg.exe"), "add", args[1], "/v", "ImagePath", "/t", "REG_SZ", "/d", "TelemetryFixture", "/f")
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
+	case "classes_marker":
+		token := args[1]
+		if len(token) != 32 || strings.Trim(token, "0123456789abcdef") != "" {
+			return fmt.Errorf("invalid registry fixture identifier")
+		}
+		key := `HKCR\ms-msdt\TelemetryLab-` + token
+		cmd := exec.Command(filepath.Join(system32, "reg.exe"), "add", key, "/v", "TelemetryMarker", "/t", "REG_SZ", "/d", "TelemetryFixture", "/f")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
 	case "help_marker":
 		if !strings.HasPrefix(args[1], "HKLM\\SOFTWARE\\Microsoft\\HTMLHelp\\data-TelemetryLab-") {
 			return fmt.Errorf("invalid fixture key")

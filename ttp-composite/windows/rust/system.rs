@@ -69,9 +69,14 @@ pub fn perform(op: &OsStr, arg: &OsStr, value: &OsStr) -> io::Result<()> {
         println!("{}", addr.ip());
         return Ok(());
     }
-    if op == "library" || op == "image_fixture" {
-        let (name, flags) = if op == "image_fixture" {
-            (std::env::current_dir()?.join("ShellChromeAPI.dll"), 1) // DONT_RESOLVE_DLL_REFERENCES
+    if op == "library" || op == "image_fixture" || op == "component_image" {
+        let (name, flags) = if op != "library" {
+            let basename = if op == "component_image" {
+                "component-image-fixture.dll"
+            } else {
+                "ShellChromeAPI.dll"
+            };
+            (std::env::current_dir()?.join(basename), 1) // DONT_RESOLVE_DLL_REFERENCES
         } else {
             (
                 std::path::PathBuf::from("vss_ps.dll"),

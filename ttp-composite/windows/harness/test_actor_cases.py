@@ -20,6 +20,16 @@ class ActorCasesTest(unittest.TestCase):
             self.assertFalse(alias.exists())
             self.assertTrue(program.exists())
 
+    def test_startup_mode_requires_a_real_change_and_checks_the_control(self):
+        def no_change(*args):
+            pass
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            with self.assertRaisesRegex(ValueError, "startup mode"):
+                check_actor("service_mode_fixture", "active", None, stack, Path(tmp), {}, no_change)
+            receipt = {}
+            check_actor("service_mode_fixture", "control", None, stack, Path(tmp), receipt, no_change)
+            self.assertEqual(receipt["observed_mode"], "Automatic")
+
     def test_marker_readback_rejects_a_successful_exit_without_the_nonce(self):
         def no_read(program, mode, case, source, target, work, receipt):
             receipt["stdout"] = ""
