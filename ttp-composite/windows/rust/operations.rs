@@ -13,6 +13,15 @@ fn perform(op: &str) -> io::Result<()> {
     if args[0] != "active" {
         return Err(io::Error::other("unknown mode"));
     }
+    if op == "defaultpack" {
+        let status =
+            process::Command::new(r"C:\lab\fixtures\defaultpack-mock\DefaultPack.exe").status()?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other("DefaultPack fixture failed"))
+        };
+    }
     if op == "office_echo" {
         let status = process::Command::new(r"C:\lab\fixtures\excel-mock\Excel.exe")
             .arg(&args[2])
