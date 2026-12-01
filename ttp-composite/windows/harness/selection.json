@@ -253,6 +253,17 @@
       "sha256": "4eddbe08ef14fdbd5432baed9b7e51ab86005f84e934327ae51f595ab9264f25",
       "authors": "@SerkinValery",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_teams_suspicious_command_line_cred_access.yml"
+    },
+    {
+      "case_id": "office_network",
+      "title": "Office Application Initiated Network Connection To Non-Local IP",
+      "rule_id": "97ba1a2d-776f-ce9c-7573-ca9ae9d0dcb5",
+      "family": "Network connection",
+      "behavior": "Launch the shared, lab-owned Excel.exe fixture. The child connects to the approved CDK listener and returns a per-attempt TCP echo. Language variation applies to the parent launcher.",
+      "path": "sigma/sysmon/network_connection/net_connection_win_office_outbound_non_local_ip.yml",
+      "sha256": "01cacf9090141e9fac885fc4a4ba10a59181ce42c0a5325a4382d91459050fc5",
+      "authors": "Christopher Peacock '@securepeacock', SCYTHE '@scythe_io', Florian Roth (Nextron Systems), Tim Shelton, Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/network_connection/net_connection_win_office_outbound_non_local_ip.yml"
     }
   ]
 }
