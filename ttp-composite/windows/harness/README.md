@@ -52,3 +52,9 @@ the amended draw before provisioning the sensor. The instance role reads the CDK
 publishes `native-qualification/evidence.zip` in the stack's private data bucket.
 Download evidence before teardown. The case list and manifest determine which
 rules were actually observed.
+
+
+On the disposable CDK qualification host, each attempt receives its own working directory.
+Named actors run beside links to the build's verified runtime DLLs. Each runtime records its
+stage path in `stage-lifetime.json`. CDK stack teardown and Windows instance termination
+remove these staging files. Registry fixtures retain their per-attempt cleanup.

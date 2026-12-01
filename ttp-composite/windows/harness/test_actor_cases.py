@@ -20,6 +20,24 @@ class ActorCasesTest(unittest.TestCase):
             self.assertFalse(alias.exists())
             self.assertTrue(program.exists())
 
+    def test_disposable_attempts_have_independent_names_and_verified_dependency_sources(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            program = root / "exchange_parent.exe"
+            program.write_bytes(b"measured image")
+            dll = root / "example-runtime.dll"
+            dll.write_bytes(b"runtime dependency")
+            aliases = []
+            for mode in ("control", "active"):
+                work = root / mode
+                work.mkdir()
+                alias = stage_actor(program, "exchange_parent", stack, work, [{"name": dll.name}])
+                self.assertEqual(alias.read_bytes(), program.read_bytes())
+                self.assertTrue(dll.samefile(alias.with_name(dll.name)))
+                aliases.append(alias)
+            self.assertNotEqual(*aliases)
+            self.assertTrue(all(path.exists() for path in aliases))
+
     def test_startup_mode_requires_a_real_change_and_checks_the_control(self):
         def no_change(*args):
             pass
