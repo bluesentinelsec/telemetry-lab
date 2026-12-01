@@ -56,6 +56,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxOnly?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
+  readonly windowsQualificationOnly?: boolean;
   /** Root volume size in GiB for both hosts. Default: 150. */
   readonly diskGiB?: number;
   /** Optional frozen Debian AMI for replication studies. */
@@ -89,6 +90,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     // IMDSv2 templates are added during synthesis; use CDK's stack-unique names.
     this.node.setContext('@aws-cdk/aws-ec2:uniqueImdsv2TemplateName', true);
 
+    if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
     const hostPairs = props.hostPairs ?? 1;
     if (!Number.isInteger(hostPairs) || hostPairs < 1 || hostPairs > 20) throw new Error('hostPairs must be an integer from 1 to 20');
@@ -279,7 +281,10 @@ export class LabEnvironmentStack extends cdk.Stack {
       //      durable path; both are attempted and verified post-deploy.
       //   3. Install the AWS CLI for moving bundles/data to and from S3.
       const windowsUserData = ec2.UserData.forWindows();
-      windowsUserData.addCommands(
+      if (props.windowsQualificationOnly) {
+        windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+      } else {
+        windowsUserData.addCommands(
         'New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null',
         "try { Add-MpPreference -ExclusionPath 'C:\\lab' -ErrorAction Stop } catch {}",
         'try {',
@@ -344,6 +349,8 @@ export class LabEnvironmentStack extends cdk.Stack {
         'try { $rm = Uninstall-WindowsFeature -Name Windows-Defender -ErrorAction Stop } catch {}',
         "if ($rm -and $rm.RestartNeeded -eq 'Yes') { Restart-Computer -Force }",
       );
+
+      }
 
       // Windows Server 2025, x86_64 -- matches the windows-2025 CI runner, so the
       // UCRT/MSVCRT runtimes and ETW behavior match. AMI resolved via SSM public

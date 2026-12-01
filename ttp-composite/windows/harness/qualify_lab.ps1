@@ -1,0 +1,41 @@
+# Run from an extracted lab payload containing harness, builds, detector.zip, python.zip and config.xml.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference = 'Stop'
+$payloadPath = (Resolve-Path $Payload).Path
+$out = (New-Item -ItemType Directory -Path $Output).FullName
+if ((Get-FileHash "$payloadPath/detector.zip").Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') {throw 'Hayabusa archive mismatch'}
+Expand-Archive "$payloadPath/detector.zip" "$out/detector"
+if ((Get-FileHash "$payloadPath/python.zip").Hash -ne '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3') {throw 'Python 3.12.10 embedded archive mismatch'}
+Expand-Archive "$payloadPath/python.zip" "$out/python"
+Add-Content "$out/python/python312._pth" "$payloadPath/harness" -Encoding ascii
+$env:Path = "$out/python;$env:Path"
+$sysDir = 'C:\lab\sysmon'
+New-Item -Type Directory $sysDir | Out-Null
+Invoke-WebRequest -UseBasicParsing https://download.sysinternals.com/files/Sysmon.zip -OutFile "$out/sysmon.zip"
+Expand-Archive "$out/sysmon.zip" $sysDir
+$sys = "$sysDir/Sysmon64.exe"
+if ((Get-FileHash $sys).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') {throw 'Sysmon build mismatch'}
+Copy-Item "$payloadPath/config.xml" "$sysDir/config.xml"
+& $sys -accepteula -i "$sysDir/config.xml"
+if ($LASTEXITCODE) {throw 'Sysmon installation failed'}
+$hostsFile = "$env:SystemRoot/System32/drivers/etc/hosts"
+Add-Content -Encoding ascii $hostsFile "`n127.0.0.42 katz-panel.com.localhost _ldap.fixture.localhost"
+Clear-DnsClientCache
+Start-Sleep -Seconds 5
+$hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
+$builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
+if ($builds.Count -ne 8) {throw 'Expected eight runtime build artifacts'}
+$results = New-Item -Type Directory "$out/evidence"
+$failures = @()
+foreach ($build in $builds) {
+    $destination = Join-Path $results.FullName $build.Name
+    try {
+        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb
+        & python "$payloadPath/harness/check_results.py" $destination
+        if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
+    } catch {
+        $failures += "$($build.Name) $_"
+    }
+}
+if ($failures.Count) {throw ($failures -join "`n")}
