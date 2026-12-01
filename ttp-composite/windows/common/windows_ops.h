@@ -3,6 +3,7 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <stdio.h>
+#include <process.h>
 #include <strsafe.h>
 #include <wchar.h>
 
@@ -39,6 +40,10 @@ static int exchange_nonce(const wchar_t *address, const wchar_t *challenge) {
 }
 
 static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t *value) {
+    if (wcscmp(op, L"office_echo") == 0) {
+        const wchar_t *actor = L"C:\\lab\\fixtures\\excel-mock\\Excel.exe";
+        return _wspawnl(_P_WAIT, actor, L"Excel.exe", value, (const wchar_t *)NULL) != 0;
+    }
     if (wcscmp(op, L"echo8080") == 0) return exchange_nonce(arg, value);
     if (wcscmp(op, L"calendar") == 0) {
         HANDLE file = CreateFileW(L"calendar-fixture.txt", FILE_WRITE_ATTRIBUTES, 0, NULL,
