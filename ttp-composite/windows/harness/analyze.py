@@ -28,6 +28,45 @@ def actor_guid(event):
     return event['fields'].get('ProcessGuid')
 
 
+# Values from the selected, pinned image-load rule.
+COMPONENT_IMPHASHES = {
+    'eed93054cb555f3de70eaa9787f32ebb', '5e0dbdec1fce52daae251a110b4f309d',
+    'eadbccbb324829acb5f2bbe87e5549a8', '407ca0f7b523319d758a40d7c0193699',
+    '281d618f4e6271e527e6386ea6f748de',
+}
+
+
+def fixture_evidence(attempt, events, guids):
+    owned = [e for e in events if e['fields'].get('ProcessGuid') in guids]
+    if attempt['case_id'] == 'component_image':
+        hashes = set()
+        for e in owned:
+            fields = e['fields']
+            if e['event_id'] != 7 or not fields.get('ImageLoaded', '').lower().endswith(r'\component-image-fixture.dll'):
+                continue
+            values = dict(item.partition('=')[::2] for item in fields.get('Hashes', '').upper().split(','))
+            if values.get('SHA256', '').lower() != attempt['module_sha256'].lower():
+                continue
+            if values.get('IMPHASH'):
+                hashes.add(values['IMPHASH'].lower())
+        detail = {'observed_module_imphashes': sorted(hashes)}
+        if hashes and hashes.isdisjoint(COMPONENT_IMPHASHES):
+            return 'prerequisite-unmet', detail
+        if not hashes:
+            return 'prerequisite-unverified', detail
+        return None, detail
+    if attempt['case_id'] == 'classes_marker':
+        expected = attempt['requested_registry_path'].lower() + '\\' + attempt['value_name'].lower()
+        suffix = expected.removeprefix('hkcr')
+        paths = {e['fields'].get('TargetObject', '') for e in owned if e['event_id'] == 13}
+        paths = sorted(p for p in paths if p.lower().endswith(suffix))
+        detail = {'observed_registry_paths': paths}
+        if paths and all(p.lower() != expected for p in paths):
+            return 'namespace-mismatch', detail
+        return None, detail
+    return None, {}
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -119,8 +158,13 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
             valid, outcome = False, 'prerequisite-unverified'
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
+    detail = {}
+    if valid and attempt['mode'] == 'active' and attempt['case_id'] in ('component_image', 'classes_marker'):
+        unavailable, detail = fixture_evidence(attempt, events, guids)
+        if unavailable:
+            valid, outcome = False, unavailable
     return dict(case_id=attempt['case_id'],runtime=attempt['runtime'],mode=attempt['mode'],
-                rule_id=attempt['rule_id'],valid=valid,outcome=outcome,
+                rule_id=attempt['rule_id'],valid=valid,outcome=outcome,**detail,
                 behavior_ok=attempt['behavior_ok'],process_start_matches=len(starts),
                 matched_selected_rule_ids=sorted({a['RuleID'] for a in control_matches}),
                 ambiguous_record_ids=sorted(ambiguous),conflicting_guid_record_ids=sorted(conflicting),reused_owner_record_ids=sorted(reused_owner),unattributed_target_record_ids=sorted({a['RecordID'] for a in ambiguous_alerts}),
@@ -164,7 +208,7 @@ def analyze(directory, write_result=True):
         row['rule_authors']=rule.get('authors','')
         row['rule_source_url']=rule.get('source_url','')
     result=dict(healthy=healthy,complete=complete,expected_attempts=plan['expected_attempts'],recorded_attempts=len(attempts),attempts=rows,
-                counts={key:sum(r['outcome']==key for r in rows) for key in ['alert','valid-miss','control-pass','control-failed','attribution-incomplete','prerequisite-unmet','prerequisite-unverified','invalid']})
+                counts={key:sum(r['outcome']==key for r in rows) for key in ['alert','valid-miss','control-pass','control-failed','attribution-incomplete','prerequisite-unmet','prerequisite-unverified','namespace-mismatch','invalid']})
     if write_result:(directory/'qualification.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result['counts']))
     return result
