@@ -5,6 +5,7 @@ $directory = 'C:\lab\fixtures\excel-mock'
 [void][IO.Directory]::CreateDirectory($directory)
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $output = Join-Path $directory 'Excel.exe'
+$SourceFile = (Resolve-Path -LiteralPath $SourceFile).ProviderPath
 $sourceHash = (Get-FileHash $SourceFile).Hash
 if (Test-Path $output) {
     $prior = Get-Content "$directory/provenance.json" -Raw | ConvertFrom-Json
