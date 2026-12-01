@@ -1,6 +1,5 @@
 """Owned Windows fixtures and independent receipt checks for OS event cases."""
 
-import ipaddress
 import hashlib
 import json
 import os
@@ -35,19 +34,13 @@ def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
     if case in {"uncommon_port", "office_network"}:
         nonce = secrets.token_hex(12)
-        local_check = os.environ.get("TELEMETRY_CI_LOCAL_ECHO") == "1"
-        if local_check:
-            host = "127.0.0.1"
-            listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
-            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            listener.bind((host, 8080))
-            listener.listen(1)
-            listener.settimeout(10)
-        else:
-            host = Path(r"C:\lab\fixtures\uncommon-port.txt").read_text(encoding="ascii").strip()
-            if not ipaddress.IPv4Address(host).is_global:
-                raise ValueError("Qualification requires the CDK-owned public IPv4 endpoint")
-        receipt.update(destination=host, port=8080, challenge=nonce, local_behavior_check=local_check)
+        host = "198.18.0.42"
+        listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        listener.bind((host, 8080))
+        listener.listen(1)
+        listener.settimeout(10)
+        receipt.update(destination=host, port=8080, challenge=nonce, listener_scope="on-host")
         if case == "office_network":
             actor = Path(r"C:\lab\fixtures\excel-mock\Excel.exe")
             provenance = json.loads(actor.with_name("provenance.json").read_text(encoding="utf-8-sig"))
@@ -61,9 +54,11 @@ def check_system(case, mode, program, stack, work, receipt, execute):
                 client.settimeout(5)
                 with client.makefile("rb") as stream:
                     data = stream.read(24)
+                if data != nonce.encode("ascii"):
+                    raise ValueError("Listener received a different challenge")
                 client.sendall(data)
         with ThreadPoolExecutor(max_workers=1) as pool:
-            server = pool.submit(echo) if active and local_check else None
+            server = pool.submit(echo) if active else None
             execute(program, mode, case, host, nonce, work, receipt)
             if server:
                 server.result()

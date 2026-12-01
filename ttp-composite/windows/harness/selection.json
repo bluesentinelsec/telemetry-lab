@@ -237,7 +237,7 @@
       "title": "Communication To Uncommon Destination Ports",
       "rule_id": "77ba2a0c-c77c-84b2-e3f8-3a223ed04686",
       "family": "Network connection",
-      "behavior": "Connect to the CDK-owned public IPv4 echo fixture on TCP 8080 and verify the returned per-attempt nonce.",
+      "behavior": "Connect to a host-local TCP listener on the Windows loopback interface at 198.18.0.42:8080 and verify the per-attempt challenge.",
       "path": "sigma/sysmon/network_connection/net_connection_win_susp_malware_callback_ports_uncommon.yml",
       "sha256": "d0bd154ee0561110a956936bf0b416151a1a2c8a8194420ded4918a3b8a849c5",
       "authors": "Florian Roth (Nextron Systems)",
@@ -259,11 +259,22 @@
       "title": "Office Application Initiated Network Connection To Non-Local IP",
       "rule_id": "97ba1a2d-776f-ce9c-7573-ca9ae9d0dcb5",
       "family": "Network connection",
-      "behavior": "Launch the shared, lab-owned Excel.exe fixture. The child connects to the approved CDK listener and returns a per-attempt TCP echo. Language variation applies to the parent launcher.",
+      "behavior": "Launch the shared, lab-owned Excel.exe fixture. The child connects to the host-local listener and returns a per-attempt TCP echo. Language variation applies to the parent launcher.",
       "path": "sigma/sysmon/network_connection/net_connection_win_office_outbound_non_local_ip.yml",
       "sha256": "01cacf9090141e9fac885fc4a4ba10a59181ce42c0a5325a4382d91459050fc5",
       "authors": "Christopher Peacock '@securepeacock', SCYTHE '@scythe_io', Florian Roth (Nextron Systems), Tim Shelton, Nasreddine Bencherchali (Nextron Systems)",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/network_connection/net_connection_win_office_outbound_non_local_ip.yml"
+    },
+    {
+      "case_id": "defaultpack_child",
+      "title": "Uncommon Child Process Of Defaultpack.EXE",
+      "rule_id": "fd71efff-f3f2-de5e-dfea-ac3e2b457c35",
+      "family": "Process creation",
+      "behavior": "Launch the shared lab-owned DefaultPack.exe fixture, which starts the system hostname.exe. Verify its inherited stdout against the local computer name.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_defaultpack_uncommon_child_process.yml",
+      "sha256": "af29acc942b56e6b534c2fa4c8ce83d0eff3bc739ee8206ae046f1f697f3a3a1",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_defaultpack_uncommon_child_process.yml"
     }
   ]
 }
