@@ -4,8 +4,9 @@ param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Out
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
 $catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
-if (!$Cases) {
-    # Canonical signed-off draw: lowercase IDs, ordinal order, one LF per ID.
+$fullDraw = !$Cases
+if ($fullDraw) {
+    # Canonical amended draw: lowercase IDs, ordinal order, one LF per ID.
     [string[]]$ids = @($catalog.candidates | ForEach-Object { $_.rule_id.ToLowerInvariant() })
     [Array]::Sort($ids, [StringComparer]::Ordinal)
     $bytes = [Text.Encoding]::ASCII.GetBytes(($ids -join "`n") + "`n")
@@ -48,6 +49,13 @@ $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
 $builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
 if ($builds.Count -ne 8) {throw 'Expected eight runtime build artifacts'}
 $results = New-Item -Type Directory "$out/evidence"
+@{
+    requested_as_full_draw = $fullDraw
+    draw_size = 56
+    catalog_size = $catalog.candidates.Count
+    selected = @($catalog.candidates | Where-Object {$_.case_id -in $Cases} | Select-Object case_id, rule_id)
+    planned_attempts = $Cases.Count * $builds.Count * 2
+} | ConvertTo-Json -Depth 4 | Set-Content "$out/evidence/scope.json" -Encoding UTF8
 $failures = @()
 foreach ($build in $builds) {
     $destination = Join-Path $results.FullName $build.Name
