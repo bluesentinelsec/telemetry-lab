@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$actor = Join-Path $PSScriptRoot 'RetainedMarker.exe'
+$actor = Join-Path $PSScriptRoot 'RetainedMarker.template.exe'
 $receipt = Join-Path $PSScriptRoot 'retained.sha256'
 if (Test-Path -LiteralPath $actor) {
     if ((Get-Content -LiteralPath $receipt) -ne (Get-FileHash -LiteralPath $actor).Hash) {
