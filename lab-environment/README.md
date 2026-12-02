@@ -207,3 +207,7 @@ CDK stages the study-probe asset on every Windows host. Its installer creates an
 The same asset supplies the WMI schema and readback script. Each measured runtime writes a typed log-only MOF with a unique consumer name and invokes the installed Windows MOF compiler. A fixed process-start filter binds to a file logger. The active filename contains plain or Base64-encoded text, and the control uses a neutral label. The harness verifies the binding and destination, then deletes the binding, consumer and filter by attempt identity. The collector joins the creation event by name, type, destination and registration time.
 
 Package these cases with `--case scratch_read --case wmi_log_text --case wmi_log_encoded` using the same pinned CDK qualification procedure.
+
+### Retained executable marker
+
+CDK compiles a single-purpose local actor from the study-probe asset and records its SHA-256 at install time. For each attempt the harness verifies the original file, creates one additional NTFS hard link to it, and checks their shared file identity. Both modes launch the actor using a native process call and release only that redundant entry. The control launches the original path. The active program launches the redundant path. The actor takes no arguments and refuses to operate unless the two fixed filenames refer to the same file with exactly two links. The readback checks the surviving original's file ID, link count and digest. Use `--case retained_marker` with the Windows qualification packager.

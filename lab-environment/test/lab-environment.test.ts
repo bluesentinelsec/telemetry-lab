@@ -226,6 +226,7 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(data).toContain('install-command-actors.ps1');
   expect(data).toContain('CommandActor.cs');
   expect(data).toContain('study-probes.zip');
+  expect(data).toContain('install-retained-marker.ps1');
   expect(data).toContain('storage.ps1');
   expect(data).not.toContain('Set-MpPreference');
 });

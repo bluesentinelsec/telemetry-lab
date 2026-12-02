@@ -110,6 +110,29 @@ def log_registration_records(attempt, events, start):
     return records
 
 
+def marker_release_records(attempt, events, parent_guid):
+    actor = attempt.get('fixture_actor', '').casefold()
+    marker = attempt.get('marker_path', '').casefold()
+    digest = attempt.get('fixture_sha256', '').upper()
+    if not (actor and marker and digest and parent_guid):
+        return set()
+    children = {e['fields'].get('ProcessGuid') for e in events if e['event_id'] == 1
+                and e['fields'].get('ParentProcessGuid') == parent_guid
+                and e['fields'].get('Image', '').casefold() == actor}
+    children.discard(None)
+    if len(children) != 1:
+        return set()
+    records = set()
+    for event in events:
+        fields = event['fields']
+        if (event['event_id'] in (23, 26) and fields.get('ProcessGuid') in children
+                and fields.get('Image', '').casefold() == actor
+                and fields.get('TargetFilename', '').casefold() == marker
+                and 'SHA256=' + digest in fields.get('Hashes', '').upper().split(',')):
+            records.add(str(event['record_id']))
+    return records
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -157,6 +180,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         target_records = log_registration_records(attempt, events, start)
         if len(target_records) == 1:
             attributable.update(target_records)
+    retained_marker = attempt['case_id'] == 'retained_marker'
+    if retained_marker:
+        parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
+        target_records = marker_release_records(attempt, events, parent)
     if attempt['case_id'] == 'scratch_read':
         target_records = {str(e['record_id']) for e in events if e['event_id'] == 9
                           and len(starts) == 1 and starts[0]['fields'].get('ProcessGuid')
@@ -229,6 +256,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
+    if retained_marker:
+        detail['marker_release_records'] = sorted(target_records)
+        if valid and not target_records:
+            valid, outcome = False, 'prerequisite-unverified'
     if wmi_log:
         detail['consumer_record_ids'] = sorted(target_records)
         if valid and len(target_records) != 1:

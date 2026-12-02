@@ -75,6 +75,7 @@ jobs:
           New-Item -Type Directory -Force C:/lab/study-probes | Out-Null
           Copy-Item ./lab-environment/scripts/storage-probe/* C:/lab/study-probes/
           & C:/lab/study-probes/storage.ps1 -Action Install
+          & C:/lab/study-probes/install-retained-marker.ps1
           ./lab-environment/scripts/native-fixtures/command-actors/install-command-actors.ps1
           ./lab-environment/scripts/native-fixtures/install-driver93.ps1
           ./lab-environment/scripts/native-fixtures/install-local-address.ps1

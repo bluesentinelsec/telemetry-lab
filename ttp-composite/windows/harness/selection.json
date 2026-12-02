@@ -572,6 +572,17 @@
       "sha256": "b080a50e0b17d028232f7ecec0ab5c93663cadab962eb4b522ab05a7b1346681",
       "authors": "Florian Roth (Nextron Systems), Jonhnathan Ribeiro",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/wmi_event/sysmon_wmi_susp_scripting.yml"
+    },
+    {
+      "case_id": "retained_marker",
+      "rule_id": "766801b0-43ea-0fe5-ea5c-5a63415dceea",
+      "title": "Process Deletion of Its Own Executable",
+      "family": "File deletion",
+      "behavior": "Launch a fixed marker-maintenance fixture through its redundant hard link or its retained backing path. Both modes release the same link and preserve the original executable and its SHA-256.",
+      "path": "sigma/sysmon/file/file_delete/file_delete_win_delete_own_image.yml",
+      "sha256": "4727c2dd97fc5a6ff71ee5b8ee931bfff698bfdda9c0391376df00c4863b2d32",
+      "authors": "Max Altgelt (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_delete/file_delete_win_delete_own_image.yml"
     }
   ]
 }

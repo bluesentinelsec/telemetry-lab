@@ -321,6 +321,7 @@ export class LabEnvironmentStack extends cdk.Stack {
           `do { try { Read-S3Object -BucketName '${studyProbes.s3BucketName}' -Key '${studyProbes.s3ObjectKey}' -File C:\\lab\\study-probes.zip -Region '${this.region}' -ErrorAction Stop | Out-Null; break } catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 5 } } while ($true)`,
           'Expand-Archive C:\\lab\\study-probes.zip C:\\lab\\study-probes -Force',
           "& 'C:\\lab\\study-probes\\storage.ps1' -Action Install",
+          "& 'C:\\lab\\study-probes\\install-retained-marker.ps1'",
         );
       }
       stageScript('native-fixtures/command-actors/CommandActor.cs');
