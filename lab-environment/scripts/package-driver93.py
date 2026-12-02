@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a one-rule CDK qualification payload from the Windows CI artifacts."""
+"""Assemble a selected-case CDK qualification payload from the Windows CI artifacts."""
 import argparse
 import hashlib
 import json
@@ -23,7 +23,11 @@ def main():
     for name in PINS:
         parser.add_argument("--" + name, type=Path, required=True, metavar="ZIP")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--case", action="append", help="selected case ID (repeatable, defaults to driver_temp)")
     args = parser.parse_args()
+    cases = args.case or ["driver_temp"]
+    if len(set(cases)) != len(cases):
+        parser.error("Duplicate case ID")
     for name, expected in PINS.items():
         if hashlib.sha256(getattr(args, name).read_bytes()).hexdigest() != expected:
             parser.error(f"Unexpected {name} archive SHA-256")
@@ -35,9 +39,12 @@ def main():
         if runtime in seen:
             parser.error(f"Duplicate build for {runtime}")
         seen.add(runtime)
-        program, = [p for p in build["programs"] if p["case_id"] == "driver_temp"]
-        for name, expected in [("driver_temp.exe", program["sha256"]),
-                               *((dll["name"], dll["sha256"]) for dll in build["dependent_dlls"])]:
+        programs = {p["case_id"]: p["sha256"] for p in build["programs"]}
+        if set(cases) - programs.keys():
+            parser.error(f"Requested case missing from {manifest}")
+        selected = [(case + ".exe", programs[case]) for case in cases]
+        selected.extend((dll["name"], dll["sha256"]) for dll in build["dependent_dlls"])
+        for name, expected in selected:
             path = manifest.with_name(name)
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 parser.error(f"Unexpected artifact SHA-256 for {path}")
@@ -54,7 +61,7 @@ def main():
             if path.suffix in {".py", ".ps1", ".json", ".csv"}:
                 archive.write(path, "harness/" + path.name)
         archive.writestr("config.xml", (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n"))
-        archive.writestr("cases.json", '["driver_temp"]\n')
+        archive.writestr("cases.json", json.dumps(cases) + "\n")
 
 
 if __name__ == "__main__":

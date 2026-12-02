@@ -32,6 +32,15 @@ class DriverAttributionTest(unittest.TestCase):
         self.assertEqual('control-pass', self.evaluate([self.driver])['outcome'])
         self.assertEqual('control-failed', self.evaluate([self.driver], [alert])['outcome'])
 
+    def test_filename_case_qualifies_a_neutral_directory_and_exact_basename(self):
+        self.attempt['case_id'] = 'driver_name'
+        self.attempt['driver_path'] = self.driver['fields']['ImageLoaded'] = self.path.replace(
+            r'Temp\fixture.sys', r'Control\SystemInformer.sys')
+        self.assertEqual('alert', self.evaluate([self.driver], [dict(RecordID='13', RuleID='target')])['outcome'])
+        self.attempt['driver_path'] = self.driver['fields']['ImageLoaded'] = self.path.replace(
+            'fixture.sys', 'NotSystemInformer.sys')
+        self.assertEqual('attribution-incomplete', self.evaluate([self.driver])['outcome'])
+
     def test_missing_duplicate_foreign_or_mistimed_load_is_inconclusive(self):
         self.assertEqual('attribution-incomplete', self.evaluate([])['outcome'])
         self.assertEqual('attribution-incomplete', self.evaluate([self.driver, self.driver])['outcome'])

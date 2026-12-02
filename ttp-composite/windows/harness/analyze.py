@@ -71,7 +71,9 @@ def driver_load_record(attempt, events, start, end):
     """Event 6 has no initiating process GUID. Each attempt owns a fresh image path."""
     path = attempt.get('driver_path', '').casefold()
     digest = attempt.get('driver_sha256', '').upper()
-    if not path or len(digest) != 64 or ('\\temp\\' in path) != (attempt['mode'] == 'active'):
+    predicate = (path.endswith('\\systeminformer.sys') if attempt['case_id'] == 'driver_name'
+                 else '\\temp\\' in path)
+    if not path or len(digest) != 64 or predicate != (attempt['mode'] == 'active'):
         return None
     candidates = [e for e in events if e['event_id'] == 6 and
                   e['fields'].get('ImageLoaded', '').casefold() == path]
@@ -124,7 +126,7 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                     if guid:guids.add(guid)
             changed=before!=guids
     attributable={str(e['record_id']) for e in events if e['fields'].get('ProcessGuid') in guids}
-    driver_case = attempt['case_id'] == 'driver_temp'
+    driver_case = attempt['case_id'] in ('driver_temp', 'driver_name')
     driver_record = None
     if driver_case:
         driver_record = driver_load_record(attempt, events, start, end)
