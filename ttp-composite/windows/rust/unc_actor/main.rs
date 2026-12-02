@@ -12,9 +12,12 @@ fn main() {
     if args.len() != 3 || !matches!(args[0].as_str(), "active" | "control") {
         process::exit(2);
     }
-    let mut options = ["\\\\localhost\\TelemetryLabMarkers\\marker.txt"];
+    let mut options = [
+        "--escaped-path",
+        "\\\\\\\\localhost\\\\TelemetryLabMarkers\\\\marker.txt",
+    ];
     if args[0] == "control" {
-        options[0] = "C:\\lab\\fixtures\\command-actors\\share\\marker.txt";
+        options[1] = "C:\\\\lab\\\\fixtures\\\\command-actors\\\\share\\\\marker.txt";
     }
     match Command::new("C:\\lab\\fixtures\\command-actors\\rundll32.exe")
         .args(options)

@@ -14,13 +14,14 @@ class CommandActor {
     const string Package = "https://example.invalid/fixture.msi";
     static int Main(string[] args) {
         string name = Path.GetFileNameWithoutExtension(typeof(CommandActor).Assembly.Location).ToLowerInvariant();
-        if (name == "calc" && args.Length == 0) {
+        if ((name == "calc" || name == "telemetrycalculator") && args.Length == 0) {
             Thread.Sleep(2000);
             return 0;
         }
         if (name == "rundll32") {
-            if (args.Length == 1 && (args[0] == SharedFile || args[0] == LocalFile)) {
-                Console.Write(File.ReadAllText(args[0]));
+            if (args.Length == 2 && args[0] == "--escaped-path" &&
+                (args[1] == SharedFile.Replace(@"\", @"\\") || args[1] == LocalFile.Replace(@"\", @"\\"))) {
+                Console.Write(File.ReadAllText(args[1].Replace(@"\\", @"\")));
                 return 0;
             }
             if (args.SequenceEqual(new[]{"Execute","RegRead","window.close"}) ||

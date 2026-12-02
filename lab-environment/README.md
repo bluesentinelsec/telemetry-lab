@@ -193,3 +193,9 @@ npx cdk deploy -c windowsOnly=true -c windowsQualificationOnly=true \
 ```
 
 Use an absolute path for `PAYLOAD_ZIP`. CDK stages the payload and runs collection at boot. The stack's `DataBucketName` output identifies the private bucket containing `native-qualification/evidence.zip`. Fetch the current run after boot, then inspect `status.txt`, the requested rule in `scope.json`, and each runtime's `qualification.json`. On a reused stack, verify the object timestamp and build hashes against the new deployment.
+
+### Windows command-actor and driver cases
+
+Windows user data compiles the fixed command actors into `C:\lab\fixtures\command-actors`, creates an HKLM marker, and exposes one text marker in the read-only `TelemetryLabMarkers` SMB share. The UNC case reads that file over localhost. The cloud security group has no inbound SMB rule. The other actors read the registry marker, serialize a mock service descriptor into the attempt directory, resolve an installer-shaped URL to the local manifest, or serve as the measured program's short-lived calculator-named child. The fixed actors accept only the fixture's declared inputs. The driver-name case loads the previously qualified Beep driver and varies its basename in a neutral directory.
+
+Use the driver qualification command above with repeated `--case` options to package this cohort: `driver_name`, `owned_process`, `registry_actor`, `descriptor_actor`, `package_actor`, and `unc_actor`. The packager verifies each selected binary against the same runtime manifest used by the collector.

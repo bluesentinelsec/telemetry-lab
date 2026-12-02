@@ -17,7 +17,7 @@ if (!$existing) {
 $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /nologo /target:exe "/out:$root\CommandActor.exe" "$PSScriptRoot\CommandActor.cs"
 if ($LASTEXITCODE) { throw 'Command actor compilation failed' }
-foreach ($name in 'cmd','msiexec','rundll32','sc','calc') {
+foreach ($name in 'cmd','msiexec','rundll32','sc','calc','TelemetryCalculator') {
     Copy-Item "$root\CommandActor.exe" "$root\$name.exe" -Force
 }
 (Get-FileHash "$root\CommandActor.exe").Hash | Set-Content "$root\actor.sha256" -Encoding ascii

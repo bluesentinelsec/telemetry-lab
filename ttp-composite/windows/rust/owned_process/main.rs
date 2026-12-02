@@ -11,10 +11,15 @@ extern "system" {
     fn CloseHandle(handle: Handle) -> i32;
 }
 fn inspect(active: bool) -> io::Result<()> {
-    let mut child = Command::new(r"C:\lab\fixtures\command-actors\calc.exe").spawn()?;
+    let image = if active {
+        r"C:\lab\fixtures\command-actors\calc.exe"
+    } else {
+        r"C:\lab\fixtures\command-actors\TelemetryCalculator.exe"
+    };
+    let mut child = Command::new(image).spawn()?;
     let pid = child.id();
     let observed = unsafe {
-        let handle = OpenProcess(if active { 0x1fffff } else { 0x1000 }, 0, pid);
+        let handle = OpenProcess(0x1fffff, 0, pid);
         if handle.is_null() {
             0
         } else {

@@ -12,5 +12,5 @@ int wmain(int argc, wchar_t **argv) {
     const int active = wcscmp(argv[1], L"active") == 0;
     if (!active && wcscmp(argv[1], L"control") != 0) return 2;
     const wchar_t *actor = L"C:\\lab\\fixtures\\command-actors\\rundll32.exe";
-    return _wspawnl(_P_WAIT, actor, actor, (active ? L"\\\\localhost\\TelemetryLabMarkers\\marker.txt" : L"C:\\lab\\fixtures\\command-actors\\share\\marker.txt"), (const wchar_t *)0) == 0 ? 0 : 1;
+    return _wspawnl(_P_WAIT, actor, actor, L"--escaped-path", (active ? L"\\\\\\\\localhost\\\\TelemetryLabMarkers\\\\marker.txt" : L"C:\\\\lab\\\\fixtures\\\\command-actors\\\\share\\\\marker.txt"), (const wchar_t *)0) == 0 ? 0 : 1;
 }
