@@ -96,7 +96,7 @@ The batch brings implementation coverage to 48 of the 56 selected rules (192 lan
 | Issue | Operation observed | Active attempts with exact-rule alert | Passing same-binary controls |
 | --- | --- | ---: | ---: |
 | #92 | Windows loads the signed inbox Beep driver under the selected SystemInformer.sys basename | 8/8 | 8/8 |
-| #95 | The caller opens its own calculator-named child and queries its image path | 8/8 | 8/8 |
+| #95 | The caller opens its own calculator-named child and reads back its process ID | 8/8 | 8/8 |
 | #97 | A rundll32-named actor reads a lab registry marker | 8/8 | 8/8 |
 | #98 | An sc-named actor serializes a descriptor into a mock service record | 8/8 | 8/8 |
 | #99 | A cmd-named parent reads a local manifest and starts an installer-named actor that resolves the marker offline | 8/8 | 8/8 |
