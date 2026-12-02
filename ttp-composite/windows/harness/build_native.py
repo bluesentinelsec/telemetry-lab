@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def compile_program(runtime, case, output):
+    if runtime in ("libstdcxx", "libcxx"):
+        library = "libstdc++" if runtime == "libstdcxx" else "libc++"
+        source = ROOT / "cpp" / case / "main.cpp"
+        subprocess.run(["clang++", "-std=c++17", "-O2", "-stdlib=" + library, "-municode",
+                        str(source), "-lws2_32", "-ladvapi32", "-o", str(output)], check=True)
+        return "clang++"
     source = ROOT / "c" / case / "main.c"
     subprocess.run(["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-municode",
                     str(source), "-lws2_32", "-ladvapi32", "-o", str(output)], check=True)
@@ -19,7 +25,7 @@ def compile_program(runtime, case, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runtime", choices=["ucrt", "msvcrt"])
+    parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--runtime-bin", type=Path, required=True)
     args = parser.parse_args()
