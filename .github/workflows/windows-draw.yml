@@ -82,3 +82,52 @@ jobs:
         with:
           name: draw-${{ matrix.runtime }}
           path: draw-build/
+
+  live-qualification:
+    needs: behaviors
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: draw-*
+          path: probes
+      - name: Set up the pinned detectors on the disposable runner
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 3 https://download.sysinternals.com/files/Sysmon.zip -o sysmon.zip
+          Expand-Archive sysmon.zip sysmon
+          if ((Get-FileHash sysmon/Sysmon64.exe).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') { throw 'Sysmon build mismatch' }
+          curl.exe -fsSL --retry 3 https://github.com/Yamato-Security/hayabusa/releases/download/v4.1.0/hayabusa-4.1.0-win-x64.zip -o detector.zip
+          if ((Get-FileHash detector.zip).Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') { throw 'Hayabusa archive mismatch' }
+          Expand-Archive detector.zip detector
+          ./sysmon/Sysmon64.exe -accepteula -i lab-environment/config/sysmon.xml
+          if ($LASTEXITCODE) { throw 'Sysmon installation failed' }
+          Add-Content -Encoding ascii "$env:SystemRoot/System32/drivers/etc/hosts" "`n127.0.0.42 katz-panel.com.localhost _ldap.fixture.localhost"
+          Clear-DnsClientCache
+          Start-Sleep -Seconds 5
+      - name: Collect active and control runs under one sensor configuration
+        shell: pwsh
+        run: |
+          mkdir evidence
+          $errorsFound = @()
+          $configs = @(Get-ChildItem probes -Directory)
+          if ($configs.Count -ne 8) {throw 'Expected eight runtime artifacts'}
+          foreach ($dir in $configs) {
+            $runtime = $dir.Name.Substring(5)
+            try {
+              ./scripts/windows-rule-selection/native/qualify.ps1 -Program "$($dir.FullName)/probe.exe" -Runtime $runtime -Hayabusa detector/hayabusa-4.1.0-win-x64.exe -Sysmon sysmon/Sysmon64.exe -Output "evidence/$runtime"
+            } catch {
+              Write-Host "$runtime failed: $_"
+              $errorsFound += "$runtime $_"
+            }
+          }
+          if ($errorsFound.Count) {throw ($errorsFound -join "`n")}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-draw-qualification
+          path: evidence/
