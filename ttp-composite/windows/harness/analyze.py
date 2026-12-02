@@ -159,8 +159,11 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
             attributable.update(target_records)
     if attempt['case_id'] == 'scratch_read':
         target_records = {str(e['record_id']) for e in events if e['event_id'] == 9
-                          and str(e['record_id']) in attributable
-                          and e['fields'].get('Device', '').casefold() == attempt.get('scratch_device', '').casefold()}
+                          and len(starts) == 1 and starts[0]['fields'].get('ProcessGuid')
+                          and e['fields'].get('ProcessGuid') == starts[0]['fields']['ProcessGuid']
+                          and str(e['fields'].get('ProcessId')) == str(process['pid'])
+                          and attempt.get('scratch_device')
+                          and e['fields'].get('Device', '').casefold() == attempt['scratch_device'].casefold()}
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
              and str(a.get('RecordID','')) in target_records]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.
