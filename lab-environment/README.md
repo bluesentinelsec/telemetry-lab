@@ -172,3 +172,24 @@ present despite a successful deletion return. The selected stock Hayabusa rule
 accepts either event ID; its predicate remains unchanged. All other configured
 event classes and archival behavior are retained. Profile bytes are frozen in
 each campaign and before/after reload evidence is archived.
+
+## Windows driver-load qualification (issue 93)
+
+Windows user data provisions a hash-pinned, Microsoft-signed copy of the installed Beep driver under `%ProgramFiles%\TelemetryLabDriver93`. The app records its source, version, SHA-256, and signer in `provenance.json`. Each attempt registers a demand-start lab service for a fresh copy, starts it from the measured executable, checks its running state, unloads it, and deletes the service. The original Beep service retains its configuration. During disposable collection the staged images live until stack teardown so asynchronous Sysmon processing can finish.
+
+From the repository root, use build artifacts from the feature commit's **Build Windows native composites** workflow and the study's three archived ZIPs. The packager verifies the inputs and selects the one driver case across the eight runtime builds.
+
+```sh
+gh run download "$WINDOWS_BUILD_RUN" --pattern 'composite-windows-*' --dir "$BUILDS"
+python3 lab-environment/scripts/package-driver93.py --builds "$BUILDS" \
+    --detector "$HAYABUSA_ZIP" --python "$PYTHON_EMBED_ZIP" --sysmon "$SYSMON_ZIP" \
+    --output "$PAYLOAD_ZIP"
+cd lab-environment
+npm ci
+npx cdk deploy -c windowsOnly=true -c windowsQualificationOnly=true \
+    -c region=us-west-2 -c windowsAmiId=ami-00ce2b1e465187776 \
+    -c stackName=WindowsIssue93 -c qualificationPayload="$PAYLOAD_ZIP" \
+    --outputs-file outputs.json
+```
+
+Use an absolute path for `PAYLOAD_ZIP`. CDK stages the payload and runs collection at boot. The stack's `DataBucketName` output identifies the private bucket containing `native-qualification/evidence.zip`. Fetch the current run after boot, then inspect `status.txt`, the requested rule in `scope.json`, and each runtime's `qualification.json`. On a reused stack, verify the object timestamp and build hashes against the new deployment.

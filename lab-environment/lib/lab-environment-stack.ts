@@ -65,6 +65,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly diskGiB?: number;
   /** Optional frozen Debian AMI for replication studies. */
   readonly debianAmiId?: string;
+  /** Regional Windows AMI for repeating a qualified driver and OS combination. */
+  readonly windowsAmiId?: string;
   readonly availabilityZones?: string[];
 }
 
@@ -414,9 +416,9 @@ export class LabEnvironmentStack extends cdk.Stack {
         vpc,
         vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
         instanceType: new ec2.InstanceType(instanceType),
-        machineImage: ec2.MachineImage.fromSsmParameter(WINDOWS_2025_SSM_PARAM, {
-          os: ec2.OperatingSystemType.WINDOWS,
-        }),
+        machineImage: props.windowsAmiId
+          ? ec2.MachineImage.genericWindows({ [this.region]: props.windowsAmiId })
+          : ec2.MachineImage.fromSsmParameter(WINDOWS_2025_SSM_PARAM, { os: ec2.OperatingSystemType.WINDOWS }),
         securityGroup: egressOnlySecurityGroup('WindowsSecurityGroup' + suffix, 'windows-2025'),
         blockDevices: [{ deviceName: '/dev/sda1', volume: rootVolume() }],
         userData: windowsUserData,

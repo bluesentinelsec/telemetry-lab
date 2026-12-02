@@ -31,6 +31,7 @@ new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironm
   env: { account, region },
   instanceType,
   debianAmiId: app.node.tryGetContext('debianAmiId'),
+  windowsAmiId: app.node.tryGetContext('windowsAmiId'),
   availabilityZones: app.node.tryGetContext('availabilityZones')?.split(','),
   diskGiB: diskGiBContext !== undefined ? Number(diskGiBContext) : undefined,
   description: 'Telemetry lab: Debian 13 + Windows Server 2025 hosts (disposable)',

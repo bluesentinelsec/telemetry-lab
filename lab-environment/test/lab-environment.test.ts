@@ -204,10 +204,12 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   const stack = new LabEnvironmentStack(app, 'Qualification', {
     env: {account: '123456789012', region: 'us-west-2'},
     windowsOnly: true, windowsQualificationOnly: true, uncommonPortFixture: true, keepassTargetFixture: true,
+    windowsAmiId: 'ami-0123456789abcdef0',
     qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
   });
   const template = Template.fromStack(stack);
   template.resourceCountIs('AWS::EC2::Instance', 1);
+  template.hasResourceProperties('AWS::EC2::Instance', {ImageId: 'ami-0123456789abcdef0'});
   template.resourceCountIs('AWS::EC2::EIP', 0);
   template.resourceCountIs('AWS::EC2::EIPAssociation', 0);
   template.resourceCountIs('AWS::EC2::SecurityGroupIngress', 0);
