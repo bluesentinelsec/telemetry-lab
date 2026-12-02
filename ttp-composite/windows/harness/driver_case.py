@@ -10,6 +10,7 @@ import tempfile
 import time
 
 SERVICE = "TelemetryLabDriver93"
+BEEP_SHA256 = "98cdbd998cf136fbbb9ecce829717b917374d0af20780bfd02767303c2756d85"
 
 
 def sc(*args):
@@ -42,9 +43,14 @@ def check_driver(mode, program, stack, work, receipt, execute):
     provenance = json.loads((root / "provenance.json").read_text(encoding="utf-8-sig"))
     source = root / "fixture.sys"
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    if digest != provenance["sha256"].lower():
+    if digest != BEEP_SHA256 or digest != provenance["sha256"].lower():
         raise ValueError("CDK-provisioned driver digest mismatch")
-    attempt = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=root)))
+    # Sysmon signs asynchronously. Keep the image until teardown on the one-use
+    # collection VM; on hosted behavior-only runs, remove it after unloading.
+    if "attempt_workspace" in receipt:
+        attempt = Path(tempfile.mkdtemp(dir=root))
+    else:
+        attempt = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=root)))
     directory = attempt / ("Temp" if mode == "active" else "Control")
     directory.mkdir()
     image = directory / "fixture.sys"
