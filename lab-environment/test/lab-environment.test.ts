@@ -218,7 +218,7 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(groups.flatMap(g => g.Properties.SecurityGroupIngress ?? [])).toHaveLength(0);
   const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
   expect(data).toContain('ExcelFixture.cs');
-  expect(data).toContain('run-qualification.ps1');
+  expect(data).toContain('run-windows-qualification.ps1');
   expect(data).toContain('install-local-address.ps1');
   expect(data).toContain('install-keepass-fixture.ps1');
   expect(data).toContain('DefaultPackFixture.cs');
@@ -226,6 +226,19 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(data).toContain('install-command-actors.ps1');
   expect(data).toContain('CommandActor.cs');
   expect(data).toContain('study-probes.zip');
+  expect(data).toContain('install-retained-marker.ps1');
   expect(data).toContain('storage.ps1');
   expect(data).not.toContain('Set-MpPreference');
+});
+
+test('runtime isolation assigns each manifest to one fresh qualification instance', () => {
+  const stack = new LabEnvironmentStack(new cdk.App(), 'IsolatedWindows', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsRuntimeIsolation: true,
+    windowsAmiId: 'ami-0123456789abcdef0',
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  });
+  const hosts = Object.values(Template.fromStack(stack).findResources('AWS::EC2::Instance'));
+  const assignments = hosts.map(host => JSON.stringify(host.Properties.UserData).match(/ -Runtime '([^']+)'/)?.[1]);
+  expect(assignments.sort()).toEqual(['go-cgo','go-static','libcxx','libstdcxx','msvcrt','rust-msvc-dynamic','rust-msvc-static','ucrt']);
 });

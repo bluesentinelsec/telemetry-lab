@@ -59,6 +59,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsQualificationOnly?: boolean;
+  readonly windowsRuntimeIsolation?: boolean;
   readonly uncommonPortFixture?: boolean;
   readonly qualificationPayload?: string;
   readonly keepassTargetFixture?: boolean;
@@ -100,7 +101,11 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
     if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
-    const hostPairs = props.hostPairs ?? 1;
+    const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
+    if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
+      throw new Error('windowsRuntimeIsolation requires one qualification payload and derives the host count from the eight runtimes');
+    }
+    const hostPairs = props.windowsRuntimeIsolation ? isolatedRuntimes.length : (props.hostPairs ?? 1);
     if (!Number.isInteger(hostPairs) || hostPairs < 1 || hostPairs > 20) throw new Error('hostPairs must be an integer from 1 to 20');
     const instanceType = props.instanceType ?? 'c7i.xlarge';
     const diskGiB = props.diskGiB ?? 150;
@@ -246,7 +251,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       throw new Error('uncommonPortFixture requires one Windows qualification host');
     }
 
-    if (props.qualificationPayload && (!props.windowsQualificationOnly || hostPairs !== 1)) {
+    if (props.qualificationPayload && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
       throw new Error('qualificationPayload requires one Windows qualification host');
     }
     const studyProbes = props.linuxOnly ? undefined : new assets.Asset(this, 'WindowsStudyProbes', {
@@ -321,6 +326,7 @@ export class LabEnvironmentStack extends cdk.Stack {
           `do { try { Read-S3Object -BucketName '${studyProbes.s3BucketName}' -Key '${studyProbes.s3ObjectKey}' -File C:\\lab\\study-probes.zip -Region '${this.region}' -ErrorAction Stop | Out-Null; break } catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 5 } } while ($true)`,
           'Expand-Archive C:\\lab\\study-probes.zip C:\\lab\\study-probes -Force',
           "& 'C:\\lab\\study-probes\\storage.ps1' -Action Install",
+          "& 'C:\\lab\\study-probes\\install-retained-marker.ps1'",
         );
       }
       stageScript('native-fixtures/command-actors/CommandActor.cs');
@@ -352,10 +358,10 @@ export class LabEnvironmentStack extends cdk.Stack {
           );
         }
         if (qualificationPayload) {
-          const source = fs.readFileSync(path.join(__dirname, '../scripts/run-windows-qualification.ps1')).toString('base64');
+          const runtimeArgument = props.windowsRuntimeIsolation ? ` -Runtime '${isolatedRuntimes[index - 1]}'` : '';
+          stageScript('run-windows-qualification.ps1');
           windowsUserData.addCommands(
-            `[IO.File]::WriteAllBytes('C:\\lab\\run-qualification.ps1', [Convert]::FromBase64String('${source}'))`,
-            `& 'C:\\lab\\run-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'`,
+            `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`,
           );
         }
       } else {

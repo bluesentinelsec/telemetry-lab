@@ -25,6 +25,7 @@ new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironm
   keepassTargetFixture: String(app.node.tryGetContext('keepassTargetFixture')) === 'true',
   qualificationPayload: app.node.tryGetContext('qualificationPayload'),
   uncommonPortFixture: String(app.node.tryGetContext('uncommonPortFixture')) === 'true',
+  windowsRuntimeIsolation: String(app.node.tryGetContext('windowsRuntimeIsolation')) === 'true',
   windowsQualificationOnly: String(app.node.tryGetContext('windowsQualificationOnly')) === 'true',
   // A concrete env is required because the Debian AMI is resolved with a
   // context lookup (which needs account + region at synth time).
