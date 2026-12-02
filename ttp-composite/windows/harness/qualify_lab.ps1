@@ -28,7 +28,7 @@ if ($profile.name -eq 'blocking-marker') {
     $vendor = "$payloadPath/sdelete64.exe"
     if ((Get-FileHash $vendor).Hash -ne 'a371980f5893f4ecf3b06b6cde388dc9c6ac2d311b7b5708d61eafa84c5c0b41') {throw 'Vendor hash mismatch'}
     $signature = Get-AuthenticodeSignature $vendor
-    if ($signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {throw 'Vendor signer mismatch'}
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {throw 'Vendor signature or publisher mismatch'}
     $fixture = New-Item -ItemType Directory 'C:\lab\blocking-probe'
     Copy-Item -LiteralPath $vendor -Destination $fixture.FullName
 }

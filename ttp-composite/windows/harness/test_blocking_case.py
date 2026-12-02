@@ -1,6 +1,8 @@
 from copy import deepcopy
 from pathlib import Path
 import hashlib
+import subprocess
+import sys
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -25,6 +27,19 @@ class BlockingCaseTest(unittest.TestCase):
         for doc in (original, candidate):
             ET.indent(doc)
         self.assertEqual(ET.tostring(original), ET.tostring(candidate))
+
+    def test_packager_requires_a_dedicated_case_and_vendor_archive(self):
+        script = Path(__file__).resolve().parents[3] / "lab-environment/scripts/package-driver93.py"
+        required = [sys.executable, str(script), "--builds", ".", "--output", "unused.zip",
+                    "--python", "unused.zip", "--detector", "unused.zip", "--sysmon", "unused.zip"]
+        for extra, reason in [
+                (["--case", "blocked_marker"], "Supply --sdelete-archive"),
+                (["--case", "driver_temp", "--sdelete-archive", "unused.zip"], "Supply --sdelete-archive"),
+                (["--case", "driver_temp", "--case", "blocked_marker"], "dedicated qualification")]:
+            with self.subTest(extra=extra):
+                result = subprocess.run(required + extra, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(reason, result.stderr)
 
     def test_target_record_requires_vendor_hash_lineage_and_file(self):
         attempt = dict(fixture_actor="vendor", fixture_sha256="abcd", marker_path="marker")
