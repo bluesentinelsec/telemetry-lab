@@ -14,6 +14,7 @@ from pathlib import Path
 from driver_case import check_driver
 from command_cases import ACTORS, check_command
 from storage_case import check_storage
+from wmi_log_case import MARKERS, check_log
 
 DNS = {"dns_indicator": "katz-panel.com.localhost", "dns_directory": "_ldap.fixture.localhost"}
 PIPES = {"pipe_service": r"\\.\pipe\PSEXESVC", "pipe_indicator": r"\\.\pipe\REDSUN"}
@@ -22,7 +23,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(ACTORS) | {"driver_temp", "driver_name", "scratch_read"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = set(MARKERS) | set(ACTORS) | {"driver_temp", "driver_name", "scratch_read"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -37,6 +38,8 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
+    if case in MARKERS:
+        return check_log(case, mode, program, stack, work, receipt, execute)
     if case == "scratch_read":
         return check_storage(mode, program, stack, work, receipt, execute)
     if case in ACTORS:

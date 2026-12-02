@@ -91,6 +91,25 @@ def driver_load_record(attempt, events, start, end):
     return None
 
 
+def log_registration_records(attempt, events, start):
+    name = attempt.get('consumer_name')
+    destination = attempt.get('log_destination')
+    checked = attempt.get('registration_checked_utc')
+    if not (name and destination and checked):
+        return set()
+    records = set()
+    for event in events:
+        fields = event['fields']
+        if event['event_id'] != 20 or fields.get('Operation') != 'Created' or fields.get('Type') != 'Log File':
+            continue
+        observed = fields.get('Destination', '').strip().strip('"').replace('\\\\', '\\')
+        clock = fields.get('UtcTime')
+        if (fields.get('Name', '').strip().strip('"') == name and observed.casefold() == destination.casefold()
+                and clock and start - timedelta(milliseconds=100) <= timestamp(clock) <= timestamp(checked) + timedelta(seconds=1)):
+            records.add(str(event['record_id']))
+    return records
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -133,6 +152,11 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         if driver_record:
             attributable.add(driver_record)
     target_records = {driver_record} if driver_case else attributable
+    wmi_log = attempt['case_id'] in ('wmi_log_text', 'wmi_log_encoded')
+    if wmi_log:
+        target_records = log_registration_records(attempt, events, start)
+        if len(target_records) == 1:
+            attributable.update(target_records)
     if attempt['case_id'] == 'scratch_read':
         target_records = {str(e['record_id']) for e in events if e['event_id'] == 9
                           and str(e['record_id']) in attributable
@@ -202,6 +226,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
+    if wmi_log:
+        detail['consumer_record_ids'] = sorted(target_records)
+        if valid and len(target_records) != 1:
+            valid, outcome = False, 'attribution-incomplete'
     if attempt['case_id'] == 'scratch_read':
         detail['scratch_record_ids'] = sorted(target_records)
         if valid and attempt['mode'] == 'active' and not target_records:

@@ -550,6 +550,28 @@
       "sha256": "15c57e5510b6ea629d489be9b7524f5e20589bf6bd4fa902b62bc8309dd7d7e8",
       "authors": "Teymur Kheirkhabarov, oscd.community",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/raw_access_thread/raw_access_thread_susp_disk_access_using_uncommon_tools.yml"
+    },
+    {
+      "case_id": "wmi_log_encoded",
+      "rule_id": "18aa5578-4930-e3f7-01d6-49277db69f4f",
+      "title": "Suspicious Encoded Scripts in a WMI Consumer",
+      "family": "WMI",
+      "behavior": "Register a log-only subscription whose output filename includes encoded DOS-stub prose or a neutral label. Inspect the created consumer, binding and exact Event 20 destination.",
+      "path": "sigma/sysmon/wmi_event/sysmon_wmi_susp_encoded_scripts.yml",
+      "sha256": "aeee1335154635a31a4edd95e5c213f5d5c367d1239f452a61ac65cb6c6e94c9",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/wmi_event/sysmon_wmi_susp_encoded_scripts.yml"
+    },
+    {
+      "case_id": "wmi_log_text",
+      "rule_id": "56bbb635-99ed-e718-f300-582130579092",
+      "title": "Suspicious Scripting in a WMI Consumer",
+      "family": "WMI",
+      "behavior": "Register a log-only subscription whose output filename includes a scripting-related string or a neutral label. Inspect the created consumer, binding and exact Event 20 destination.",
+      "path": "sigma/sysmon/wmi_event/sysmon_wmi_susp_scripting.yml",
+      "sha256": "b080a50e0b17d028232f7ecec0ab5c93663cadab962eb4b522ab05a7b1346681",
+      "authors": "Florian Roth (Nextron Systems), Jonhnathan Ribeiro",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/wmi_event/sysmon_wmi_susp_scripting.yml"
     }
   ]
 }
