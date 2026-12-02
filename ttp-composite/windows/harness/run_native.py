@@ -171,13 +171,15 @@ def main():
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("native behavior requires Windows")
-    rules = {c["case_id"]: c["rule_id"] for c in json.loads(SELECTION.read_text())["candidates"]}
+    candidates = json.loads(SELECTION.read_text())["candidates"]
+    rules = {c["case_id"]: c["rule_id"] for c in candidates}
+    frozen = sorted(c["case_id"] for c in candidates if c.get("profile", "frozen") == "frozen")
     directory = args.programs.resolve(strict=True)
     manifest = json.loads((directory / "build-manifest.json").read_text())
     hashes = {p["case_id"]: p["sha256"] for p in manifest["programs"]}
     if set(hashes) != set(rules) or len(hashes) != len(manifest["programs"]):
         parser.error("Build roster differs from the catalog")
-    slots = [(case, mode) for case in args.case or sorted(rules)
+    slots = [(case, mode) for case in args.case or frozen
              for mode in args.mode or ["control", "active"]]
     if args.plan:
         slots = [(s["case_id"], s["mode"]) for s in json.loads(args.plan.read_text(encoding="utf-8-sig"))]

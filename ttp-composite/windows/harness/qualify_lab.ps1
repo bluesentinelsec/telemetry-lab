@@ -21,6 +21,17 @@ if ($fullDraw) {
 if (@($Cases | Select-Object -Unique).Count -ne $Cases.Count -or @($Cases | Where-Object {$_ -notin $catalog.candidates.case_id}).Count) {
     throw 'Unknown or duplicate case in requested qualification'
 }
+. "$PSScriptRoot/qualification-profile.ps1"
+$profile = Get-QualificationProfile $Cases
+if ((Get-FileHash "$payloadPath/config.xml").Hash -ne $profile.sha256) {throw 'Unexpected qualification profile'}
+if ($profile.name -eq 'blocking-marker') {
+    $vendor = "$payloadPath/sdelete64.exe"
+    if ((Get-FileHash $vendor).Hash -ne 'a371980f5893f4ecf3b06b6cde388dc9c6ac2d311b7b5708d61eafa84c5c0b41') {throw 'Vendor hash mismatch'}
+    $signature = Get-AuthenticodeSignature $vendor
+    if ($signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {throw 'Vendor signer mismatch'}
+    $fixture = New-Item -ItemType Directory 'C:\lab\blocking-probe'
+    Copy-Item -LiteralPath $vendor -Destination $fixture.FullName
+}
 $out = (New-Item -ItemType Directory -Path $Output).FullName
 if ((Get-FileHash "$payloadPath/detector.zip").Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') {throw 'Hayabusa archive mismatch'}
 Expand-Archive "$payloadPath/detector.zip" "$out/detector"
@@ -50,6 +61,8 @@ $builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
 if ($builds.Count -ne 8) {throw 'Expected eight runtime build artifacts'}
 $results = New-Item -Type Directory "$out/evidence"
 @{
+    sensor_profile = $profile.name
+    profile_sha256 = $profile.sha256
     requested_as_full_draw = $fullDraw
     draw_size = 56
     catalog_size = $catalog.candidates.Count

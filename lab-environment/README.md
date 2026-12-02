@@ -211,3 +211,11 @@ Package these cases with `--case scratch_read --case wmi_log_text --case wmi_log
 ### Retained executable marker
 
 CDK compiles a single-purpose local actor from the study-probe asset and records its SHA-256 at install time. For each attempt the harness verifies the original file, creates one additional NTFS hard link to it, and checks their shared file identity. Both modes launch the actor using a native process call and release only that redundant entry. The control launches the original path. The active program launches the redundant path. The actor takes no arguments and refuses to operate unless the two fixed filenames refer to the same file with exactly two links. The readback checks the surviving original's file ID, link count and digest. Use `--case retained_marker` with the Windows qualification packager.
+
+### Supplemental marker-blocking profile
+
+Issue #91 uses a separate qualification host with one addition to the frozen Sysmon configuration. The supplemental profile enables FileBlockShredding only for `C:\lab\blocking-probe\marker.txt`. The ordinary Windows qualification retains the original profile and its digest. Run this case alone. Its detections belong to the supplemental results.
+
+Download the official SDelete 2.06 ZIP to the packaging workstation. Add `--case blocked_marker --sdelete-archive /path/to/SDelete.zip` to the packaging command above. The packager verifies the ZIP and x64 executable SHA-256 and embeds the signed x64 file in the private CDK payload. The Windows bootstrap checks the publisher, binary digest and profile digest before installing the fixture. The repository stores no vendor binaries. [Microsoft SDelete](https://learn.microsoft.com/en-us/sysinternals/downloads/sdelete)
+
+The harness checks the running Sysmon configuration, creates one new 8192-byte file and records its digest. Each language starts the vendor binary directly with its fixed marker argument or requests usage in the control. The analyzer requires a Sysmon 28 for that file from the identified vendor child and joins its record number to the selected rule. The behavior receipt includes the vendor exit code and the marker's post-operation digest or absence.

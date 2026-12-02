@@ -33,7 +33,6 @@ if (!$Hayabusa) {
 $hb = (Resolve-Path $Hayabusa).Path
 if ((Get-FileHash $hb).Hash -ne $catalog.provenance.executable_sha256) { throw 'Hayabusa binary mismatch' }
 if ((Get-FileHash $Sysmon).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') { throw 'Sysmon binary mismatch' }
-if ((Get-FileHash $Profile).Hash -ne 'e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21') { throw 'Collection profile mismatch' }
 $ruleRoot = Join-Path (Split-Path $hb) 'rules'
 foreach ($case in $catalog.candidates) {
     if ((Get-FileHash (Join-Path $ruleRoot $case.path)).Hash -ne $case.sha256) {throw "Rule digest mismatch for $($case.rule_id)"}
@@ -41,10 +40,13 @@ foreach ($case in $catalog.candidates) {
 $out = (New-Item -ItemType Directory -Path $Output).FullName
 & python "$PSScriptRoot/check_sensor.py" $Sysmon $Profile "$out/sensor.txt"
 if ($LASTEXITCODE) {throw 'Running sensor configuration differs'}
-if (!$Cases) {$Cases = @($catalog.candidates.case_id)}
+if (!$Cases) {$Cases = @($catalog.candidates | Where-Object { !$_.profile -or $_.profile -eq "frozen" } | ForEach-Object case_id)}
 $slots = if ($PlanFile) {Get-Content $PlanFile -Raw | ConvertFrom-Json} else {
     foreach ($case in $Cases) {foreach ($mode in $Modes) {@{case_id=$case;mode=$mode}}}
 }
+. "$PSScriptRoot/qualification-profile.ps1"
+$expectedProfile = Get-QualificationProfile @($slots | ForEach-Object { $_.case_id })
+if ((Get-FileHash $Profile).Hash -ne $expectedProfile.sha256) {throw 'Collection profile mismatch'}
 ConvertTo-Json -InputObject @($slots) | Set-Content "$out/slots.json" -Encoding UTF8
 @{slots=@($slots);expected_attempts=@($slots).Count} | ConvertTo-Json -Depth 5 | Set-Content "$out/run-plan.json" -Encoding UTF8
 $stage = "C:\Temp\TelemetryLab-$([guid]::NewGuid())"
