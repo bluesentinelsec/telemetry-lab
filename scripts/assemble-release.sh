@@ -89,12 +89,12 @@ assemble() {
   fi
   if [ "$os" = windows ]; then
     mkdir -p "$root/ttp-composite/coverage"
-    for support in selection.json rule-inventory.csv RULE-LICENSE.md analyze.py verify_programs.py; do
+    for support in selection.json rule-inventory.csv RULE-LICENSE.md analyze.py verify_programs.py run.ps1 run-batch.ps1 check_sensor.py run_native.py system_cases.py; do
       cp "ttp-composite/windows/harness/$support" "$root/ttp-composite/coverage/"
     done
   fi
   local composite_configs="$configs"
-  if [ "$os" = windows ]; then composite_configs=""; fi
+  if [ "$os" = windows ]; then composite_configs="windows-c-ucrt windows-c-msvcrt"; fi
   for cfg in $composite_configs; do
     local cdst="$root/ttp-composite/$cfg"
     mkdir -p "$cdst"

@@ -122,7 +122,7 @@ class WindowsComposites:
         fixtures=self.bundle/'ttp-composite/windows-c-ucrt/coverage/fixtures'
         if case.startswith('tcp_connect_'):
             script='run-local-tcp.ps1';extra=['-EchoServer',str(fixtures/'windows_echo_server.exe')]
-        elif case.startswith('dns_'):
+        elif case.startswith('dns_') and (self.coverage/'run-local-dns.ps1').exists():
             script='run-local-dns.ps1';extra=['-DnsServer',str(fixtures/'windows_dns_server.exe')]
         cmd=['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(self.coverage/script),
              '-Programs',str(self.bundle/'ttp-composite'/slot['config']/'coverage'),'-Output',str(dest),
