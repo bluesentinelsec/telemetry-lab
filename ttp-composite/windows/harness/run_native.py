@@ -163,6 +163,7 @@ def check_child(case, mode, program, work, receipt):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--programs", type=Path, required=True)
+    parser.add_argument("--disposable-stage", action="store_true", help="retain per-attempt files in the one-use VM stage until stack teardown")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", choices=sorted(FILES.keys() | SYSTEM | CHILDREN | CALENDAR), action="append")
     parser.add_argument("--mode", choices=("control", "active"), action="append")
@@ -183,6 +184,9 @@ def main():
     if not slots or len(slots) != len(set(slots)) or any(
             c not in rules or m not in ("active", "control") for c, m in slots):
         parser.error("Invalid or duplicate planned slot")
+    if args.disposable_stage:
+        attempts_root = directory / "attempt-workspaces"
+        attempts_root.mkdir()
     failed = False
     with args.output.open("x", encoding="utf-8") as output:
         for case, mode in slots:
@@ -193,9 +197,14 @@ def main():
                 if digest(program) != hashes[case]:
                     raise ValueError("Staged executable digest mismatch")
                 with ExitStack() as stack:
-                    work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+                    if args.disposable_stage:
+                        work = Path(tempfile.mkdtemp(prefix=case + "-" + mode + "-", dir=attempts_root))
+                        receipt["attempt_workspace"] = str(work)
+                    else:
+                        work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
                     if case in ACTOR_NAMES:
-                        program = stage_actor(program, case, stack)
+                        program = stage_actor(program, case, stack, work if args.disposable_stage else None,
+                                              manifest["dependent_dlls"])
                         receipt["actor_image"] = str(program)
                     if case in CALENDAR:
                         target = work / "calendar-fixture.txt"

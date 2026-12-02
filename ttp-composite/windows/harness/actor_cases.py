@@ -27,10 +27,21 @@ CHILD_CASES = {
 }
 
 
-def stage_actor(program, case, stack):
-    alias = program.with_name(ACTOR_NAMES[case])
+def stage_actor(program, case, stack, disposable_dir=None, dlls=()):
+    if disposable_dir is None:
+        alias = program.with_name(ACTOR_NAMES[case])
+    else:
+        directory = disposable_dir / "actor"
+        directory.mkdir()
+        for dep in dlls:
+            name = dep["name"]
+            if Path(name).name != name or Path(name).suffix.lower() != ".dll":
+                raise ValueError("Expected a staged runtime DLL basename")
+            os.link(program.parent / name, directory / name)
+        alias = directory / ACTOR_NAMES[case]
     with alias.open("xb") as output:
-        stack.callback(alias.unlink)
+        if disposable_dir is None:
+            stack.callback(alias.unlink)
         with program.open("rb") as source:
             shutil.copyfileobj(source, output)
     return alias

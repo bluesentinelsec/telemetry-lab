@@ -3,6 +3,7 @@ import { Construct } from 'constructs';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -56,6 +57,10 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxOnly?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
+  readonly windowsQualificationOnly?: boolean;
+  readonly uncommonPortFixture?: boolean;
+  readonly qualificationPayload?: string;
+  readonly keepassTargetFixture?: boolean;
   /** Root volume size in GiB for both hosts. Default: 150. */
   readonly diskGiB?: number;
   /** Optional frozen Debian AMI for replication studies. */
@@ -89,6 +94,8 @@ export class LabEnvironmentStack extends cdk.Stack {
     // IMDSv2 templates are added during synthesis; use CDK's stack-unique names.
     this.node.setContext('@aws-cdk/aws-ec2:uniqueImdsv2TemplateName', true);
 
+    if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
+    if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
     const hostPairs = props.hostPairs ?? 1;
     if (!Number.isInteger(hostPairs) || hostPairs < 1 || hostPairs > 20) throw new Error('hostPairs must be an integer from 1 to 20');
@@ -232,9 +239,21 @@ export class LabEnvironmentStack extends cdk.Stack {
       'bash /opt/lab/inventory-self.sh || true',
     );
 
-    // Debian 13 (trixie), x86_64 -- matches the debian:trixie container used in
-    // CI, so the libc substrate is identical. AMI resolved by owner + name
-    // filter (never a hardcoded ID), so it is correct in any region.
+    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || hostPairs !== 1)) {
+      throw new Error('uncommonPortFixture requires one Windows qualification host');
+    }
+
+    if (props.qualificationPayload && (!props.windowsQualificationOnly || hostPairs !== 1)) {
+      throw new Error('qualificationPayload requires one Windows qualification host');
+    }
+    const qualificationPayload = props.qualificationPayload
+      ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
+      : undefined;
+
+    if (qualificationPayload) {
+      vpc.addGatewayEndpoint('QualificationS3', {service: ec2.GatewayVpcEndpointAwsService.S3});
+    }
+
     const hosts: ec2.Instance[] = [];
     for (let index = 1; index <= hostPairs; index++) {
     // Preserve the existing first pair's logical IDs when scaling up.
@@ -279,7 +298,46 @@ export class LabEnvironmentStack extends cdk.Stack {
       //      durable path; both are attempted and verified post-deploy.
       //   3. Install the AWS CLI for moving bundles/data to and from S3.
       const windowsUserData = ec2.UserData.forWindows();
-      windowsUserData.addCommands(
+      if (props.windowsQualificationOnly) {
+        windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+        if (props.keepassTargetFixture) {
+          for (const filename of ['KeePassFixture.cs', 'install-keepass-fixture.ps1']) {
+            const content = fs.readFileSync(path.join(__dirname, '../scripts', filename)).toString('base64');
+            windowsUserData.addCommands(
+              `[IO.File]::WriteAllBytes('C:\\lab\\${filename}', [Convert]::FromBase64String('${content}'))`,
+            );
+          }
+          windowsUserData.addCommands(
+            "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
+          );
+        }
+        const stageScript = (relativePath: string) => {
+          const name = path.basename(relativePath);
+          const content = fs.readFileSync(path.join(__dirname, '../scripts', relativePath)).toString('base64');
+          windowsUserData.addCommands(
+            `[IO.File]::WriteAllBytes('C:\\lab\\${name}', [Convert]::FromBase64String('${content}'))`,
+          );
+        };
+        stageScript('excel-network/install.ps1');
+        stageScript('native-fixtures/DefaultPackFixture.cs');
+        windowsUserData.addCommands("& 'C:\\lab\\install.ps1' -Actor defaultpack -SourceFile 'C:\\lab\\DefaultPackFixture.cs'");
+        if (props.uncommonPortFixture) {
+          stageScript('native-fixtures/install-local-address.ps1');
+          stageScript('excel-network/ExcelFixture.cs');
+          windowsUserData.addCommands(
+            "& 'C:\\lab\\install-local-address.ps1'",
+            "& 'C:\\lab\\install.ps1' -Actor excel -SourceFile 'C:\\lab\\ExcelFixture.cs'",
+          );
+        }
+        if (qualificationPayload) {
+          const source = fs.readFileSync(path.join(__dirname, '../scripts/run-windows-qualification.ps1')).toString('base64');
+          windowsUserData.addCommands(
+            `[IO.File]::WriteAllBytes('C:\\lab\\run-qualification.ps1', [Convert]::FromBase64String('${source}'))`,
+            `& 'C:\\lab\\run-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'`,
+          );
+        }
+      } else {
+        windowsUserData.addCommands(
         'New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null',
         "try { Add-MpPreference -ExclusionPath 'C:\\lab' -ErrorAction Stop } catch {}",
         'try {',
@@ -345,6 +403,8 @@ export class LabEnvironmentStack extends cdk.Stack {
         "if ($rm -and $rm.RestartNeeded -eq 'Yes') { Restart-Computer -Force }",
       );
 
+      }
+
       // Windows Server 2025, x86_64 -- matches the windows-2025 CI runner, so the
       // UCRT/MSVCRT runtimes and ETW behavior match. AMI resolved via SSM public
       // parameter at deploy time, so it is region-correct and always current.
@@ -358,8 +418,10 @@ export class LabEnvironmentStack extends cdk.Stack {
         securityGroup: egressOnlySecurityGroup('WindowsSecurityGroup' + suffix, 'windows-2025'),
         blockDevices: [{ deviceName: '/dev/sda1', volume: rootVolume() }],
         userData: windowsUserData,
+        userDataCausesReplacement: props.windowsQualificationOnly,
         requireImdsv2: true,
       });
+      if (qualificationPayload) qualificationPayload.grantRead(windows.role);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);
       new cdk.CfnOutput(this, 'WindowsInstanceId' + suffix, { value: windows.instanceId });
