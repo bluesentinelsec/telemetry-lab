@@ -82,6 +82,13 @@ jobs:
           ./lab-environment/scripts/excel-network/install.ps1 -Actor defaultpack -SourceFile ./lab-environment/scripts/native-fixtures/DefaultPackFixture.cs
           ./lab-environment/scripts/excel-network/install.ps1 -SourceFile ./lab-environment/scripts/excel-network/ExcelFixture.cs
           python ttp-composite/windows/harness/run_native.py --programs C:/Temp/probes --output behavior.jsonl
+      - name: Publish the common retained fixture from the UCRT job
+        if: matrix.runtime == 'ucrt'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory composite-dist/fixture | Out-Null
+          Copy-Item C:/lab/study-probes/RetainedMarker.template.exe composite-dist/fixture/retained-template.exe
+          @{sha256=(Get-FileHash composite-dist/fixture/retained-template.exe).Hash} | ConvertTo-Json | Set-Content -Encoding ascii composite-dist/fixture/retained-template.json
       - if: always()
         uses: actions/upload-artifact@v7
         with:

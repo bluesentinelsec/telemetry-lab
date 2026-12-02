@@ -71,6 +71,14 @@ def main():
             archive.write(getattr(args, name), name + ".zip", compress_type=ZIP_STORED)
         for path, member in sorted(files.items()):
             archive.write(path, member)
+        if "retained_marker" in cases:
+            template = args.builds / "composite-windows-c-ucrt/fixture/retained-template.exe"
+            if template.exists():
+                receipt = template.with_suffix(".json")
+                if hashlib.sha256(template.read_bytes()).hexdigest() != json.loads(receipt.read_text())["sha256"].lower():
+                    parser.error("Shared marker template hash differs from its Windows CI receipt")
+                archive.write(template, "retained-template.exe")
+                archive.write(receipt, "retained-template.json")
         for path in sorted(HARNESS.iterdir()):
             if path.suffix in {".py", ".ps1", ".json", ".csv"}:
                 archive.write(path, "harness/" + path.name)

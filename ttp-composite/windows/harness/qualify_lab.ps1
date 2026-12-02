@@ -1,6 +1,6 @@
 # Run from an extracted lab payload containing harness, builds, detector.zip, python.zip and config.xml.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage)
+param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage, [string]$Runtime)
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
 $catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
@@ -59,10 +59,27 @@ Start-Sleep -Seconds 5
 $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
 $builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
 if ($builds.Count -ne 8) {throw 'Expected eight runtime build artifacts'}
+if ($Runtime) {
+    if ($fullDraw) {throw 'Partitioned qualification requires an explicit case list'}
+    $builds = @($builds | Where-Object {
+        (Get-Content "$($_.FullName)/coverage/build-manifest.json" -Raw | ConvertFrom-Json).runtime -eq $Runtime
+    })
+    if ($builds.Count -ne 1) {throw 'Expected one manifest matching the assigned runtime'}
+    if ('retained_marker' -in $Cases -and !(Test-Path "$payloadPath/retained-template.json")) {
+        throw 'Runtime-isolated marker measurement requires the common compiled fixture'
+    }
+}
+if ('retained_marker' -in $Cases -and (Test-Path "$payloadPath/retained-template.json")) {
+    $receipt = Get-Content "$payloadPath/retained-template.json" -Raw | ConvertFrom-Json
+    if ((Get-FileHash "$payloadPath/retained-template.exe").Hash -ne $receipt.sha256) {throw 'Common marker template digest mismatch'}
+    Copy-Item -LiteralPath "$payloadPath/retained-template.exe" -Destination 'C:\lab\study-probes\RetainedMarker.template.exe' -Force
+    $receipt.sha256 | Set-Content -Encoding ascii 'C:\lab\study-probes\retained.sha256'
+}
 $results = New-Item -Type Directory "$out/evidence"
 @{
     sensor_profile = $profile.name
     profile_sha256 = $profile.sha256
+    assigned_runtime = $Runtime
     requested_as_full_draw = $fullDraw
     draw_size = 56
     catalog_size = $catalog.candidates.Count
