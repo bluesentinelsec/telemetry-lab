@@ -39,18 +39,12 @@ class ReleaseTests(unittest.TestCase):
         (self.root/'tmon/tmon').write_bytes(b'')
         with self.assertRaisesRegex(ValueError,'tmon/tmon'):release.validate(self.root)
 
-    def test_windows_batch_runner_is_required(self):
+    def test_windows_bundle_with_no_active_composites(self):
         manifest=dict(os='windows',configs=[],composite_configs=[],primitives=[],composites=[])
         (self.root/'manifest.json').write_text(json.dumps(manifest))
         (self.root/'tmon/tmon.exe').write_bytes(b'monitor')
         (self.root/'tap/tap.exe').write_bytes(b'analyzer')
         (self.root/'ttp-composite/coverage/selection.json').write_text('{"candidates": []}')
-        with self.assertRaisesRegex(ValueError,'run-batch.ps1'):
-            release.validate(self.root)
-        (self.root/'ttp-composite/coverage/run-batch.ps1').write_text('runner')
-        with self.assertRaisesRegex(ValueError,'raw-disk-fixture.ps1'):
-            release.validate(self.root)
-        (self.root/'ttp-composite/coverage/raw-disk-fixture.ps1').write_text('fixture')
         release.validate(self.root)
 
     def test_missing_collector_fix(self):

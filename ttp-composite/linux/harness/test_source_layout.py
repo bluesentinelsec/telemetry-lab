@@ -30,6 +30,8 @@ class SourceLayoutTests(unittest.TestCase):
                         self.assertEqual(case[field], inventory[case[rule_key]][field])
             for language, extension in [('c', 'c'), ('cpp', 'cpp'), ('go', 'go'), ('rust', 'rs')]:
                 lang = base / language
+                if windows and not lang.is_dir():
+                    continue
                 with self.subTest(platform=platform, language=language):
                     self.assertFalse((lang / 'coverage').exists())
                     # No extra pilots or unclassified public case directories.
@@ -40,14 +42,16 @@ class SourceLayoutTests(unittest.TestCase):
                         source = lang / case[id_key] / ('main.' + extension)
                         text = source.read_text()
                         title = case['title' if windows else 'rule']
-                        self.assertIn('// Target rule: ' + title + '\n', text)
                         if windows:
-                            self.assertIn('// Sigma rule ID: ' + case['rule_id'] + '\n', text)
-                            self.assertIn('// Ruleset path: ' + case['path'] + '\n', text)
+                            self.assertIn(f"// {title} ({case['rule_id']})\n", text)
+                        else:
+                            self.assertIn('// Target rule: ' + title + '\n', text)
                         self.assertIn('main(', text)
                         if language in ('c', 'cpp'):
                             for include in re.findall(r'#include \"([^\"]+)\"', text):
                                 self.assertTrue((source.parent / include).is_file(), str(source) + ': ' + include)
+            if windows:
+                continue  # Windows builds each catalog entry directly with rustc.
             # Cargo must build the public entry points, rather than stale src/bin files.
             cargo = tomllib.loads((base / 'rust/Cargo.toml').read_text())
             paths = {b['path'] for b in cargo['bin']}

@@ -1,3 +1,7 @@
+# Current Windows scope
+
+Windows composite selection follows the [56-rule draw](../docs/windows-rule-selection/README.md). The Windows implementation and qualification counts below describe the superseded purposive cohort. Linux scope continues to use its documented profile.
+
 # TTP composite scope
 
 The selected composite suites exercise **67 Linux target rules** and **56 Windows target rules**, with C, C++, Go and Rust implementations. These are different platform-specific rule selections, not 123 portable behaviors or 123 independent attack mechanisms. Every case is a standalone program with a same-binary no-behavior control. Superseded pilot implementations have been removed. Shared helpers and the Linux startup baseline live under `internal/` and are not composite test cases.
