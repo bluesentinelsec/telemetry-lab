@@ -23,6 +23,8 @@ jobs:
           - {runtime: msvcrt, msystem: MINGW64, prefix: x86_64, lang: c}
           - {runtime: libstdcxx, msystem: UCRT64, prefix: ucrt-x86_64, lang: cpp}
           - {runtime: libcxx, msystem: UCRT64, prefix: ucrt-x86_64, lang: cpp}
+          - {runtime: go-cgo, msystem: UCRT64, prefix: ucrt-x86_64, lang: go}
+          - {runtime: go-static, msystem: UCRT64, prefix: ucrt-x86_64, lang: go}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6

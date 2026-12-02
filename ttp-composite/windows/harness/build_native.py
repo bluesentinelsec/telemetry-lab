@@ -1,6 +1,7 @@
 """Build and identify a standalone executable for every implemented selected rule."""
 import argparse
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -11,6 +12,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def compile_program(runtime, case, output):
+    if runtime in ("go-cgo", "go-static"):
+        enabled = runtime == "go-cgo"
+        flags = ["-ldflags=-linkmode=external"] if enabled else []
+        subprocess.run(["go", "build", "-trimpath", *flags, "-o", str(output), "./" + case],
+                       env=dict(os.environ, CGO_ENABLED=str(int(enabled)), CC="gcc"),
+                       cwd=ROOT / "go", check=True)
+        return "gcc"
     if runtime in ("libstdcxx", "libcxx"):
         library = "libstdc++" if runtime == "libstdcxx" else "libc++"
         source = ROOT / "cpp" / case / "main.cpp"
@@ -25,7 +33,7 @@ def compile_program(runtime, case, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx"])
+    parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx", "go-cgo", "go-static"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--runtime-bin", type=Path, required=True)
     args = parser.parse_args()
