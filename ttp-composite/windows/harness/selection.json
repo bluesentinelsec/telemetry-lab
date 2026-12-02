@@ -473,6 +473,72 @@
       "sha256": "ddeaea438e52da92a45b530df66ab4eccb6397954e29c5c223afac244066fff2",
       "authors": "Florian Roth (Nextron Systems)",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/driver_load/driver_load_win_susp_temp_use.yml"
+    },
+    {
+      "case_id": "registry_actor",
+      "rule_id": "dae9779c-fe12-38e4-9c6f-efeca1022e9f",
+      "title": "Suspicious Rundll32 Invoking Inline VBScript",
+      "family": "Process creation",
+      "behavior": "Read a provisioned registry marker through a fixed actor with the selected process command line.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_rundll32_inline_vbs.yml",
+      "sha256": "007354016895dfaec4faf77797020e443ef07ab6d1397069b1a4822725aebcc2",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_rundll32_inline_vbs.yml"
+    },
+    {
+      "case_id": "descriptor_actor",
+      "rule_id": "6cf82df3-3be9-1771-479c-ba6808f6cc96",
+      "title": "Deny Service Access Using Security Descriptor Tampering Via Sc.EXE",
+      "family": "Process creation",
+      "behavior": "Serialize a denied or allowed interactive-user access entry into a private mock service descriptor.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_sc_sdset_deny_service_access.yml",
+      "sha256": "c6ab6b95ae5dbeb1c407743429a12859cbe06a88c745eaed79b9760ab6bde198",
+      "authors": "Jonhnathan Ribeiro, oscd.community",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_sc_sdset_deny_service_access.yml"
+    },
+    {
+      "case_id": "package_actor",
+      "rule_id": "86be35b0-e5e9-6514-3c8e-c58517919433",
+      "title": "Raspberry Robin Initial Execution From External Drive",
+      "family": "Process creation",
+      "behavior": "Launch a command-named manifest reader and its installer-named child. Both modes resolve the same URL to a local marker.",
+      "path": "sigma/sysmon/emerging-threats/2022/Malware/Raspberry-Robin/proc_creation_win_malware_raspberry_robin_external_drive_exec.yml",
+      "sha256": "b0768325ebf0b4e552dda6e8dbd7113482b79d14d53fad43bff4cafb66634377",
+      "authors": "'@kostastsale'",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2022/Malware/Raspberry-Robin/proc_creation_win_malware_raspberry_robin_external_drive_exec.yml"
+    },
+    {
+      "case_id": "unc_actor",
+      "rule_id": "7c2fc809-0fe9-8c6c-f4fe-a91dbe65ad8d",
+      "title": "Rundll32 UNC Path Execution",
+      "family": "Process creation",
+      "behavior": "Read the provisioned marker over the loopback SMB share or its local path through a rundll32-named actor.",
+      "path": "sigma/sysmon/process_creation/proc_creation_win_rundll32_unc_path.yml",
+      "sha256": "b3e5dbf4e2841a64008cb96fe000f11e955d0d63e0f1a61f0261a5be68c0e944",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_creation/proc_creation_win_rundll32_unc_path.yml"
+    },
+    {
+      "case_id": "driver_name",
+      "rule_id": "9cc77576-9e50-d2d5-4b29-ecb2adc0764a",
+      "title": "PUA - System Informer Driver Load",
+      "family": "Driver load",
+      "behavior": "Load the pinned signed Beep fixture from a unique non-Temp path under the selected basename or a neutral basename.",
+      "path": "sigma/sysmon/driver_load/driver_load_win_pua_system_informer.yml",
+      "sha256": "a815d50ccdd63597d751e73b24993df96ca7b825f59c9c299b6e872d45fbb9a0",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/driver_load/driver_load_win_pua_system_informer.yml"
+    },
+    {
+      "case_id": "owned_process",
+      "rule_id": "0d9cc92d-3ed8-beeb-dea9-8447f14fc31e",
+      "title": "Uncommon Process Access Rights For Target Image",
+      "family": "Process access",
+      "behavior": "Open a newly spawned fixed calculator-named fixture, verify its PID through the handle, close it and wait for exit.",
+      "path": "sigma/sysmon/process_access/proc_access_win_susp_all_access_uncommon_target.yml",
+      "sha256": "1216a2e4470b867927bd6579075822e45d98db95c487599f71f098b51ba164f4",
+      "authors": "Nasreddine Bencherchali (Nextron Systems), frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_access/proc_access_win_susp_all_access_uncommon_target.yml"
     }
   ]
 }

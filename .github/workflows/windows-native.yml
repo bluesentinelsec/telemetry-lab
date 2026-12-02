@@ -71,6 +71,7 @@ jobs:
           Clear-DnsClientCache
           New-Item -Type Directory -Force C:/Temp | Out-Null
           Copy-Item composite-dist/coverage C:/Temp/probes -Recurse
+          ./lab-environment/scripts/native-fixtures/command-actors/install-command-actors.ps1
           ./lab-environment/scripts/native-fixtures/install-driver93.ps1
           ./lab-environment/scripts/native-fixtures/install-local-address.ps1
           ./lab-environment/scripts/excel-network/install.ps1 -Actor defaultpack -SourceFile ./lab-environment/scripts/native-fixtures/DefaultPackFixture.cs

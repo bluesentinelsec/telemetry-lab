@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from driver_case import check_driver
+from command_cases import ACTORS, check_command
 
 DNS = {"dns_indicator": "katz-panel.com.localhost", "dns_directory": "_ldap.fixture.localhost"}
 PIPES = {"pipe_service": r"\\.\pipe\PSEXESVC", "pipe_indicator": r"\\.\pipe\REDSUN"}
@@ -20,7 +21,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = {"driver_temp"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = set(ACTORS) | {"driver_temp", "driver_name"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -35,8 +36,10 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
-    if case == "driver_temp":
-        return check_driver(mode, program, stack, work, receipt, execute)
+    if case in ACTORS:
+        return check_command(case, mode, program, work, receipt, execute)
+    if case in {"driver_temp", "driver_name"}:
+        return check_driver(case, mode, program, stack, work, receipt, execute)
     if case in {"uncommon_port", "office_network", "azure_hostname"}:
         nonce = secrets.token_hex(12)
         host = "198.18.0.42"

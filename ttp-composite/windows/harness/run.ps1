@@ -75,7 +75,7 @@ try {
     Start-Sleep -Seconds 6
     # Event 6 carries the load time, but Sysmon may publish it after signature
     # processing. Wait for both test-owned paths before exporting this runtime.
-    $driverPaths = @($attempts | Where-Object { $_.case_id -eq 'driver_temp' -and $_.behavior_ok } |
+    $driverPaths = @($attempts | Where-Object { $_.case_id -in 'driver_temp','driver_name' -and $_.behavior_ok } |
         ForEach-Object { $_.driver_path })
     if ($driverPaths.Count) {
         $timer = [Diagnostics.Stopwatch]::StartNew()

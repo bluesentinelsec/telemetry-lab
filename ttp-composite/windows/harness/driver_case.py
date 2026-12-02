@@ -38,7 +38,7 @@ def unregister():
         sc("delete", SERVICE)
 
 
-def check_driver(mode, program, stack, work, receipt, execute):
+def check_driver(case, mode, program, stack, work, receipt, execute):
     root = Path(os.environ["ProgramFiles"]) / SERVICE
     provenance = json.loads((root / "provenance.json").read_text(encoding="utf-8-sig"))
     source = root / "fixture.sys"
@@ -51,9 +51,11 @@ def check_driver(mode, program, stack, work, receipt, execute):
         attempt = Path(tempfile.mkdtemp(dir=root))
     else:
         attempt = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=root)))
-    directory = attempt / ("Temp" if mode == "active" else "Control")
+    temp_path = case == "driver_temp" and mode == "active"
+    directory = attempt / ("Temp" if temp_path else "Control")
     directory.mkdir()
-    image = directory / "fixture.sys"
+    named = case == "driver_name" and mode == "active"
+    image = directory / ("SystemInformer.sys" if named else "fixture.sys")
     shutil.copyfile(source, image)
     if hashlib.sha256(image.read_bytes()).hexdigest() != digest:
         raise ValueError("Staged driver digest mismatch")
@@ -63,6 +65,6 @@ def check_driver(mode, program, stack, work, receipt, execute):
     if driver_state() != 1:
         raise ValueError("Fixture service was already running")
     receipt.update(driver_path=str(image), driver_sha256=digest, driver_provenance=provenance)
-    execute(program, mode, "driver_temp", "unused", "unused", work, receipt)
+    execute(program, mode, case, "unused", "unused", work, receipt)
     if driver_state() != 4:  # SERVICE_RUNNING
         raise ValueError("Measured process did not start the fixture driver")

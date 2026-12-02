@@ -6,6 +6,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import * as fs from 'fs';
 import * as path from 'path';
+import { gzipSync } from 'zlib';
 
 /**
  * The host-local self-inventory scripts, embedded (base64) into user data at synth
@@ -302,12 +303,18 @@ export class LabEnvironmentStack extends cdk.Stack {
       const windowsUserData = ec2.UserData.forWindows();
       const stageScript = (relativePath: string) => {
         const name = path.basename(relativePath);
-        const content = fs.readFileSync(path.join(__dirname, '../scripts', relativePath)).toString('base64');
+        const content = gzipSync(fs.readFileSync(path.join(__dirname, '../scripts', relativePath))).toString('base64');
         windowsUserData.addCommands(
-          `[IO.File]::WriteAllBytes('C:\\lab\\${name}', [Convert]::FromBase64String('${content}'))`,
+          `$compressed = [IO.MemoryStream]::new([Convert]::FromBase64String('${content}'))`,
+          '$decoder = [IO.Compression.GZipStream]::new($compressed, [IO.Compression.CompressionMode]::Decompress)',
+          `$destination = [IO.File]::Create('C:\\lab\\${name}')`,
+          'try { $decoder.CopyTo($destination) } finally { $destination.Dispose(); $decoder.Dispose(); $compressed.Dispose() }',
         );
       };
       windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+      stageScript('native-fixtures/command-actors/CommandActor.cs');
+      stageScript('native-fixtures/command-actors/install-command-actors.ps1');
+      windowsUserData.addCommands("& 'C:\\lab\\install-command-actors.ps1'");
       stageScript('native-fixtures/install-driver93.ps1');
       windowsUserData.addCommands("& 'C:\\lab\\install-driver93.ps1'");
       if (props.windowsQualificationOnly) {
