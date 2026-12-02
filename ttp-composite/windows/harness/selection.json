@@ -462,6 +462,17 @@
       "sha256": "83e8613e436ccaca6581ca123cc2b04d309a4834c477e702695241eadb3f81f7",
       "authors": "Florian Roth (Nextron Systems), @0xrawsec",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_stream_hash/create_stream_hash_ads_executable.yml"
+    },
+    {
+      "case_id": "driver_temp",
+      "rule_id": "6e113a88-e5eb-817d-0a60-60378ae464b9",
+      "title": "Driver Load From A Temporary Directory",
+      "family": "Driver load",
+      "behavior": "Load the same signed inbox fixture from a fresh attempt path in both modes. Only the active path contains a Temp component. Verify the exact path and SHA-256 in Sysmon Event 6.",
+      "path": "sigma/sysmon/driver_load/driver_load_win_susp_temp_use.yml",
+      "sha256": "ddeaea438e52da92a45b530df66ab4eccb6397954e29c5c223afac244066fff2",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/driver_load/driver_load_win_susp_temp_use.yml"
     }
   ]
 }

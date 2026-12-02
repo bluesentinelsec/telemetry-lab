@@ -96,6 +96,7 @@ test('Windows-only validation excludes the Debian host', () => {
   });
   const template = Template.fromStack(stack);
   template.resourceCountIs('AWS::EC2::Instance', 1);
+  expect(JSON.stringify(template.findResources('AWS::EC2::Instance'))).toContain('install-driver93.ps1');
   template.hasOutput('WindowsInstanceId', {});
   expect(template.toJSON().Outputs.DebianInstanceId).toBeUndefined();
 });
@@ -219,5 +220,6 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(data).toContain('install-local-address.ps1');
   expect(data).toContain('install-keepass-fixture.ps1');
   expect(data).toContain('DefaultPackFixture.cs');
+  expect(data).toContain('install-driver93.ps1');
   expect(data).not.toContain('Set-MpPreference');
 });

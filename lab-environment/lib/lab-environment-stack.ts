@@ -298,8 +298,17 @@ export class LabEnvironmentStack extends cdk.Stack {
       //      durable path; both are attempted and verified post-deploy.
       //   3. Install the AWS CLI for moving bundles/data to and from S3.
       const windowsUserData = ec2.UserData.forWindows();
+      const stageScript = (relativePath: string) => {
+        const name = path.basename(relativePath);
+        const content = fs.readFileSync(path.join(__dirname, '../scripts', relativePath)).toString('base64');
+        windowsUserData.addCommands(
+          `[IO.File]::WriteAllBytes('C:\\lab\\${name}', [Convert]::FromBase64String('${content}'))`,
+        );
+      };
+      windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+      stageScript('native-fixtures/install-driver93.ps1');
+      windowsUserData.addCommands("& 'C:\\lab\\install-driver93.ps1'");
       if (props.windowsQualificationOnly) {
-        windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
         if (props.keepassTargetFixture) {
           for (const filename of ['KeePassFixture.cs', 'install-keepass-fixture.ps1']) {
             const content = fs.readFileSync(path.join(__dirname, '../scripts', filename)).toString('base64');
@@ -311,13 +320,6 @@ export class LabEnvironmentStack extends cdk.Stack {
             "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
           );
         }
-        const stageScript = (relativePath: string) => {
-          const name = path.basename(relativePath);
-          const content = fs.readFileSync(path.join(__dirname, '../scripts', relativePath)).toString('base64');
-          windowsUserData.addCommands(
-            `[IO.File]::WriteAllBytes('C:\\lab\\${name}', [Convert]::FromBase64String('${content}'))`,
-          );
-        };
         stageScript('excel-network/install.ps1');
         stageScript('native-fixtures/DefaultPackFixture.cs');
         windowsUserData.addCommands("& 'C:\\lab\\install.ps1' -Actor defaultpack -SourceFile 'C:\\lab\\DefaultPackFixture.cs'");
