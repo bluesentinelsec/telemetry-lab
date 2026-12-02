@@ -1,3 +1,4 @@
+#include "../windows_ops.h"
 #include <fstream>
 #include <filesystem>
 #include <iostream>
@@ -19,5 +20,5 @@ int wmain(int argc, wchar_t **argv) {
         return input.bad() || !output;
     }
     if (operation == L"delete") return !std::filesystem::remove(argv[4], error) || error;
-    return 2;
+    return system_operation(argv[2], argv[3], argv[4]);
 }

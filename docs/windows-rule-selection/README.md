@@ -32,3 +32,21 @@ Rule provenance and attribution are available in the [pinned Hayabusa rule sourc
 ## Behavior coverage
 
 [Coverage ledger](coverage.csv) joins each selected ID to its exact rule file, file hash, condition, authors and prospective behavior contract. Read the predicate in the [pinned upstream source](https://github.com/Yamato-Security/hayabusa-rules/tree/fffbdd179c8c8c7554368c443f9ba2917877f108) using the listed path. Six IDs already have four-language programs in the historical composite suite. Sixteen have new native fixture contracts. The remaining 34 have a rule-specific reason for event-only validation. These are implementation dispositions. A live result requires a verified behavior, attributable Sysmon capture, and a recorded Hayabusa decision for that exact rule ID. An offline event test contributes no runtime observations.
+
+## Offline detector validation
+
+[Paired event fixtures](replay.json) exercise each selected ID with one positive synthetic record and one control. Use the pinned Windows Hayabusa 4.1.0 distribution, with its binary, config and rules together. For a different operating system, place that platform's 4.1.0 executable beside the Windows distribution's config and rules. Run from the repository root.
+
+```sh
+python scripts/windows-rule-selection/replay.py --hayabusa /path/to/hayabusa --output replay-evidence
+```
+
+The verifier checks the 56 rule-file hashes, evaluates the synthetic records with the actual engine, and checks each exact rule ID and record number. It preserves its generated input, detector log, alerts and per-record decisions. Fixture field values are data supplied to the detector. They are never executed. A successful replay establishes a predicate match and control result, with no attribution to a runtime configuration.
+
+## November 30 qualification
+
+The [rule-level results](qualification-2026-11-30.csv) cover all 56 selected IDs. The six historical overlaps link to their earlier qualification records. The 34 event-only rows have empty native outcome counts. All 56 rules passed one positive and one control synthetic event in the [pinned Windows detector replay](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46464937025).
+
+The [live qualification run](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46473300032) measured the 16 new native cases on one Windows Server 2025 runner under Sysmon 15.22 and Hayabusa 4.1.0. One active and one same-binary control in each of eight configurations yielded 256 valid observations. All 128 controls ran without a target-rule alert. Fourteen rules alerted in all eight active configurations (112 alerts). The other two, **Sysmon File Executable Creation Detected** and **Potentially Suspicious Self Extraction Directive File Created**, produced 16 valid misses. Their files were created and verified, and their rules require Event ID 29. The study profile did not enable that event type and the captures contained no attributable Event ID 29 for those attempts. All 16 native rules had the same binary alert outcome across the eight configurations in this single pass. Repeated measurements are required to estimate alert rates.
+
+The run used commit `bb9e59fcde8cb89bd0dfe2a1ef1a07e558d21df8`. The [live evidence ZIP](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46473300032/artifacts/15404333477) has SHA-256 `a18db7af6dd0b02e8dc95517dbfef4143b399c3c763833a7b58f56a51e8199b1`. Reprocessing all eight EVTX files with the pinned rule bytes reproduced every detector rule-ID/record-ID pair and all 256 per-attempt decisions. The earlier [aborted qualification](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46465287610) stopped while reading the UTF-16 sensor configuration dump, before any measured attempts.

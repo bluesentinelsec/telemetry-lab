@@ -12,6 +12,8 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 
+from system_cases import SYSTEM, check_system
+
 ROOT = Path(__file__).resolve().parents[3]
 LEDGER = ROOT / "docs/windows-rule-selection/coverage.csv"
 FILES = {
@@ -93,7 +95,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--program", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="new JSONL receipt file")
-    parser.add_argument("--case", choices=sorted(FILES), action="append")
+    parser.add_argument("--case", choices=sorted(FILES.keys() | SYSTEM), action="append")
     parser.add_argument("--mode", choices=("control", "active"), action="append")
     args = parser.parse_args()
     if sys.platform != "win32":
@@ -103,13 +105,16 @@ def main():
     program = args.program.resolve(strict=True)
     failed = False
     with args.output.open("x", encoding="utf-8") as output:
-        for case in args.case or sorted(FILES):
+        for case in args.case or sorted(FILES.keys() | SYSTEM):
             for mode in args.mode or ["control", "active"]:
                 receipt = dict(rule_id=rules[case], case_id=case, mode=mode, behavior_ok=False)
                 try:
                     with ExitStack() as stack:
                         work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-                        check_file(case, mode, program, stack, work, receipt)
+                        if case in SYSTEM:
+                            check_system(case, mode, program, stack, work, receipt, execute)
+                        else:
+                            check_file(case, mode, program, stack, work, receipt)
                     receipt["behavior_ok"] = True
                 except (OSError, ValueError, RuntimeError) as error:
                     receipt["error"] = str(error)

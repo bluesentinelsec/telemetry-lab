@@ -1,3 +1,4 @@
+#include "../windows_ops.h"
 #include <stdio.h>
 #include <wchar.h>
 
@@ -25,5 +26,5 @@ int wmain(int argc, wchar_t **argv) {
     if (wcscmp(argv[1], L"active") != 0) return 2;
     if (wcscmp(argv[2], L"copy") == 0) return copy_file(argv[3], argv[4]);
     if (wcscmp(argv[2], L"delete") == 0) return _wremove(argv[4]) != 0;
-    return 2;
+    return system_operation(argv[2], argv[3], argv[4]);
 }

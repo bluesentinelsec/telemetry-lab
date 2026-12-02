@@ -1,3 +1,4 @@
+mod system;
 use std::{env, fs, io, process};
 
 fn perform() -> io::Result<()> {
@@ -22,7 +23,7 @@ fn perform() -> io::Result<()> {
         io::copy(&mut input, &mut output)?;
         return output.sync_all();
     }
-    Err(io::Error::other("unknown operation"))
+    system::perform(&args[1], &args[2], &args[3])
 }
 
 fn main() {
