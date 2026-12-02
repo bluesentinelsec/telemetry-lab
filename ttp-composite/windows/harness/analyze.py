@@ -91,6 +91,25 @@ def driver_load_record(attempt, events, start, end):
     return None
 
 
+def log_registration_records(attempt, events, start):
+    name = attempt.get('consumer_name')
+    destination = attempt.get('log_destination')
+    checked = attempt.get('registration_checked_utc')
+    if not (name and destination and checked):
+        return set()
+    records = set()
+    for event in events:
+        fields = event['fields']
+        if event['event_id'] != 20 or fields.get('Operation') != 'Created' or fields.get('Type') != 'Log File':
+            continue
+        observed = fields.get('Destination', '').strip().strip('"').replace('\\\\', '\\')
+        clock = fields.get('UtcTime')
+        if (fields.get('Name', '').strip().strip('"') == name and observed.casefold() == destination.casefold()
+                and clock and start - timedelta(milliseconds=100) <= timestamp(clock) <= timestamp(checked) + timedelta(seconds=1)):
+            records.add(str(event['record_id']))
+    return records
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -132,8 +151,21 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         driver_record = driver_load_record(attempt, events, start, end)
         if driver_record:
             attributable.add(driver_record)
+    target_records = {driver_record} if driver_case else attributable
+    wmi_log = attempt['case_id'] in ('wmi_log_text', 'wmi_log_encoded')
+    if wmi_log:
+        target_records = log_registration_records(attempt, events, start)
+        if len(target_records) == 1:
+            attributable.update(target_records)
+    if attempt['case_id'] == 'scratch_read':
+        target_records = {str(e['record_id']) for e in events if e['event_id'] == 9
+                          and len(starts) == 1 and starts[0]['fields'].get('ProcessGuid')
+                          and e['fields'].get('ProcessGuid') == starts[0]['fields']['ProcessGuid']
+                          and str(e['fields'].get('ProcessId')) == str(process['pid'])
+                          and attempt.get('scratch_device')
+                          and e['fields'].get('Device', '').casefold() == attempt['scratch_device'].casefold()}
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
-             and str(a.get('RecordID','')) in ({driver_record} if driver_case else attributable)]
+             and str(a.get('RecordID','')) in target_records]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.
     # PID and event arrival within the bounded drain window only flag ambiguity;
     # they never award a positive result. EventData.UtcTime can precede process
@@ -197,6 +229,14 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
+    if wmi_log:
+        detail['consumer_record_ids'] = sorted(target_records)
+        if valid and len(target_records) != 1:
+            valid, outcome = False, 'attribution-incomplete'
+    if attempt['case_id'] == 'scratch_read':
+        detail['scratch_record_ids'] = sorted(target_records)
+        if valid and attempt['mode'] == 'active' and not target_records:
+            valid, outcome = False, 'prerequisite-unverified'
     if driver_case:
         detail['driver_record_id'] = driver_record
         if valid and not driver_record:

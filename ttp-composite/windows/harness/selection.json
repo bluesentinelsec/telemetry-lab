@@ -512,7 +512,7 @@
       "rule_id": "7c2fc809-0fe9-8c6c-f4fe-a91dbe65ad8d",
       "title": "Rundll32 UNC Path Execution",
       "family": "Process creation",
-      "behavior": "Read the provisioned marker over the loopback SMB share or its local path through a rundll32-named actor.",
+      "behavior": "Decode the fixed escaped path argument and read the marker from the loopback SMB share or the local file through a rundll32-named actor.",
       "path": "sigma/sysmon/process_creation/proc_creation_win_rundll32_unc_path.yml",
       "sha256": "b3e5dbf4e2841a64008cb96fe000f11e955d0d63e0f1a61f0261a5be68c0e944",
       "authors": "Nasreddine Bencherchali (Nextron Systems)",
@@ -534,11 +534,44 @@
       "rule_id": "0d9cc92d-3ed8-beeb-dea9-8447f14fc31e",
       "title": "Uncommon Process Access Rights For Target Image",
       "family": "Process access",
-      "behavior": "Open a newly spawned fixed calculator-named fixture, verify its PID through the handle, close it and wait for exit.",
+      "behavior": "Open a newly spawned lab child with full access and verify its PID through the handle. Active and control use identical child bytes under calculator and neutral basenames.",
       "path": "sigma/sysmon/process_access/proc_access_win_susp_all_access_uncommon_target.yml",
       "sha256": "1216a2e4470b867927bd6579075822e45d98db95c487599f71f098b51ba164f4",
       "authors": "Nasreddine Bencherchali (Nextron Systems), frack113",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_access/proc_access_win_susp_all_access_uncommon_target.yml"
+    },
+    {
+      "case_id": "scratch_read",
+      "rule_id": "f4ca1a32-116e-1b6b-6d74-233983928c00",
+      "title": "Potential Defense Evasion Via Raw Disk Access By Uncommon Tools",
+      "family": "Raw access",
+      "behavior": "Read and compare one marker page from a CDK-owned read-only 8 MiB VHD. The control reads the same bytes from the reference file.",
+      "path": "sigma/sysmon/raw_access_thread/raw_access_thread_susp_disk_access_using_uncommon_tools.yml",
+      "sha256": "15c57e5510b6ea629d489be9b7524f5e20589bf6bd4fa902b62bc8309dd7d7e8",
+      "authors": "Teymur Kheirkhabarov, oscd.community",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/raw_access_thread/raw_access_thread_susp_disk_access_using_uncommon_tools.yml"
+    },
+    {
+      "case_id": "wmi_log_encoded",
+      "rule_id": "18aa5578-4930-e3f7-01d6-49277db69f4f",
+      "title": "Suspicious Encoded Scripts in a WMI Consumer",
+      "family": "WMI",
+      "behavior": "Register a log-only subscription whose output filename includes encoded DOS-stub prose or a neutral label. Inspect the created consumer, binding and exact Event 20 destination.",
+      "path": "sigma/sysmon/wmi_event/sysmon_wmi_susp_encoded_scripts.yml",
+      "sha256": "aeee1335154635a31a4edd95e5c213f5d5c367d1239f452a61ac65cb6c6e94c9",
+      "authors": "Florian Roth (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/wmi_event/sysmon_wmi_susp_encoded_scripts.yml"
+    },
+    {
+      "case_id": "wmi_log_text",
+      "rule_id": "56bbb635-99ed-e718-f300-582130579092",
+      "title": "Suspicious Scripting in a WMI Consumer",
+      "family": "WMI",
+      "behavior": "Register a log-only subscription whose output filename includes a scripting-related string or a neutral label. Inspect the created consumer, binding and exact Event 20 destination.",
+      "path": "sigma/sysmon/wmi_event/sysmon_wmi_susp_scripting.yml",
+      "sha256": "b080a50e0b17d028232f7ecec0ab5c93663cadab962eb4b522ab05a7b1346681",
+      "authors": "Florian Roth (Nextron Systems), Jonhnathan Ribeiro",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/wmi_event/sysmon_wmi_susp_scripting.yml"
     }
   ]
 }

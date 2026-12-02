@@ -1,0 +1,16 @@
+#pragma namespace ("\\\\.\\root\\subscription")
+instance of __EventFilter as $watch {
+    Name = "TelemetryLogTOKEN";
+    EventNamespace = "root\\cimv2";
+    QueryLanguage = "WQL";
+    Query = "SELECT * FROM Win32_ProcessStartTrace WHERE ProcessName='TelemetryLabNoSuchProcess.exe'";
+};
+instance of LogFileEventConsumer as $sink {
+    Name = "TelemetryLogTOKEN";
+    Filename = "C:\\lab\\MARKER-TOKEN.txt";
+    Text = "telemetry fixture";
+};
+instance of __FilterToConsumerBinding {
+    Filter = $watch;
+    Consumer = $sink;
+};
