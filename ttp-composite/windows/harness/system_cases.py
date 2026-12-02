@@ -11,6 +11,8 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from driver_case import check_driver
+
 DNS = {"dns_indicator": "katz-panel.com.localhost", "dns_directory": "_ldap.fixture.localhost"}
 PIPES = {"pipe_service": r"\\.\pipe\PSEXESVC", "pipe_indicator": r"\\.\pipe\REDSUN"}
 REGISTRY = {
@@ -18,7 +20,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = {"driver_temp"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -33,6 +35,8 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
+    if case == "driver_temp":
+        return check_driver(mode, program, stack, work, receipt, execute)
     if case in {"uncommon_port", "office_network", "azure_hostname"}:
         nonce = secrets.token_hex(12)
         host = "198.18.0.42"

@@ -67,6 +67,28 @@ def fixture_evidence(attempt, events, guids):
     return None, {}
 
 
+def driver_load_record(attempt, events, start, end):
+    """Event 6 has no initiating process GUID. Each attempt owns a fresh image path."""
+    path = attempt.get('driver_path', '').casefold()
+    digest = attempt.get('driver_sha256', '').upper()
+    if not path or len(digest) != 64 or ('\\temp\\' in path) != (attempt['mode'] == 'active'):
+        return None
+    candidates = [e for e in events if e['event_id'] == 6 and
+                  e['fields'].get('ImageLoaded', '').casefold() == path]
+    if len(candidates) != 1:
+        return None
+    event = candidates[0]
+    fields = event['fields']
+    hashes = fields.get('Hashes', '').upper().split(',')
+    # UtcTime is the observation time. EventLog publication may follow signature processing.
+    if 'SHA256=' + digest not in hashes or not fields.get('UtcTime'):
+        return None
+    observed = timestamp(fields['UtcTime'])
+    if start - timedelta(milliseconds=100) <= observed <= end + timedelta(seconds=1):
+        return str(event['record_id'])
+    return None
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -102,8 +124,14 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                     if guid:guids.add(guid)
             changed=before!=guids
     attributable={str(e['record_id']) for e in events if e['fields'].get('ProcessGuid') in guids}
+    driver_case = attempt['case_id'] == 'driver_temp'
+    driver_record = None
+    if driver_case:
+        driver_record = driver_load_record(attempt, events, start, end)
+        if driver_record:
+            attributable.add(driver_record)
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
-             and str(a.get('RecordID','')) in attributable]
+             and str(a.get('RecordID','')) in ({driver_record} if driver_case else attributable)]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.
     # PID and event arrival within the bounded drain window only flag ambiguity;
     # they never award a positive result. EventData.UtcTime can precede process
@@ -167,6 +195,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
+    if driver_case:
+        detail['driver_record_id'] = driver_record
+        if valid and not driver_record:
+            valid, outcome = False, 'attribution-incomplete'
     if valid and attempt['mode'] == 'active' and attempt['case_id'] in ('component_image', 'classes_marker'):
         unavailable, detail = fixture_evidence(attempt, events, guids)
         if unavailable:

@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Assemble a one-rule CDK qualification payload from the Windows CI artifacts."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[2]
+HARNESS = ROOT / "ttp-composite/windows/harness"
+RUNTIMES = {"ucrt", "msvcrt", "libcxx", "libstdcxx", "go-cgo", "go-static",
+            "rust-msvc-static", "rust-msvc-dynamic"}
+PINS = {
+    "detector": "4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8",
+    "python": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+    "sysmon": "00ecf1b46aec99299d3ae0bca79dc621458bd014b20b509d7c5c8e8c8611aa54",
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--builds", type=Path, required=True, help="gh run download output directory")
+    for name in PINS:
+        parser.add_argument("--" + name, type=Path, required=True, metavar="ZIP")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    for name, expected in PINS.items():
+        if hashlib.sha256(getattr(args, name).read_bytes()).hexdigest() != expected:
+            parser.error(f"Unexpected {name} archive SHA-256")
+    files = {}
+    seen = set()
+    for manifest in args.builds.glob("*/coverage/build-manifest.json"):
+        build = json.loads(manifest.read_text())
+        runtime = build["runtime"]
+        if runtime in seen:
+            parser.error(f"Duplicate build for {runtime}")
+        seen.add(runtime)
+        program, = [p for p in build["programs"] if p["case_id"] == "driver_temp"]
+        for name, expected in [("driver_temp.exe", program["sha256"]),
+                               *((dll["name"], dll["sha256"]) for dll in build["dependent_dlls"])]:
+            path = manifest.with_name(name)
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                parser.error(f"Unexpected artifact SHA-256 for {path}")
+            files[path] = "builds/" + path.relative_to(args.builds).as_posix()
+        files[manifest] = "builds/" + manifest.relative_to(args.builds).as_posix()
+    if seen != RUNTIMES:
+        parser.error(f"Expected the eight runtime builds, found {sorted(seen)}")
+    with ZipFile(args.output, "x", ZIP_DEFLATED, compresslevel=1) as archive:
+        for name in PINS:
+            archive.write(getattr(args, name), name + ".zip", compress_type=ZIP_STORED)
+        for path, member in sorted(files.items()):
+            archive.write(path, member)
+        for path in sorted(HARNESS.iterdir()):
+            if path.suffix in {".py", ".ps1", ".json", ".csv"}:
+                archive.write(path, "harness/" + path.name)
+        archive.writestr("config.xml", (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n"))
+        archive.writestr("cases.json", '["driver_temp"]\n')
+
+
+if __name__ == "__main__":
+    main()

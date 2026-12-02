@@ -73,6 +73,31 @@ try {
     })
     ConvertTo-Json -InputObject $attempts -Depth 6 | Set-Content "$out/attempts.json" -Encoding UTF8
     Start-Sleep -Seconds 6
+    # Event 6 carries the load time, but Sysmon may publish it after signature
+    # processing. Wait for both test-owned paths before exporting this runtime.
+    $driverPaths = @($attempts | Where-Object { $_.case_id -eq 'driver_temp' -and $_.behavior_ok } |
+        ForEach-Object { $_.driver_path })
+    if ($driverPaths.Count) {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $missing = $driverPaths
+        do {
+            try {
+                $loads = @(Get-WinEvent -LogName $channel -FilterXPath "*[System[(EventID=6) and (EventRecordID > $low)]]" -ErrorAction Stop)
+            } catch {
+                if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw }
+                $loads = @()
+            }
+            $observed = foreach ($record in $loads) {
+                $xml = [xml]$record.ToXml()
+                ($xml.Event.EventData.Data | Where-Object Name -eq 'ImageLoaded').'#text'
+            }
+            $missing = @($driverPaths | Where-Object { $_ -notin $observed })
+            if (!$missing.Count -or $timer.Elapsed.TotalSeconds -ge 120) { break }
+            Start-Sleep -Seconds 1
+        } while ($true)
+        @{expected=$driverPaths; missing=$missing; wait_seconds=$timer.Elapsed.TotalSeconds; limit_seconds=120} |
+            ConvertTo-Json | Set-Content "$out/driver-event-drain.json" -Encoding UTF8
+    }
     $high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
     & wevtutil epl $channel "$out/events.evtx" "/q:*[System[EventRecordID > $low and EventRecordID <= $high]]"
     if ($LASTEXITCODE) {throw 'Sysmon event export failed'}
@@ -82,7 +107,7 @@ try {
         $fields = @{}
         foreach ($f in $xml.Event.EventData.Data) {
             if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','ParentProcessGuid','ProcessGuid','ParentImage','CommandLine','User','LogonId',
-                            'DestinationIp','DestinationPort','DestinationHostname','Initiated','ImageLoaded','Hash','Hashes','TargetObject','Details','TargetFilename','CreationUtcTime') {
+                            'DestinationIp','DestinationPort','DestinationHostname','Initiated','ImageLoaded','UtcTime','Hash','Hashes','TargetObject','Details','TargetFilename','CreationUtcTime') {
                 $fields[$f.Name] = [string]$f.'#text'
             }
         }
