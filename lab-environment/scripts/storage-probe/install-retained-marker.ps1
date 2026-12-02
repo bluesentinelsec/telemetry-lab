@@ -6,6 +6,8 @@ if (Test-Path -LiteralPath $actor) {
         throw 'Retained marker executable differs from its installation receipt'
     }
 } else {
-    Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\RetainedMarker.cs")) -OutputAssembly $actor -OutputType ConsoleApplication
+    $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    & $compiler /nologo /target:exe "/out:$actor" "$PSScriptRoot\RetainedMarker.cs"
+    if ($LASTEXITCODE) {throw 'Retained marker compilation failed'}
     (Get-FileHash -LiteralPath $actor).Hash | Set-Content -Encoding ascii $receipt
 }
