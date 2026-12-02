@@ -3,4 +3,3 @@ ttp-composite/windows/harness/*.csv text eol=lf
 ttp-composite/windows/harness/*.json text eol=lf
 ttp-composite/windows/harness/validation/** -text
 docs/windows-rule-selection/*.csv text eol=lf
-lab-environment/config/sysmon.xml text eol=lf
