@@ -249,6 +249,9 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (props.qualificationPayload && (!props.windowsQualificationOnly || hostPairs !== 1)) {
       throw new Error('qualificationPayload requires one Windows qualification host');
     }
+    const studyProbes = props.linuxOnly ? undefined : new assets.Asset(this, 'WindowsStudyProbes', {
+      path: path.join(__dirname, '../scripts/storage-probe'),
+    });
     const qualificationPayload = props.qualificationPayload
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
@@ -312,6 +315,14 @@ export class LabEnvironmentStack extends cdk.Stack {
         );
       };
       windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+      if (studyProbes) {
+        windowsUserData.addCommands(
+          '$deadline = (Get-Date).AddMinutes(4)',
+          `do { try { Read-S3Object -BucketName '${studyProbes.s3BucketName}' -Key '${studyProbes.s3ObjectKey}' -File C:\\lab\\study-probes.zip -Region '${this.region}' -ErrorAction Stop | Out-Null; break } catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 5 } } while ($true)`,
+          'Expand-Archive C:\\lab\\study-probes.zip C:\\lab\\study-probes -Force',
+          "& 'C:\\lab\\study-probes\\storage.ps1' -Action Install",
+        );
+      }
       stageScript('native-fixtures/command-actors/CommandActor.cs');
       stageScript('native-fixtures/command-actors/install-command-actors.ps1');
       windowsUserData.addCommands("& 'C:\\lab\\install-command-actors.ps1'");
@@ -432,6 +443,7 @@ export class LabEnvironmentStack extends cdk.Stack {
         userDataCausesReplacement: props.windowsQualificationOnly,
         requireImdsv2: true,
       });
+      if (studyProbes) studyProbes.grantRead(windows.role);
       if (qualificationPayload) qualificationPayload.grantRead(windows.role);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);

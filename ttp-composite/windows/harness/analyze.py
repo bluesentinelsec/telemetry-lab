@@ -132,8 +132,13 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         driver_record = driver_load_record(attempt, events, start, end)
         if driver_record:
             attributable.add(driver_record)
+    target_records = {driver_record} if driver_case else attributable
+    if attempt['case_id'] == 'scratch_read':
+        target_records = {str(e['record_id']) for e in events if e['event_id'] == 9
+                          and str(e['record_id']) in attributable
+                          and e['fields'].get('Device', '').casefold() == attempt.get('scratch_device', '').casefold()}
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
-             and str(a.get('RecordID','')) in ({driver_record} if driver_case else attributable)]
+             and str(a.get('RecordID','')) in target_records]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.
     # PID and event arrival within the bounded drain window only flag ambiguity;
     # they never award a positive result. EventData.UtcTime can precede process
@@ -197,6 +202,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
+    if attempt['case_id'] == 'scratch_read':
+        detail['scratch_record_ids'] = sorted(target_records)
+        if valid and attempt['mode'] == 'active' and not target_records:
+            valid, outcome = False, 'prerequisite-unverified'
     if driver_case:
         detail['driver_record_id'] = driver_record
         if valid and not driver_record:

@@ -107,7 +107,7 @@ try {
         $fields = @{}
         foreach ($f in $xml.Event.EventData.Data) {
             if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','ParentProcessGuid','ProcessGuid','ParentImage','CommandLine','User','LogonId',
-                            'DestinationIp','DestinationPort','DestinationHostname','Initiated','ImageLoaded','UtcTime','Hash','Hashes','TargetObject','Details','TargetFilename','CreationUtcTime') {
+                            'DestinationIp','DestinationPort','DestinationHostname','Initiated','ImageLoaded','Device','UtcTime','Hash','Hashes','TargetObject','Details','TargetFilename','CreationUtcTime') {
                 $fields[$f.Name] = [string]$f.'#text'
             }
         }

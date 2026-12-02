@@ -539,6 +539,17 @@
       "sha256": "1216a2e4470b867927bd6579075822e45d98db95c487599f71f098b51ba164f4",
       "authors": "Nasreddine Bencherchali (Nextron Systems), frack113",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/process_access/proc_access_win_susp_all_access_uncommon_target.yml"
+    },
+    {
+      "case_id": "scratch_read",
+      "rule_id": "f4ca1a32-116e-1b6b-6d74-233983928c00",
+      "title": "Potential Defense Evasion Via Raw Disk Access By Uncommon Tools",
+      "family": "Raw access",
+      "behavior": "Read and compare one marker page from a CDK-owned read-only 8 MiB VHD. The control reads the same bytes from the reference file.",
+      "path": "sigma/sysmon/raw_access_thread/raw_access_thread_susp_disk_access_using_uncommon_tools.yml",
+      "sha256": "15c57e5510b6ea629d489be9b7524f5e20589bf6bd4fa902b62bc8309dd7d7e8",
+      "authors": "Teymur Kheirkhabarov, oscd.community",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/raw_access_thread/raw_access_thread_susp_disk_access_using_uncommon_tools.yml"
     }
   ]
 }

@@ -2,12 +2,13 @@ name: Build Windows native composites
 on:
   push:
     branches: [main]
-    paths: ['ttp-composite/windows/**', 'lab-environment/scripts/excel-network/**', 'lab-environment/scripts/native-fixtures/**', '.github/workflows/windows-native.yml']
+    paths: ['ttp-composite/windows/**', 'lab-environment/scripts/excel-network/**', 'lab-environment/scripts/native-fixtures/**', 'lab-environment/scripts/storage-probe/**', '.github/workflows/windows-native.yml']
   pull_request:
     paths:
       - 'ttp-composite/windows/**'
       - 'lab-environment/scripts/excel-network/**'
       - 'lab-environment/scripts/native-fixtures/**'
+      - 'lab-environment/scripts/storage-probe/**'
       - 'docs/windows-rule-selection/**'
       - '.github/workflows/windows-native.yml'
   workflow_dispatch:
@@ -71,6 +72,9 @@ jobs:
           Clear-DnsClientCache
           New-Item -Type Directory -Force C:/Temp | Out-Null
           Copy-Item composite-dist/coverage C:/Temp/probes -Recurse
+          New-Item -Type Directory -Force C:/lab/study-probes | Out-Null
+          Copy-Item ./lab-environment/scripts/storage-probe/* C:/lab/study-probes/
+          & C:/lab/study-probes/storage.ps1 -Action Install
           ./lab-environment/scripts/native-fixtures/command-actors/install-command-actors.ps1
           ./lab-environment/scripts/native-fixtures/install-driver93.ps1
           ./lab-environment/scripts/native-fixtures/install-local-address.ps1
