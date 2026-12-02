@@ -14,9 +14,10 @@ int wmain(int argc, wchar_t **argv) {
     if (!active && wcscmp(argv[1], L"control") != 0) return 2;
     const wchar_t *tool = L"C:\\lab\\blocking-probe\\sdelete64.exe";
     const wchar_t *argument = active ? L"C:\\lab\\blocking-probe\\marker.txt" : L"-?";
-    intptr_t result = _wspawnl(_P_WAIT, tool, tool, L"-accepteula", L"-nobanner",
-                               argument, (const wchar_t *)0);
-    if (result == -1) return 1;
-    printf("\nvendor_exit=%lld\n", (long long)result);
+    intptr_t child = _wspawnl(_P_NOWAIT, tool, tool, L"-accepteula", L"-nobanner",
+                              argument, (const wchar_t *)0);
+    int status;
+    if (child == -1 || _cwait(&status, child, _WAIT_CHILD) == -1) return 1;
+    printf("\nvendor_exit=%lu\n", (unsigned long)(unsigned int)status);
     return 0;
 }

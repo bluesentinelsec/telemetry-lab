@@ -21,5 +21,5 @@ fn main() {
         .args(["-accepteula", "-nobanner", argument])
         .status()
         .expect("start pinned vendor fixture");
-    println!("\nvendor_exit={}", status.code().expect("vendor exit status"));
+    println!("\nvendor_exit={}", status.code().expect("vendor exit status") as u32);
 }

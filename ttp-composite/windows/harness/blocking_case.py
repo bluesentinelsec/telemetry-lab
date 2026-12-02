@@ -38,8 +38,9 @@ def check_blocking(mode, program, work, receipt, execute):
             raise ValueError("Missing vendor completion receipt")
         receipt["vendor_exit"] = int(matches[0])
         receipt["marker_after"] = hashlib.sha256(marker.read_bytes()).hexdigest() if marker.exists() else None
-        if mode == "control" and receipt["marker_after"] != receipt["marker_before"]:
-            raise ValueError("The usage control changed its marker")
+        if mode == "control" and (receipt["marker_after"] != receipt["marker_before"]
+                                  or "usage: sdelete" not in receipt["stdout"].replace("\x00", "").casefold()):
+            raise ValueError("Usage output or unchanged control marker was missing")
     finally:
         if marker.exists() and os.path.samestat(identity, marker.stat()):
             marker.unlink()
