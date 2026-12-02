@@ -223,5 +223,7 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(data).toContain('install-keepass-fixture.ps1');
   expect(data).toContain('DefaultPackFixture.cs');
   expect(data).toContain('install-driver93.ps1');
+  expect(data).toContain('install-command-actors.ps1');
+  expect(data).toContain('CommandActor.cs');
   expect(data).not.toContain('Set-MpPreference');
 });

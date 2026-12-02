@@ -16,9 +16,9 @@ func main() {
 	if len(args) != 3 || (args[0] != "control" && args[0] != "active") {
 		os.Exit(2)
 	}
-	command := []string{"\\\\localhost\\TelemetryLabMarkers\\marker.txt"}
+	command := []string{"--escaped-path", "\\\\\\\\localhost\\\\TelemetryLabMarkers\\\\marker.txt"}
 	if args[0] == "control" {
-		command[0] = "C:\\lab\\fixtures\\command-actors\\share\\marker.txt"
+		command[1] = "C:\\\\lab\\\\fixtures\\\\command-actors\\\\share\\\\marker.txt"
 	}
 	child := exec.Command("C:\\lab\\fixtures\\command-actors\\rundll32.exe", command...)
 	child.Stdout, child.Stderr = os.Stdout, os.Stderr

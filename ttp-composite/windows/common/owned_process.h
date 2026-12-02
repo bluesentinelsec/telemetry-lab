@@ -6,10 +6,11 @@ static int inspect_owned_child(int active) {
     STARTUPINFOW startup = {0};
     PROCESS_INFORMATION child = {0};
     startup.cb = sizeof(startup);
-    if (!CreateProcessW(L"C:\\lab\\fixtures\\command-actors\\calc.exe", NULL,
+    const wchar_t *image = active ? L"C:\\lab\\fixtures\\command-actors\\calc.exe" : L"C:\\lab\\fixtures\\command-actors\\TelemetryCalculator.exe";
+    if (!CreateProcessW(image, NULL,
                         NULL, NULL, FALSE, 0, NULL, NULL, &startup, &child)) return 1;
     CloseHandle(child.hThread);
-    HANDLE observation = OpenProcess(active ? PROCESS_ALL_ACCESS : PROCESS_QUERY_LIMITED_INFORMATION,
+    HANDLE observation = OpenProcess(PROCESS_ALL_ACCESS,
                                      FALSE, child.dwProcessId);
     DWORD observed = observation ? GetProcessId(observation) : 0;
     if (observation) CloseHandle(observation);

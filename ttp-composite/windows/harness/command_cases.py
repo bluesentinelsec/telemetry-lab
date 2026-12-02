@@ -13,6 +13,8 @@ ACTORS = {
 def check_command(case, mode, program, work, receipt, execute):
     expected_hash = (ROOT / "actor.sha256").read_text().strip().lower()
     actors = [ROOT / (name + ".exe") for name in ACTORS[case]]
+    if case == "owned_process" and mode == "control":
+        actors = [ROOT / "TelemetryCalculator.exe"]
     if any(sha256(p.read_bytes()).hexdigest() != expected_hash for p in actors):
         raise ValueError("Installed command actor differs from its CDK receipt")
     receipt.update(fixture_actors=[str(p) for p in actors], fixture_sha256=expected_hash)

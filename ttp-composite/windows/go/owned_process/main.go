@@ -9,14 +9,15 @@ import (
 )
 
 func run(active bool) error {
-	child := exec.Command(`C:\lab\fixtures\command-actors\calc.exe`)
+	image := `C:\lab\fixtures\command-actors\calc.exe`
+	if !active {
+		image = `C:\lab\fixtures\command-actors\TelemetryCalculator.exe`
+	}
+	child := exec.Command(image)
 	if err := child.Start(); err != nil {
 		return err
 	}
-	access := uint32(0x1000)
-	if active {
-		access = 0x1fffff
-	}
+	const access = 0x1fffff
 	handle, err := syscall.OpenProcess(access, false, uint32(child.Process.Pid))
 	observed := uintptr(0)
 	if err == nil {
