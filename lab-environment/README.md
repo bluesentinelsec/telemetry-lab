@@ -227,7 +227,12 @@ Across eight runtime builds, the vendor removed the disposable marker and the se
 For the single-marker Server 2022 comparison, use a fresh stack and the archived
 diagnostic input ZIP (digest in the measured outcomes above). It contains the
 two vendor inputs, the marker-only Sysmon XML and the single-operation
-PowerShell collector. From `lab-environment/` run:
+PowerShell collector. The [diagnostic source and input manifest](scripts/marker-diagnostic/)
+preserve the exact scripts, profile and member hashes from both runs. To rebuild
+the inputs, place the listed Sysmon ZIP at `sysmon.zip`, extract `sdelete64.exe`
+from the supplemental vendor ZIP, and add the two tracked files at the paths
+listed in `members.json`. Verify all four hashes before packaging. Repacking
+can change the outer ZIP hash. From `lab-environment/` run:
 
 ```sh
 npx cdk deploy -c region=us-west-2 -c stackName=WindowsMarker2022Comparison \
