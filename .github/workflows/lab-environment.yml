@@ -43,3 +43,6 @@ jobs:
 
       - name: Check edition-query pilot attribution
         run: python3 -m unittest discover -s scripts/edition-query
+
+      - name: Check local Process Access pilot attribution
+        run: python3 -m unittest discover -s scripts/process-access-120

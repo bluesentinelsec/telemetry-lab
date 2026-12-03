@@ -22,3 +22,19 @@ python3 scripts/windows-rule-selection/amendment_04.py --ranking | diff - docs/w
 python3 scripts/windows-rule-selection/amendment_04.py | diff - docs/windows-rule-selection/amendment-04/implementation-roster.csv
 python3 -m unittest discover -s scripts/windows-rule-selection
 ```
+
+## Interpreting the substitution in the dissertation
+
+| Assignment for this seat | Evidence at the decision | How to report it |
+| --- | --- | --- |
+| Originally sampled WOW64 Logger, #96 | The pilot captured 315 ProcessAccess records. Zero had the required trace prefix. | Retain the original rule and pilot outcome in the sampled cohort. |
+| First substitute EditionUpgradeManager, #118 | The active DISM edition query and same-executable control each produced two attributable Event 10s. Both had zero selected alerts. The required module was absent from their traces. | Report a completed feasibility pair with an unqualified active case. Retain both observations and their archive hashes. |
+| Seeded substitute for the same seat, #120 | Rank 1 of 28 unused eligible candidates in the same Process Access family. | Report the draw and its implementation outcome separately. A selected UUID alone earns no qualification credit. |
+
+The DISM pair establishes that the sensor observed process access for both invocations and that the stock detector produced zero alerts for this UUID in both windows. This evidence supports retiring the **tested behavior** as a positive baseline. The pilot leaves the rule's sensitivity to other behaviors unresolved. The verified archive, root event IDs and EVTX checksums support independent review. [DISM pilot evidence](../amendment-03/README.md#december-3-2026-pilot-result) · [Issue closure](https://github.com/bluesentinelsec/telemetry-lab/issues/118#issuecomment-7394325944)
+
+The initial sample answers which rules were selected before feasibility testing. The working roster answers which implementations occupy those seats after amendment. Retain the original denominator of 56 when reporting sampled-rule outcomes. Report runtime comparisons for baseline-qualified implementations with their own denominator and name each substitution. Conditioning those comparisons on a working default-build alarm can favor behaviors that are easier to observe in this lab. Seeded selection makes the replacement reproducible within its 28-rule frame. Feasibility bias still applies to the comparison cohort. Amendment 04 preserves event family. Comparisons of sub-technique coverage or security impact require separate analysis.
+
+For #120, the investigator approved a local, inert target under the literal directory name matched by the rule. The intended observation is the local path predicate on a genuine process-access event. For qualification, require an active Event 10 attributable to the measured process pair and a stock detector alert for the selected UUID on that same record. Require a same-binary control to exercise the process query with zero selected alerts, and preserve build hashes, process identities, event record IDs, EVTX and detector output by mode. Report the origin and identity of each fixture, including whether the target was local or network-hosted. A passing fixture pair demonstrates detector response to that recorded behavior on the study host. Exploitability and coverage of the named vulnerability require separate evidence. [Replacement issue and acceptance milestone](https://github.com/bluesentinelsec/telemetry-lab/issues/120)
+
+The [local pilot protocol and lab evidence](local-pilot.md) record how to reproduce and interpret the first test of the replacement.
