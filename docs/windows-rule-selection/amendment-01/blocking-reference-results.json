@@ -1,0 +1,86 @@
+{
+  "evidence_sha256": "09548467b4cd338e7e913f90e6438bb9c47931c0cbd2ec3448ec1155c289326f",
+  "published_alert_records": [
+    1177
+  ],
+  "lab_alert_records": [],
+  "records": 9492,
+  "all_block_records": [],
+  "trials": [
+    {
+      "trial": "A1-marker",
+      "vendor_start": 18187,
+      "vendor_exit": 0,
+      "marker_before": "F4F84E3339AEE1050FFF1A5678A21EC61848BD0B49D14D173D6E1317338225A4",
+      "marker_after": null,
+      "ordinary_removed": true,
+      "pe_exists": false,
+      "pe_copy_error": null,
+      "pe_block_records": [
+        17347
+      ],
+      "vendor_block_records": [],
+      "matching_alerts": [],
+      "vendor_deletion_records": [
+        18249
+      ],
+      "kernel_file_trace": {
+        "trial": "A1-marker",
+        "vendor_pid": 3368,
+        "completed_marker_writes": 17,
+        "pending_writes": 0,
+        "successful_full_marker_writes": 3
+      }
+    },
+    {
+      "trial": "B-reference",
+      "vendor_start": 20787,
+      "vendor_exit": 0,
+      "marker_before": "F4F84E3339AEE1050FFF1A5678A21EC61848BD0B49D14D173D6E1317338225A4",
+      "marker_after": null,
+      "ordinary_removed": true,
+      "pe_exists": false,
+      "pe_copy_error": null,
+      "pe_block_records": [
+        19990
+      ],
+      "vendor_block_records": [],
+      "matching_alerts": [],
+      "vendor_deletion_records": [
+        20854
+      ],
+      "kernel_file_trace": {
+        "trial": "B-reference",
+        "vendor_pid": 1672,
+        "completed_marker_writes": 17,
+        "pending_writes": 0,
+        "successful_full_marker_writes": 3
+      }
+    },
+    {
+      "trial": "A2-marker",
+      "vendor_start": 21978,
+      "vendor_exit": 0,
+      "marker_before": "F4F84E3339AEE1050FFF1A5678A21EC61848BD0B49D14D173D6E1317338225A4",
+      "marker_after": null,
+      "ordinary_removed": true,
+      "pe_exists": false,
+      "pe_copy_error": null,
+      "pe_block_records": [
+        21181
+      ],
+      "vendor_block_records": [],
+      "matching_alerts": [],
+      "vendor_deletion_records": [
+        22051
+      ],
+      "kernel_file_trace": {
+        "trial": "A2-marker",
+        "vendor_pid": 4912,
+        "completed_marker_writes": 17,
+        "pending_writes": 0,
+        "successful_full_marker_writes": 3
+      }
+    }
+  ]
+}

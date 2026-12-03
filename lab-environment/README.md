@@ -214,6 +214,38 @@ CDK compiles a single-purpose local actor from the study-probe asset and records
 
 For the frozen-profile marker test use `-c windowsRuntimeIsolation=true` alongside the normal Windows qualification contexts. CDK launches eight fresh hosts in the stack VPC, assigns one runtime per host and writes one private `native-qualification/<runtime>/evidence.zip` per assignment. All hosts use the same binaries, AMI, sensor policy and compiled marker template from the UCRT CI artifact. The control and active remain paired on each host. A host that runs multiple prior pairs can retain a conflicting Sysmon archive entry, so its results must be reported separately.
 
+### Supplemental marker-blocking profile
+
+Issue #91 uses a separate qualification host with one addition to the frozen Sysmon configuration. The supplemental profile enables FileBlockShredding only for `C:\lab\blocking-probe\marker.txt`. The ordinary Windows qualification retains the original profile and its digest. Run this case alone. Its detections belong to the supplemental results.
+
+Download the official SDelete 2.06 ZIP to the packaging workstation. Add `--case blocked_marker --sdelete-archive /path/to/SDelete.zip` to the packaging command above. The packager verifies the ZIP and x64 executable SHA-256 and embeds the signed x64 file in the private CDK payload. The Windows bootstrap checks the publisher, binary digest and profile digest before installing the fixture. The repository stores no vendor binaries. [Microsoft SDelete](https://learn.microsoft.com/en-us/sysinternals/downloads/sdelete)
+
+The harness checks the running Sysmon configuration, creates one new 8192-byte file and records its digest. Each language starts the vendor binary directly with its fixed marker argument or requests usage in the control. The analyzer requires a Sysmon 28 for that file from the identified vendor child and joins its record number to the selected rule. The behavior receipt includes the vendor exit code and the marker's post-operation digest or absence.
+
+Across eight runtime builds, the vendor removed the disposable marker and the sensor recorded Event 23 in every active attempt. Event 28 remained unobserved and #91 remains open. [Measured outcomes and supplemental profile trials](../docs/windows-rule-selection/amendment-01/blocking-profile.md)
+
+For the single-marker Server 2022 comparison, use a fresh stack and the archived
+diagnostic input ZIP (digest in the measured outcomes above). It contains the
+two vendor inputs, the marker-only Sysmon XML and the single-operation
+PowerShell collector. The [diagnostic source and input manifest](scripts/marker-diagnostic/)
+preserve the exact scripts, profile and member hashes from both runs. To rebuild
+the inputs, place the listed Sysmon ZIP at `sysmon.zip`, extract `sdelete64.exe`
+from the supplemental vendor ZIP, and add the two tracked files at the paths
+listed in `members.json`. Verify all four hashes before packaging. Repacking
+can change the outer ZIP hash. From `lab-environment/` run:
+
+```sh
+npx cdk deploy -c region=us-west-2 -c stackName=WindowsMarker2022Comparison \
+  -c windowsOnly=true -c windowsQualificationOnly=true -c windowsMarkerDiagnostic=true \
+  -c windowsAmiId=ami-0067d2937ffc21a69 -c qualificationPayload="$DIAGNOSTIC_ZIP" \
+  --outputs-file outputs.json
+```
+
+Use an absolute path for `DIAGNOSTIC_ZIP`. The diagnostic switch skips the
+unrelated Server 2025 Beep-driver fixture. Fetch `native-qualification/evidence.zip`
+from the stack's data bucket. The collector exports the attached filters,
+live profile, marker and vendor receipts, and the raw Sysmon event window.
+
 ### Version query under LocalSystem
 
 Package only `--case inherited_shell` with the Windows packager above. From

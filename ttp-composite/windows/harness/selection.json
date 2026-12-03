@@ -594,6 +594,18 @@
       "sha256": "6ccd696b474cac995bbca75ba14962694f11c25a5b65e6f58b7e4cb6d169977d",
       "authors": "Timon Hackenjos",
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_remote_thread/create_remote_thread_win_keepass.yml"
+    },
+    {
+      "case_id": "blocked_marker",
+      "rule_id": "68f30671-6137-9dd2-97aa-cc8958cbd7cc",
+      "title": "Sysmon Blocked File Shredding",
+      "family": "Blocking",
+      "behavior": "Use the separately pinned marker-blocking Sysmon profile. The measured program starts the pinned vendor utility against one disposable file or requests usage in the control. Join Event 28 by child identity and fixed target.",
+      "path": "sigma/sysmon/sysmon/sysmon_file_block_shredding.yml",
+      "sha256": "2f3980369d75769871be80206f633b70239a1007f9ee20237884cb0d5d77f9ca",
+      "authors": "frack113",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/sysmon/sysmon_file_block_shredding.yml",
+      "profile": "blocking-marker"
     }
   ]
 }

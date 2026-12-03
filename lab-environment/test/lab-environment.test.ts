@@ -255,6 +255,17 @@ test('runtime isolation assigns each manifest to one fresh qualification instanc
   expect(assignments.sort()).toEqual(['go-cgo','go-static','libcxx','libstdcxx','msvcrt','rust-msvc-dynamic','rust-msvc-static','ucrt']);
 });
 
+test('the marker-only OS comparison stages its payload without the Server 2025 driver fixture', () => {
+  const stack = new LabEnvironmentStack(new cdk.App(), 'MarkerComparison', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsMarkerDiagnostic: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  });
+  const data = JSON.stringify(Template.fromStack(stack).findResources('AWS::EC2::Instance'));
+  expect(data).toContain('run-windows-qualification.ps1');
+  expect(data).not.toContain('install-driver93.ps1');
+});
+
 test('only the dedicated version query inherits the EC2Launch SYSTEM account', () => {
   const stack = new LabEnvironmentStack(new cdk.App(), 'VersionQuery', {
     env: {account: '123456789012', region: 'us-west-2'},
@@ -284,4 +295,24 @@ test('the version-query host requires a qualification payload', () => {
   expect(() => new LabEnvironmentStack(new cdk.App(), 'MissingVersionQueryInput', {
     windowsOnly: true, windowsQualificationOnly: true, windowsSystemVersionQuery: true,
   })).toThrow('requires a Windows qualification payload');
+});
+
+test('offline qualification has an isolated subnet and only project S3 object paths', () => {
+  const stack = new LabEnvironmentStack(new cdk.App(), 'RecoveryPilot', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsOfflineQualification: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  });
+  const template = Template.fromStack(stack);
+  for (const kind of ['InternetGateway', 'NatGateway', 'EgressOnlyInternetGateway', 'Route'])
+    template.resourceCountIs('AWS::EC2::' + kind, 0);
+  template.resourceCountIs('AWS::EC2::Instance', 1);
+  template.resourceCountIs('AWS::EC2::VPCEndpoint', 1);
+  const [ep] = Object.values(template.findResources('AWS::EC2::VPCEndpoint'));
+  expect(ep.Properties.VpcEndpointType).toBe('Gateway');
+  const statements = ep.Properties.PolicyDocument.Statement;
+  expect(statements).toHaveLength(2);
+  expect(statements[0].Action).toBe('s3:GetObject');
+  expect(statements[0].Resource).toHaveLength(2);
+  expect(JSON.stringify(statements[1].Resource)).toContain('native-qualification/*');
 });
