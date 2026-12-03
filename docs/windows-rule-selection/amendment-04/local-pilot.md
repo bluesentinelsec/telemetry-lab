@@ -16,24 +16,26 @@ python3 "$PROBE/package.py" "$INPUT" "$RUN/qualification.zip" --builds "$RUN/bui
 cd lab-environment
 npm ci
 npx cdk synth -o "$RUN/assembly" -c region=us-west-2 \
-  -c windowsOnly=true -c windowsQualificationOnly=true \
-  -c windowsAmiId=ami-00ce2b1e465187776 -c stackName=WindowsAccess120Qualification \
+  -c windowsOnly=true -c windowsQualificationOnly=true -c windowsRuntimeIsolation=true \
+  -c windowsAmiId=ami-00ce2b1e465187776 -c stackName=WindowsAccess120Isolated \
   -c qualificationPayload="$RUN/qualification.zip" > "$RUN/template.yaml"
-npx cdk --app "$RUN/assembly" deploy WindowsAccess120Qualification --outputs-file "$RUN/outputs.json"
+npx cdk --app "$RUN/assembly" deploy WindowsAccess120Isolated --outputs-file "$RUN/outputs.json"
 ```
 
-To reproduce the single-build feasibility variant, compile `ttp-composite/windows/c/local_image_query/main.c` with `x86_64-w64-mingw32-gcc -std=c11 -O2 -Wall -Wextra -Werror -municode` and supply the resulting executable with `--binary` in place of `--builds`. Omitting `--approved-source` runs the pair under a private lab name. Each trial uses a fresh stack.
+To reproduce the single-build feasibility variant, compile `ttp-composite/windows/c/local_image_query/main.c` with `x86_64-w64-mingw32-gcc -std=c11 -O2 -Wall -Wextra -Werror -municode` and supply the resulting executable with `--binary` in place of `--builds`. Omitting `--approved-source` runs the pair under a private lab name. Use a fresh single-host stack without the runtime-isolation flag for the single C pilot.
 
-Download `native-qualification/evidence.zip` from the private `DataBucketName` output before teardown. Save the object and its SHA-256. The archive's `status.txt` reports collection status. Each runtime's `verdict.json` reports the alarm outcome. To re-evaluate the exported event XML and detector CSV, extract the archive, set `EVIDENCE` to the extracted directory and run from the repository root.
+CDK creates one fresh host per runtime in the same stack. Each host runs one same-binary control/active pair and publishes one private archive. Wait for all eight `native-qualification/<runtime>/evidence.zip` objects in the `DataBucketName` output. The following commands download the original archives, reproduce the evidence table and tear down the disposable stack. Run from the repository root with the offline Python environment described below.
 
 ```sh
-for runtime in msvcrt ucrt libstdcxx libcxx go-static go-cgo rust-msvc-static rust-msvc-dynamic; do
-  python3 lab-environment/scripts/process-access-120/evaluate.py "$EVIDENCE/$runtime" \
-    docs/windows-rule-selection/amendment-04/implementation-roster.csv || exit 1
-done
+BUCKET=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["WindowsAccess120Isolated"]["DataBucketName"])' "$RUN/outputs.json")
+EVIDENCE="$RUN/evidence"
+aws s3 sync "s3://$BUCKET/native-qualification/" "$EVIDENCE" --region us-west-2
+python3 lab-environment/scripts/process-access-120/audit_evtx.py "$EVIDENCE" --summary > "$RUN/results.csv" &&
+  (cd lab-environment && npx cdk --app "$RUN/assembly" destroy WindowsAccess120Isolated)
 python3 -m unittest discover -s lab-environment/scripts/process-access-120
-(cd lab-environment && npx cdk --app "$RUN/assembly" destroy WindowsAccess120Qualification)
 ```
+
+The audit reads each archived `status.txt` and checks the per-runtime `verdict.json` against the EVTX, detector CSV and build and fixture receipts. A single extracted runtime directory can also be re-evaluated with `evaluate.py DIRECTORY docs/windows-rule-selection/amendment-04/implementation-roster.csv`.
 
 Qualification requires the selected rule UUID on the same Event 10 record as the access between the two verified process GUIDs, in their measured direction. A selected alert in the control window or an attributable alert from another sampled or working rule disqualifies the pair. Missing process evidence makes the pair invalid. A positive result supports alarm responsiveness to a local query with these fixture identities. The scope of inference excludes Microsoft component behavior, network-origin execution and exploit detection performance.
 
@@ -49,4 +51,9 @@ For an independent decode of the EVTX itself, run the offline audit with a Pytho
 python3 lab-environment/scripts/process-access-120/audit_evtx.py "$EVIDENCE/ucrt"
 ```
 
-To produce the eight-build table from the private archive, use `python3 lab-environment/scripts/process-access-120/audit_evtx.py "$EVIDENCE" --summary`. The command also verifies the source fixture's removal after each build and checks that the detector selected an Event 10 carrying the query-only access mask. Its exit status indicates whether every build met those criteria.
+To produce the eight-build table from the eight private archives, use `python3 lab-environment/scripts/process-access-120/audit_evtx.py "$EVIDENCE" --summary`. The command also verifies the source fixture's removal after each build and checks that the detector selected an Event 10 carrying the query-only access mask. Its exit status indicates whether every build met those criteria.
+
+On a separate fresh host, the single C feasibility build used the approved transient source. Control produced two attributable records (12391 and 12394), with zero selected alerts and zero attributable cohort alerts. Active produced two attributable records (16255 and 16259). The unmodified rule alerted on both. The independent EVTX decode identified 16259 as the query-only access. Record 12394 carried the same access mask in control. The source-removal receipt passed. Count this as one passing feasibility pair. Two matching records in one invocation do not constitute two independent trials. The private evidence archive is `windows-review-2026-12-03/access120-positive/evidence.zip` (SHA-256 `3f9033abc279fdef8f281fb34fcbb8d37f6e51c020e64c9b12b7f531655b3f04`). The archived CDK payload SHA-256 is `52b5658503e4d83002da9726ad2c2515e6ff67ced081f10edcdcb3cbd55fc75d`.
+
+
+The first multi-build host ran the Go-cgo pair successfully. On the next pair, the Go-static file digest at staging matched its CI manifest, but the parent and child process creation records in both modes carried the preceding Go-cgo digest. The identity check rejected this trial. Its evidence is preserved separately in `windows-review-2026-12-03/access120-eight/evidence.zip` (SHA-256 `6efd9c407ded59752385553c104473112af272dbaaadc9c2ecc70ee76851c5bf`). Treat the Go-static result as invalid for attribution. The discrepancy is consistent with stale sensor hash information at a reused path. The cause is unverified. For the qualification run, the existing CDK runtime-isolation mode assigns one CI build to each fresh host and retains both modes of that build on the same host. All eight artifacts and the detector and sensor hashes are the same as in the shared-host attempt.

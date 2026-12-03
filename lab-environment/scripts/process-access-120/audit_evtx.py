@@ -4,6 +4,8 @@ import csv
 import hashlib
 import json
 import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -60,12 +62,27 @@ def audit(directory, mode):
                 query_only_alerts=sorted(selected.intersection(queries)), evtx_sha256=hashlib.sha256(raw.read_bytes()).hexdigest())
 
 
-def summarize(directory):
+def extract_trial(archive_path, runtime, folder):
+    with ZipFile(archive_path) as archive:
+        names = {name.replace("\\", "/"): name for name in archive.namelist()}
+        if len(names) != len(archive.namelist()) or archive.read(names["status.txt"]).strip() != b"completed":
+            raise ValueError(f"{runtime} archive is ambiguous or incomplete")
+        files = ["fixture.json", "verdict.json", "build-manifest.json"]
+        for mode in ("control", "active"):
+            files.extend([mode + ".evtx", mode + "-alerts.csv", mode + "-process.json"])
+        folder.mkdir()
+        for name in files:
+            (folder / name).write_bytes(archive.read(names[f"{runtime}/{name}"]))
+
+
+def summarize(directory, workspace):
     rows = []
     expected = {"msvcrt", "ucrt", "libcxx", "libstdcxx", "go-cgo", "go-static",
                 "rust-msvc-dynamic", "rust-msvc-static"}
     for runtime in sorted(expected):
-        folder = directory / runtime
+        archive = directory / runtime / "evidence.zip"
+        folder = workspace / runtime
+        extract_trial(archive, runtime, folder)
         control, active = [audit(folder, m) for m in ("control", "active")]
         fixture = json.loads((folder / "fixture.json").read_text(encoding="utf-8-sig"))
         verdict = json.loads((folder / "verdict.json").read_text())
@@ -88,6 +105,7 @@ def summarize(directory):
         def ids(records):
             return " ".join(map(str, records))
         rows.append(dict(runtime=runtime, qualified=qualified, program_sha256=sha,
+                         archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
                          control_query_ids=ids(control["query_only_event10"]),
                          control_selected_count=len(control["selected_alerts"]),
                          control_cohort_count=len(verdict["control"]["cohort_alerts"]),
@@ -108,5 +126,6 @@ if __name__ == "__main__":
     parser.add_argument("--summary", action="store_true", help="audit all eight builds and print a CSV")
     args = parser.parse_args()
     if args.summary:
-        sys.exit(0 if summarize(args.directory) else 1)
+        with TemporaryDirectory() as workspace:
+            sys.exit(0 if summarize(args.directory, Path(workspace)) else 1)
     print(json.dumps([audit(args.directory, mode) for mode in ("control", "active")], indent=2))

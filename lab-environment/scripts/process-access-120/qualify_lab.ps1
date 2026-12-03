@@ -1,4 +1,4 @@
-param([string]$Payload,[string]$Output,[switch]$DisposableStage)
+param([string]$Payload,[string]$Output,[switch]$DisposableStage,[string]$Runtime)
 $ErrorActionPreference = 'Stop'
 if (!$DisposableStage) {throw 'Requires the disposable CDK qualification host'}
 $evidence = (New-Item -Type Directory "$Output/evidence" -Force).FullName
@@ -62,16 +62,23 @@ function Measure-Query($mode, $e, $hash, $buildDir) {
     } finally { Pop-Location }
 }
 
-foreach ($runtime in $spec.runtimes) {
-    $buildDir = "$Payload/builds/$runtime"
+$assigned = @($spec.runtimes)
+if ($Runtime) {
+    if ($Runtime -notin $assigned) {throw 'Host runtime does not belong to the supplied builds'}
+    $assigned = @($Runtime)
+} elseif ($assigned.Count -ne 1) {
+    throw 'Use CDK windowsRuntimeIsolation=true for eight-build qualification'
+}
+foreach ($buildRuntime in $assigned) {
+    $buildDir = "$Payload/builds/$buildRuntime"
     $manifest = Get-Content "$buildDir/build-manifest.json" -Raw | ConvertFrom-Json
     $entry = @($manifest.programs | Where-Object {$_.case_id -eq 'local_image_query'})
-    if ($manifest.runtime -ne $runtime -or $entry.Count -ne 1) {throw 'Unexpected build manifest'}
+    if ($manifest.runtime -ne $buildRuntime -or $entry.Count -ne 1) {throw 'Unexpected build manifest'}
     $hash = $entry[0].sha256
     $binary = "$buildDir/local_image_query.exe"
     Confirm-Digest $binary $hash
     foreach ($dll in $manifest.dependent_dlls) {Confirm-Digest "$buildDir/$($dll.name)" $dll.sha256}
-    $e = (New-Item -Type Directory -Path "$evidence/$runtime").FullName
+    $e = (New-Item -Type Directory -Path "$evidence/$buildRuntime").FullName
     Copy-Item "$buildDir/build-manifest.json" "$e/build-manifest.json"
     $owned = [System.Collections.Generic.List[string]]::new()
     $originalPath = $env:Path
