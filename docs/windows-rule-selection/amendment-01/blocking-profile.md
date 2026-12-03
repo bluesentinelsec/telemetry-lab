@@ -11,3 +11,20 @@ The corrected eight-runtime run produced 16 valid behavior receipts. All eight c
 During the directory-filter pilot, an ordinary Windows 32-bit PowerShell launch of hostname also produced a full-access process record from the source directory selected by issue #96. Sysmon reported resolved inbox module frames. The selected rule requires a different call-trace prefix. This was a feasibility observation only. Issue #96 retains its original sampling and implementation status.
 
 After the supplemental experiments, CDK restored the retained Windows lab to the frozen profile. All eight runtime exports recorded the live configuration digest `e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21`. The scratch-disk check again produced eight exact-rule alerts and eight passing controls. The restoration evidence archive SHA-256 is `f63d9342c4e1cad67aaf1e1d4a95150eccfd33a3ed30c30ed46cad8fac610ba5`.
+
+## Marker-only prevention without deletion reporting, December 3
+
+A fresh Server 2025 CDK host ran the same signed SDelete 2.06 binary against
+one 8192-byte disposable marker at the original path. The diagnostic profile
+removed the entire FileDelete and FileDeleteDetected elements and kept the
+exact-filename FileBlockShredding condition. Sysmon reported the live profile
+digest `970ec3ca0afad5c9769c9f114072008139042bc100a8cb5c3e084a8bc007229f`.
+Filter Manager showed SysmonDrv attached to the marker's C: volume.
+
+The utility exited with status zero and the marker disappeared. A fresh decode
+of all 10,752 Sysmon records in the exported window found the signed utility's
+process start (record 2238) and zero Event 28 records across all processes
+and filenames. Disabling the two deletion-reporting filters therefore supplied
+no positive control on this host. This was one diagnostic operation outside
+the eight-runtime qualification. Evidence ZIP SHA-256
+`36a402d097c3f86ff8ae97c9deb3d861cc927826c38bcb2e01ab713ed2fc5afa`.
