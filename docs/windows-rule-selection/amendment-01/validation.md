@@ -149,3 +149,26 @@ to the Sysmon Event 1 record of the direct system cmd.exe child running
 started no such child. The archive SHA-256 is
 `aacf384ea122e368d21f98c38631fa49c964763b50579a389f6542cc96c96d05`.
 [Run observations](version-query-results.csv) · [CDK reproduction instructions](../../../lab-environment/README.md#version-query-under-localsystem)
+
+## Renamed component image, December 3
+
+The x64 System32 and component-store copies on the Server 2025 measurement
+image shared the previously observed digest. A pilot using a current
+Server 2019 source image supplied a catalog-signed Microsoft DLL, but that
+version's import hash was `5be1641089ba575c712b0122ada34dc3`. None of its
+eight active attempts produced the selected alert. One window captured the
+hash mismatch and seven lacked an attributable image record. All eight
+controls passed. Pilot archive SHA-256
+`cf27a52000651a53508122f48081384018650928407567a55f111ccd328e2fd7`.
+
+Microsoft's Server Core 10.0.17763.1697 distribution contains a matching
+component. Its layer digest is
+`4dcc9a9b9e680514ef3fdfcc2ce08a3768f9e412703faa137f4a7c8297600052`.
+The file's Authenticode SHA-256,
+`19d409093fe25d684bcc7d28d92807643b216177ced733a7d97c0c088e0c09b5`,
+matches its member in the Microsoft Windows catalog with SHA-256
+`22cc13767105e4a5024478af08dbb67285562f234e30a13f6acf4a145e756b30`.
+Windows reported a valid signature for that catalog. The symbol service
+supplied identical DLL bytes. The qualification payload stages those bytes
+on the original Server 2025 measurement image.
+[Fixture source and reproduction](../../../lab-environment/README.md#renamed-component-image)

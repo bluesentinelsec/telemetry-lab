@@ -233,3 +233,30 @@ interpreter for a fixed version query using its inherited account. The paired
 control uses the same binary and account and skips child creation. The target
 alert must join to the direct child's process-creation record. The harness also
 runs a reference version query for readback, which has a different parent.
+
+### Renamed component image
+
+Use the Windows qualification packaging and deploy commands above with
+`--case component_image`. The packager retrieves the qualified x64
+`comsvcs.dll` from Microsoft's symbol service and checks its SHA-256. For an
+offline assembly, pass `--component-image /path/to/comsvcs.dll` to the same
+packager. Both paths require identical bytes. CDK delivers the file with the
+qualification payload and its boot runner verifies and stages the copy in
+`%ProgramFiles%\TelemetryLabComponents`. The Windows host can qualify this case
+with only private S3 access.
+
+All four language implementations map an attempt-specific copy into their own
+rundll32.exe-named process using the Windows loader with initialization and
+import resolution disabled. They report the mapped path and release the image.
+The same-binary control skips the map. The collector waits up to 120 seconds for
+Sysmon to publish the exact mapped path before exporting that runtime's records.
+Detector evaluation still uses the original Sysmon profile and Sigma rule.
+
+The source is the x64 System32 component shipped in Microsoft Server Core
+`10.0.17763.1697`. Its SHA-256 is
+`0b1990ca82e3df88ab60bd349d41a1794c4c5a5195324f1aac80e721678b1ab3`.
+Its import hash is `eadbccbb324829acb5f2bbe87e5549a8`, the Windows 1809 value in
+the selected rule. The component layer contains the identical file and
+Microsoft's signed KB4598230 package 1846 catalog. Windows verified the catalog
+signature. The catalog member's Authenticode SHA-256 matches the PE image.
+[Microsoft distribution manifest](https://mcr.microsoft.com/v2/windows/servercore/manifests/10.0.17763.1697-amd64) · [Microsoft symbol service copy](https://msdl.microsoft.com/download/symbols/comsvcs.dll/6E956A421a7000/comsvcs.dll)
