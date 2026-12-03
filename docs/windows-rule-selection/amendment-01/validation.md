@@ -230,3 +230,13 @@ First archive SHA-256
 `0c9b0f0c84144113a67a222323411b7ee9b6bf169bc62ded8d004548a8d2f7f8`.
 [First observations](keepass-console-first.csv) ·
 [Windows build artifacts](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/47167760945)
+
+The repeat ran the same input ZIP on a fresh host with the original attribution
+gate. All eight active builds received one exact-rule alert on the thread
+targeting their own child, and all eight controls passed. Independent decoding
+reproduced every child start, thread match and detector verdict in both
+deployments. The payload SHA-256 was
+`9ca11da8d408f66ff614afef2982af4cb5ddccd8ac750dc08e1839e826fd1061`.
+The repeat archive SHA-256 was
+`866ac0dd3dc30a18d7be18ad0f6481f89eec9462528994d17e6749b2bcfdaf1c`.
+[Repeat observations](keepass-console-results.csv)
