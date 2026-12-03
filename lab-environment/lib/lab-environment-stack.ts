@@ -58,6 +58,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxOnly?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
+  readonly windowsMarkerDiagnostic?: boolean;
   readonly windowsQualificationOnly?: boolean;
   readonly windowsRuntimeIsolation?: boolean;
   readonly windowsSystemVersionQuery?: boolean;
@@ -100,6 +101,9 @@ export class LabEnvironmentStack extends cdk.Stack {
     this.node.setContext('@aws-cdk/aws-ec2:uniqueImdsv2TemplateName', true);
 
     if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
+    if (props.windowsMarkerDiagnostic && !(props.windowsQualificationOnly && props.qualificationPayload)) {
+      throw new Error('windowsMarkerDiagnostic requires a Windows qualification payload');
+    }
     if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
     if (props.windowsSystemVersionQuery && !(props.windowsQualificationOnly && props.qualificationPayload)) {
@@ -337,8 +341,11 @@ export class LabEnvironmentStack extends cdk.Stack {
       stageScript('native-fixtures/command-actors/CommandActor.cs');
       stageScript('native-fixtures/command-actors/install-command-actors.ps1');
       windowsCommands.push("& 'C:\\lab\\install-command-actors.ps1'");
-      stageScript('native-fixtures/install-driver93.ps1');
-      windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
+      // The marker-only OS comparison does not exercise the Server 2025 Beep driver.
+      if (!props.windowsMarkerDiagnostic) {
+        stageScript('native-fixtures/install-driver93.ps1');
+        windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
+      }
       if (!props.windowsQualificationOnly || props.keepassTargetFixture || qualificationPayload) {
         stageScript('KeePassFixture.cs');
         stageScript('install-keepass-fixture.ps1');

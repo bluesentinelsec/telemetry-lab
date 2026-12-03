@@ -255,6 +255,17 @@ test('runtime isolation assigns each manifest to one fresh qualification instanc
   expect(assignments.sort()).toEqual(['go-cgo','go-static','libcxx','libstdcxx','msvcrt','rust-msvc-dynamic','rust-msvc-static','ucrt']);
 });
 
+test('the marker-only OS comparison stages its payload without the Server 2025 driver fixture', () => {
+  const stack = new LabEnvironmentStack(new cdk.App(), 'MarkerComparison', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsMarkerDiagnostic: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  });
+  const data = JSON.stringify(Template.fromStack(stack).findResources('AWS::EC2::Instance'));
+  expect(data).toContain('run-windows-qualification.ps1');
+  expect(data).not.toContain('install-driver93.ps1');
+});
+
 test('only the dedicated version query inherits the EC2Launch SYSTEM account', () => {
   const stack = new LabEnvironmentStack(new cdk.App(), 'VersionQuery', {
     env: {account: '123456789012', region: 'us-west-2'},

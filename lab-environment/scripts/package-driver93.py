@@ -42,11 +42,25 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True, metavar="ZIP")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", action="append", help="selected case ID (repeatable, defaults to driver_temp)")
+    parser.add_argument("--sdelete-archive", type=Path, help="pinned Microsoft ZIP, only for blocked_marker")
     parser.add_argument("--component-image", type=Path, help="offline copy of the qualified Microsoft DLL")
     args = parser.parse_args()
     cases = args.case or ["driver_temp"]
     if len(set(cases)) != len(cases):
         parser.error("Duplicate case ID")
+    blocking = "blocked_marker" in cases
+    if blocking and cases != ["blocked_marker"]:
+        parser.error("The supplemental blocking case requires a dedicated qualification")
+    if blocking != bool(args.sdelete_archive):
+        parser.error("Supply --sdelete-archive only for the dedicated blocking case")
+    vendor = None
+    if blocking:
+        if hashlib.sha256(args.sdelete_archive.read_bytes()).hexdigest() != "c6b2518d217c8619f11543d59ed014d57c0afacafef453af56db9daf287edede":
+            parser.error("Unexpected SDelete archive SHA-256")
+        with ZipFile(args.sdelete_archive) as source:
+            vendor = source.read("sdelete64.exe")
+        if hashlib.sha256(vendor).hexdigest() != "a371980f5893f4ecf3b06b6cde388dc9c6ac2d311b7b5708d61eafa84c5c0b41":
+            parser.error("Unexpected vendor executable SHA-256")
     for name, expected in PINS.items():
         if hashlib.sha256(getattr(args, name).read_bytes()).hexdigest() != expected:
             parser.error(f"Unexpected {name} archive SHA-256")
@@ -90,7 +104,10 @@ def main():
         for path in sorted(HARNESS.iterdir()):
             if path.suffix in {".py", ".ps1", ".json", ".csv"}:
                 archive.write(path, "harness/" + path.name)
-        archive.writestr("config.xml", (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n"))
+        profile = "sysmon-blocking-marker.xml" if blocking else "sysmon.xml"
+        if vendor is not None:
+            archive.writestr("sdelete64.exe", vendor)
+        archive.writestr("config.xml", (ROOT / "lab-environment/config" / profile).read_bytes().replace(b"\r\n", b"\n"))
         archive.writestr("cases.json", json.dumps(cases) + "\n")
 
 
