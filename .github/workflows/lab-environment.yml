@@ -40,3 +40,6 @@ jobs:
 
       - name: Test (synth + assertions)
         run: npm test
+
+      - name: Check edition-query pilot attribution
+        run: python3 -m unittest discover -s scripts/edition-query
