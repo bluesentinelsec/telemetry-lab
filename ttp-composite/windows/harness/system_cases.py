@@ -25,7 +25,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(MARKERS) | set(ACTORS) | {"driver_temp", "driver_name", "scratch_read", "retained_marker", "keepass_console", "blocked_marker"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = set(MARKERS) | set(ACTORS) | {"driver_temp", "driver_name", "scratch_read", "retained_marker", "keepass_console", "debugger_attach", "blocked_marker"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -40,11 +40,14 @@ def receive(pipe, ready):
 
 def check_system(case, mode, program, stack, work, receipt, execute):
     active = mode == "active"
-    if case == "keepass_console":
-        actor = Path(r"C:\lab\fixtures\keepass-mock\KeePass.exe")
+    if case in {"keepass_console", "debugger_attach"}:
+        debugger = case == "debugger_attach"
+        actor = (Path(r"C:\lab\fixtures\print-worker-mock\spoolsv.exe") if debugger else
+                 Path(r"C:\lab\fixtures\keepass-mock\KeePass.exe"))
         provenance = json.loads(actor.with_name("provenance.json").read_text(encoding="utf-8-sig"))
         digest = hashlib.sha256(actor.read_bytes()).hexdigest()
-        if provenance["identity"] != "telemetry-lab-inert-target" or provenance["binary_sha256"].lower() != digest:
+        identity = "telemetry-lab-inert-print-worker" if debugger else "telemetry-lab-inert-target"
+        if provenance["identity"] != identity or provenance["binary_sha256"].lower() != digest:
             raise ValueError("Console fixture identity mismatch")
         if any((work / name).exists() for name in ("ready", "result", "finish")):
             raise ValueError("Console fixture requires fresh attempt markers")
@@ -52,6 +55,13 @@ def check_system(case, mode, program, stack, work, receipt, execute):
         execute(program, mode, case, "unused", "unused", work, receipt)
         child = int((work / "ready").read_text(encoding="utf-8-sig"))
         result = (work / "result").read_text(encoding="utf-8-sig")
+        if debugger:
+            observed = "breakpoint" if active else "control"
+            if (child <= 0 or receipt["stdout"].strip() != f"{child} {observed}" or
+                    result != "normal-exit" or not (work / "finish").is_file()):
+                raise ValueError("Worker identity, debugger observation or close receipt differed")
+            receipt.update(fixture_pid=child, debugger_observation=observed, shutdown_readback=result)
+            return
         if (child <= 0 or str(child) != receipt["stdout"].strip()
                 or result != ("console-break" if active else "normal-exit")
                 or (work / "finish").exists() == active):

@@ -317,3 +317,11 @@ during the attempt, with the selected rule ID on the same record. A control also
 requires the owned child's start. Any selected alert on a thread event targeting
 that control child counts against the control. Runtime attribution covers the
 parent's process launch and shutdown request. Windows creates the thread.
+
+### Uncommon remote-thread target, issue 103
+
+Use the Windows qualification packager with `--case debugger_attach` and the standard Windows qualification CDK deployment above. The existing study-probes asset supplies the mock print worker source. Boot compiles it as `C:\lab\fixtures\print-worker-mock\spoolsv.exe` and records its identity and SHA-256. Windows CI installs the same fixture.
+
+Each measured binary starts its own worker. Both modes wait for the ready marker and close the worker through the same finish marker. In active mode the parent also attaches using the documented Windows debugger interface, observes the initial first-chance breakpoint, resumes the event and detaches. The control omits the debugger session. The program reports the worker PID and breakpoint or control receipt, and the worker records a normal exit. The parent accepts only a mode and the harness's two unused arguments. The executable path is fixed and the observed PID comes from the child it launched.
+
+Qualify an active result on the exact selected rule UUID and Event 8 record ID. Match the source and target to independent Event 1 records by GUID, PID, path and binary hashes. The raw interval, detector CSV and per-build qualification results are in the standard private evidence ZIP. The C and C++ implementations compile the same Windows debugger event loop with their respective toolchains. Go and Rust call the Windows API directly from their own runtimes.
