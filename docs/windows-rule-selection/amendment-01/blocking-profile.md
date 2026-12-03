@@ -64,3 +64,56 @@ Diagnostic input SHA-256
 `e7e4f8bbe6a1105bd6cf648ef9b5032edba391761b4eaf43ead7872ea30aeb2f`.
 Evidence archive SHA-256
 `a0d3154ec39204789282bc9b8e5cc095ce2d7a65972ba35d773034e22f3990f6`.
+
+### Published Event 28 and prevention-policy comparison
+
+A field-preserving conversion of published Sysmon XML record 1177 to
+Hayabusa's JSON input produced the selected rule ID on record 1177. The
+initial check used the macOS ARM64 Hayabusa 4.1.0 executable with the rules
+from the pinned Windows release. The selected YAML SHA-256 was
+`2f3980369d75769871be80206f633b70239a1007f9ee20237884cb0d5d77f9ca`.
+The same detector invocation on the prior MSVCRT run's native EVTX in EVTX
+mode produced zero target alerts. This is an offline rule evaluation only.
+An independent scan of 1,076 local EVTX files (3,072,244 records) and 599
+files (47,699 records) from the detector publisher's sample repository
+found zero Sysmon Event 28 records in either collection.
+[Published XML](https://www.ultimatewindowssecurity.com/securitylog/encyclopedia/event.aspx?eventid=90028) ·
+[Publisher's sample snapshot](https://github.com/Yamato-Security/hayabusa-sample-evtx/tree/0845333ecb4afcf64c55c6e10946383f168f308c)
+
+The first live deployment stopped before the first file operation. Windows
+PowerShell treated redirected diagnostic stderr from the live Sysmon policy
+query as a terminating error. The setup-failure archive SHA-256 was
+`30ee73606883be4f448148c37d54a8d8d873c24d3cf8b7615cacfde1280fd74f`.
+The repeat captures stdout independently and checks both the exit status and
+the observed configuration digest.
+[Experiment and reproduction commands](../../../lab-environment/scripts/marker-diagnostic/reference/README.md)
+
+On the fresh repeat, the exact Windows Hayabusa 4.1.0 binary and its pinned
+rule bundle produced the selected alert for the published record through
+JSON import. Their separate scan of the 9,492-record lab EVTX produced zero
+selected alerts, and an independent EVTX decode found zero Event 28 records.
+The host had a healthy NTFS C: volume with 4,096-byte allocation units.
+
+| Outcome | Filename filter first | Published all-files filter | Filename filter restored |
+| --- | ---: | ---: | ---: |
+| Ordinary temporary file deleted | Yes | Yes | Yes |
+| Benign executable copy blocked, Event 27 record | 17347 | 19990 | 21181 |
+| Signed vendor start record | 18187 | 20787 | 21978 |
+| Successful kernel write completions covering the full marker | 3 | 3 | 3 |
+| Marker present after vendor exit | No | No | No |
+| Vendor deletion record | 18249 | 20854 | 22051 |
+| Vendor-attributable Event 28 or target alert | 0 | 0 | 0 |
+
+Each kernel trace was restricted in time to the vendor invocation. Independent
+decoding joined events for the identified PID to the marker by its open file
+object or named file key, then joined write requests to completion status.
+The counts describe trace records and do not infer physical disk write counts.
+The executable-copy control shows that another Sysmon prevention feature worked
+on the same volume. Widening the shredding policy did not produce a block for
+this vendor, sensor and host combination. The internal reason Sysmon did not
+classify the operation as shredding remains unresolved. These three operations
+were diagnostic, outside the eight-runtime qualification. Input ZIP SHA-256
+`334aed5753145e1854ffff4ae5f40b2cb3431d7c7e519fc9dcbb44fac79fb241`;
+evidence ZIP SHA-256
+`09548467b4cd338e7e913f90e6438bb9c47931c0cbd2ec3448ec1155c289326f`.
+[Per-arm receipts and independent audit](blocking-reference-results.json)
