@@ -223,3 +223,20 @@ Download the official SDelete 2.06 ZIP to the packaging workstation. Add `--case
 The harness checks the running Sysmon configuration, creates one new 8192-byte file and records its digest. Each language starts the vendor binary directly with its fixed marker argument or requests usage in the control. The analyzer requires a Sysmon 28 for that file from the identified vendor child and joins its record number to the selected rule. The behavior receipt includes the vendor exit code and the marker's post-operation digest or absence.
 
 Across eight runtime builds, the vendor removed the disposable marker and the sensor recorded Event 23 in every active attempt. Event 28 remained unobserved and #91 remains open. [Measured outcomes and supplemental profile trials](../docs/windows-rule-selection/amendment-01/blocking-profile.md)
+
+For the single-marker Server 2022 comparison, use a fresh stack and the archived
+diagnostic input ZIP (digest in the measured outcomes above). It contains the
+two vendor inputs, the marker-only Sysmon XML and the single-operation
+PowerShell collector. From `lab-environment/` run:
+
+```sh
+npx cdk deploy -c region=us-west-2 -c stackName=WindowsMarker2022Comparison \
+  -c windowsOnly=true -c windowsQualificationOnly=true -c windowsMarkerDiagnostic=true \
+  -c windowsAmiId=ami-0067d2937ffc21a69 -c qualificationPayload="$DIAGNOSTIC_ZIP" \
+  --outputs-file outputs.json
+```
+
+Use an absolute path for `DIAGNOSTIC_ZIP`. The diagnostic switch skips the
+unrelated Server 2025 Beep-driver fixture. Fetch `native-qualification/evidence.zip`
+from the stack's data bucket. The collector exports the attached filters,
+live profile, marker and vendor receipts, and the raw Sysmon event window.

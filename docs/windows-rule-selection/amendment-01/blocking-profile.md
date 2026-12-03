@@ -28,3 +28,21 @@ and filenames. Disabling the two deletion-reporting filters therefore supplied
 no positive control on this host. This was one diagnostic operation outside
 the eight-runtime qualification. Evidence ZIP SHA-256
 `36a402d097c3f86ff8ae97c9deb3d861cc927826c38bcb2e01ab713ed2fc5afa`.
+
+### Matched Server 2022 comparison
+
+A fresh Server 2022 host (build 20348, us-west-2 AMI
+`ami-0067d2937ffc21a69`) ran the same qualification ZIP as the Server 2025
+pilot. The input SHA-256 was
+`5dc66c11a45d280a6120c60dfca3d6e86c0a0289a6c2260a65f241bffd0dcf0c`.
+The transcript recorded a valid Microsoft signature, and Sysmon recorded the
+pinned SDelete 2.06 image at process-start record 521. The live policy digest
+matched the 2025 pilot, and Filter Manager showed SysmonDrv attached to C:.
+
+The single vendor invocation exited zero and removed its marker. Independent
+decoding of the exported EVTX found zero Event 28 records among 3,445 events.
+The archive SHA-256 was
+`1d727cc85e43ee2ae76d71dbd2c3bbd41d71f37992caa44e57504b9c4930ea14`.
+Both OS pilots therefore lack the sensor event required by the rule. They are
+supplemental observations, each with one vendor invocation. The Server 2025
+default-build qualification count for #91 remains zero.
