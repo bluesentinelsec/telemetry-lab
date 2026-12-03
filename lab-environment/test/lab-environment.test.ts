@@ -199,6 +199,18 @@ test('twenty Linux replication hosts use the frozen AMI and omit Windows', () =>
   expect(JSON.stringify(template.toJSON())).not.toContain('WindowsInstanceId');
 });
 
+test('the default Windows host installs the mock console child during boot', () => {
+  const hosts = Object.values(synth().findResources('AWS::EC2::Instance'));
+  const windows = hosts.find(host => JSON.stringify(host.Properties.UserData).includes('install-driver93.ps1'));
+  expect(windows).toBeDefined();
+  const data = windows!.Properties.UserData['Fn::Base64'];
+  const rendered = typeof data === 'string' ? data :
+    data['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
+  expect(rendered).toContain('install-keepass-fixture.ps1');
+  expect(rendered).toContain('KeePassFixture.cs');
+  expect(Buffer.byteLength(rendered)).toBeLessThanOrEqual(16384);
+});
+
 test('qualification provisions its actor fixtures and TCP listener on the single Windows host', () => {
   const app = new cdk.App();
   const stack = new LabEnvironmentStack(app, 'Qualification', {

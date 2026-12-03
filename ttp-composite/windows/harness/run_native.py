@@ -47,7 +47,8 @@ def execute(program, mode, operation, source, target, work, receipt):
     arguments = [mode_arg, str(source), str(target)]
     if operation == "service_mode_fixture" and mode == "active":
         arguments = ["service", "where", "Name='TelemetryLabFixture'", "call", "ChangeStartMode", "Manual"]
-    with subprocess.Popen([str(program), *arguments], cwd=work,
+    flags = subprocess.CREATE_NEW_CONSOLE if operation == "keepass_console" else 0
+    with subprocess.Popen([str(program), *arguments], cwd=work, creationflags=flags,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
         receipt["pid"] = process.pid
         try:
