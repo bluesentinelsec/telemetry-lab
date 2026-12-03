@@ -133,8 +133,8 @@ def marker_release_records(attempt, events, parent_guid):
     return records
 
 
-def console_shutdown_records(attempt, events, parent_guid, start, end):
-    """Associate a broker event with the specific child that acknowledged shutdown."""
+def owned_child_thread_records(attempt, events, parent_guid, start, end):
+    """Match a remote-thread event to the witnessed child and the case-specific source."""
     actor = attempt.get('fixture_actor', '').casefold()
     digest = attempt.get('fixture_sha256', '').upper()
     pid = str(attempt.get('fixture_pid', ''))
@@ -147,18 +147,25 @@ def console_shutdown_records(attempt, events, parent_guid, start, end):
                 and 'SHA256=' + digest in e['fields'].get('Hashes', '').upper().split(',')]
     if len(children) != 1 or not children[0] or children[0] == '{00000000-0000-0000-0000-000000000000}':
         return None, set(), set()
-    target, broker = set(), set()
+    target, matched = set(), set()
     for event in events:
         f = event['fields']
         if (event['event_id'] != 8 or f.get('TargetProcessGuid') != children[0]
                 or str(f.get('TargetProcessId')) != pid or f.get('TargetImage', '').casefold() != actor):
             continue
         target.add(str(event['record_id']))
-        if (f.get('SourceImage', '').casefold() == r'c:\windows\system32\csrss.exe'
-                and f.get('StartFunction') == 'CtrlRoutine' and f.get('UtcTime')
-                and start - timedelta(milliseconds=100) <= timestamp(f['UtcTime']) <= end + timedelta(seconds=1)):
-            broker.add(str(event['record_id']))
-    return children[0], target, broker
+        if not f.get('UtcTime') or not start - timedelta(milliseconds=100) <= timestamp(f['UtcTime']) <= end + timedelta(seconds=1):
+            continue
+        if attempt['case_id'] == 'editor_debug':
+            source_matches = (f.get('ProcessGuid') == parent_guid and
+                              str(f.get('ProcessId')) == str(attempt['process']['pid']) and
+                              f.get('SourceImage', '').casefold() == attempt['executable'].casefold())
+        else:
+            source_matches = (f.get('SourceImage', '').casefold() == r'c:\windows\system32\csrss.exe' and
+                              f.get('StartFunction') == 'CtrlRoutine')
+        if source_matches:
+            matched.add(str(event['record_id']))
+    return children[0], target, matched
 
 
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
@@ -232,11 +239,14 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                 'cmd.exe /d /c ver', image + ' /d /c ver', '"' + image + '" /d /c ver',
             ):
                 target_records.add(str(event['record_id']))
-    console = attempt['case_id'] == 'keepass_console'
-    if console:
+    child_thread_case = attempt['case_id'] in ('keepass_console', 'editor_debug')
+    if child_thread_case:
         parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
-        console_child, console_target_records, target_records = console_shutdown_records(attempt, events, parent, start, end)
-        attributable.update(console_target_records)
+        child_guid, child_events, target_records = owned_child_thread_records(attempt, events, parent, start, end)
+        attributable.update(child_events)
+        if attempt['case_id'] == 'editor_debug':
+            parent_hashes = starts[0]['fields'].get('Hashes', '').upper().split(',') if parent else []
+            valid = valid and 'SHA256=' + attempt.get('executable_sha256', '').upper() in parent_hashes
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
              and str(a.get('RecordID','')) in target_records]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.
@@ -302,10 +312,16 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
-    if console:
-        detail.update(console_child_guid=console_child, console_target_records=sorted(console_target_records),
-                      console_broker_records=sorted(target_records))
-        if valid and (not console_child or (attempt['mode'] == 'active' and len(target_records) != 1)):
+    if child_thread_case:
+        if attempt['case_id'] == 'keepass_console':
+            detail.update(console_child_guid=child_guid, console_target_records=sorted(child_events),
+                          console_broker_records=sorted(target_records))
+        else:
+            detail.update(editor_child_guid=child_guid, editor_target_records=sorted(child_events),
+                          debugger_records=sorted(target_records))
+        if valid and (not child_guid or (attempt['mode'] == 'active' and not target_records)):
+            valid, outcome = False, 'attribution-incomplete'
+        if valid and attempt['case_id'] == 'keepass_console' and attempt['mode'] == 'active' and len(target_records) != 1:
             valid, outcome = False, 'attribution-incomplete'
     if retained_marker:
         detail['marker_release_records'] = sorted(target_records)
