@@ -58,7 +58,9 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxOnly?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
+  readonly windowsMarkerDiagnostic?: boolean;
   readonly windowsQualificationOnly?: boolean;
+  readonly windowsOfflineQualification?: boolean;
   readonly windowsRuntimeIsolation?: boolean;
   readonly windowsSystemVersionQuery?: boolean;
   readonly uncommonPortFixture?: boolean;
@@ -100,11 +102,18 @@ export class LabEnvironmentStack extends cdk.Stack {
     this.node.setContext('@aws-cdk/aws-ec2:uniqueImdsv2TemplateName', true);
 
     if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
+    if (props.windowsMarkerDiagnostic && !(props.windowsQualificationOnly && props.qualificationPayload)) {
+      throw new Error('windowsMarkerDiagnostic requires a Windows qualification payload');
+    }
     if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
     if (props.windowsSystemVersionQuery && !(props.windowsQualificationOnly && props.qualificationPayload)) {
       throw new Error('windowsSystemVersionQuery requires a Windows qualification payload');
     }
+    if (props.windowsOfflineQualification && !(props.windowsQualificationOnly && props.qualificationPayload)) {
+      throw new Error('windowsOfflineQualification requires a Windows qualification payload');
+    }
+    const windowsSubnet = props.windowsOfflineQualification ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC;
     const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
     if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
       throw new Error('windowsRuntimeIsolation requires one qualification payload and derives the host count from the eight runtimes');
@@ -139,7 +148,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       ...(props.availabilityZones ? { availabilityZones: props.availabilityZones } : { maxAzs: 2 }),
       natGateways: 0,
       subnetConfiguration: [
-        { name: 'public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 },
+        { name: props.windowsOfflineQualification ? 'offline' : 'public', subnetType: windowsSubnet, cidrMask: 24 },
       ],
     });
 
@@ -266,7 +275,17 @@ export class LabEnvironmentStack extends cdk.Stack {
       : undefined;
 
     if (qualificationPayload) {
-      vpc.addGatewayEndpoint('QualificationS3', {service: ec2.GatewayVpcEndpointAwsService.S3});
+      const endpoint = vpc.addGatewayEndpoint('QualificationS3', {service: ec2.GatewayVpcEndpointAwsService.S3});
+      if (props.windowsOfflineQualification && studyProbes) {
+        endpoint.addToPolicy(new iam.PolicyStatement({
+          principals: [new iam.AnyPrincipal()], actions: ['s3:GetObject'],
+          resources: [qualificationPayload, studyProbes].map(asset => asset.bucket.arnForObjects(asset.s3ObjectKey)),
+        }));
+        endpoint.addToPolicy(new iam.PolicyStatement({
+          principals: [new iam.AnyPrincipal()], actions: ['s3:PutObject', 's3:AbortMultipartUpload'],
+          resources: [dataBucket.arnForObjects('native-qualification/*')],
+        }));
+      }
     }
 
     const hosts: ec2.Instance[] = [];
@@ -337,8 +356,11 @@ export class LabEnvironmentStack extends cdk.Stack {
       stageScript('native-fixtures/command-actors/CommandActor.cs');
       stageScript('native-fixtures/command-actors/install-command-actors.ps1');
       windowsCommands.push("& 'C:\\lab\\install-command-actors.ps1'");
-      stageScript('native-fixtures/install-driver93.ps1');
-      windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
+      // The marker-only OS comparison does not exercise the Server 2025 Beep driver.
+      if (!props.windowsMarkerDiagnostic) {
+        stageScript('native-fixtures/install-driver93.ps1');
+        windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
+      }
       if (!props.windowsQualificationOnly || props.keepassTargetFixture || qualificationPayload) {
         stageScript('KeePassFixture.cs');
         stageScript('install-keepass-fixture.ps1');
@@ -452,7 +474,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       })) : defaultUserData;
       const windows = new ec2.Instance(this, 'WindowsHost' + suffix, {
         vpc,
-        vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
+        vpcSubnets: { subnetType: windowsSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
         instanceType: new ec2.InstanceType(instanceType),
         machineImage: props.windowsAmiId
           ? ec2.MachineImage.genericWindows({ [this.region]: props.windowsAmiId })
