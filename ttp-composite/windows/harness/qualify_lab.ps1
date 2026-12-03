@@ -84,6 +84,7 @@ if ('component_image' -in $Cases -and (Test-Path "$payloadPath/fixtures/comsvcs.
     if ((Get-FileHash -LiteralPath $image).Hash -ne $digest) {throw 'Staged component digest mismatch'}
     @{sha256=$digest; staged_path=$image; source='Microsoft Windows Server Core 10.0.17763.1697 AMD64'} |
         ConvertTo-Json | Set-Content "$out/evidence/component-image.json" -Encoding UTF8
+    & "$PSScriptRoot/confirm-component-image.ps1" -Image $image -Evidence "$out/evidence/component-readiness.json"
 }
 $failures = @()
 foreach ($build in $builds) {

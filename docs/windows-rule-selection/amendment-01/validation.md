@@ -172,3 +172,13 @@ Windows reported a valid signature for that catalog. The symbol service
 supplied identical DLL bytes. The qualification payload stages those bytes
 on the original Server 2025 measurement image.
 [Fixture source and reproduction](../../../lab-environment/README.md#renamed-component-image)
+
+On the first host using the historical component, the detector emitted the
+selected alert on eight native image-load records and all eight controls passed.
+Seven active attempts met the existing process-GUID attribution criterion.
+For C/MSVCRT, the image-load record 19762 contained the attempt's unique paths,
+PID, load time, digest and rule-listed import hash. It was published about
+91 seconds after the load with an all-zero process GUID. The original result
+remains prerequisite-unverified. The archive SHA-256 is
+`7132241fd872941b07c8d6c73b7fbcc975b89a147db8a7a0967f8588c7ba3b7e`.
+[First-host observations](component-image-cold.csv)
