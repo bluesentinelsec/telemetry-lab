@@ -435,7 +435,7 @@
       "rule_id": "97ed33b3-cb57-f6d6-631e-cea1c26564c1",
       "title": "Suspicious Renamed Comsvcs DLL Loaded By Rundll32",
       "family": "Image load",
-      "behavior": "A measured rundll32.exe-named fixture maps a copy of the installed comsvcs.dll under a different basename with DLL entry points and import resolution disabled. Compare the Sysmon image-load import hash with the pinned rule.",
+      "behavior": "A measured rundll32.exe-named fixture maps a copy of comsvcs.dll under a different basename with DLL entry points and import resolution disabled. The CDK qualification payload provides a catalog-signed Windows component with a listed import hash.",
       "path": "sigma/sysmon/image_load/image_load_dll_comsvcs_load_renamed_version_by_rundll32.yml",
       "sha256": "1afb1891dcec384b22cf9a184ffa52f44a6dadb2bd60ac9a544522b68511db29",
       "authors": "Nasreddine Bencherchali (Nextron Systems)",

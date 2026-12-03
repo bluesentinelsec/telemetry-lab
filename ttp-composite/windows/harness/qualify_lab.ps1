@@ -73,6 +73,19 @@ $results = New-Item -Type Directory "$out/evidence"
     selected = @($catalog.candidates | Where-Object {$_.case_id -in $Cases} | Select-Object case_id, rule_id)
     planned_attempts = $Cases.Count * $builds.Count * 2
 } | ConvertTo-Json -Depth 4 | Set-Content "$out/evidence/scope.json" -Encoding UTF8
+if ('component_image' -in $Cases -and (Test-Path "$payloadPath/fixtures/comsvcs.dll")) {
+    $digest = '0b1990ca82e3df88ab60bd349d41a1794c4c5a5195324f1aac80e721678b1ab3'
+    $source = "$payloadPath/fixtures/comsvcs.dll"
+    if ((Get-FileHash -LiteralPath $source).Hash -ne $digest) {throw 'Component asset digest mismatch'}
+    $fixture = Join-Path $env:ProgramFiles 'TelemetryLabComponents'
+    [void][IO.Directory]::CreateDirectory($fixture)
+    $image = Join-Path $fixture 'comsvcs.dll'
+    Copy-Item -LiteralPath $source -Destination $image -Force
+    if ((Get-FileHash -LiteralPath $image).Hash -ne $digest) {throw 'Staged component digest mismatch'}
+    @{sha256=$digest; staged_path=$image; source='Microsoft Windows Server Core 10.0.17763.1697 AMD64'} |
+        ConvertTo-Json | Set-Content "$out/evidence/component-image.json" -Encoding UTF8
+    & "$PSScriptRoot/confirm-component-image.ps1" -Image $image -Evidence "$out/evidence/component-readiness.json"
+}
 $failures = @()
 foreach ($build in $builds) {
     $destination = Join-Path $results.FullName $build.Name
