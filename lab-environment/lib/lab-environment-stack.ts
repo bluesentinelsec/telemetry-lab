@@ -56,6 +56,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly hostPairs?: number;
   /** Skip the Windows host when validating Linux-only changes. */
   readonly linuxOnly?: boolean;
+  /** Provide a private Debian subnet with outbound-only IPv4 through one NAT gateway. */
+  readonly linuxNatEgress?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsMarkerDiagnostic?: boolean;
@@ -113,6 +115,8 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (props.windowsOfflineQualification && !(props.windowsQualificationOnly && props.qualificationPayload)) {
       throw new Error('windowsOfflineQualification requires a Windows qualification payload');
     }
+    if (props.linuxNatEgress && !props.linuxOnly) throw new Error('linuxNatEgress requires linuxOnly');
+    const debianSubnet = props.linuxNatEgress ? ec2.SubnetType.PRIVATE_WITH_EGRESS : ec2.SubnetType.PUBLIC;
     const windowsSubnet = props.windowsOfflineQualification ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC;
     const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
     if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
@@ -139,16 +143,17 @@ export class LabEnvironmentStack extends cdk.Stack {
       autoDeleteObjects: true,
     });
 
-    // Dedicated, minimal VPC: public subnets + internet gateway, NO NAT gateway.
+    // Default VPC uses public subnets and a direct internet gateway.
     // Public subnets give each host a direct, free egress path to the internet
     // and S3; a NAT gateway would add ~$32/mo for no benefit here. The VPC is
     // created and destroyed with the stack, so `cdk destroy` leaves nothing
     // behind, and it never depends on the account's default VPC existing.
     const vpc = new ec2.Vpc(this, 'LabVpc', {
       ...(props.availabilityZones ? { availabilityZones: props.availabilityZones } : { maxAzs: 2 }),
-      natGateways: 0,
+      natGateways: props.linuxNatEgress ? 1 : 0,
       subnetConfiguration: [
         { name: props.windowsOfflineQualification ? 'offline' : 'public', subnetType: windowsSubnet, cidrMask: 24 },
+        ...(props.linuxNatEgress ? [{ name: 'debian', subnetType: debianSubnet, cidrMask: 24 }] : []),
       ],
     });
 
@@ -295,7 +300,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (!props.windowsOnly) {
       const debian = new ec2.Instance(this, 'DebianHost' + suffix, {
         vpc,
-        vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
+        vpcSubnets: { subnetType: debianSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
         instanceType: new ec2.InstanceType(instanceType),
         machineImage: props.debianAmiId ? ec2.MachineImage.genericLinux({ [this.region]: props.debianAmiId }) : ec2.MachineImage.lookup({
           name: 'debian-13-amd64-*',
