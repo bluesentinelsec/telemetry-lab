@@ -26,4 +26,5 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(set(implemented), FILES.keys() | SYSTEM | CHILDREN | CALENDAR)
         for language, ext in [("c", "c"), ("cpp", "cpp"), ("go", "go"), ("rust", "rs")]:
             files = (ROOT / "ttp-composite/windows" / language).glob("*/main." + ext)
-            self.assertCountEqual((p.parent.name for p in files), implemented)
+            self.assertNotIn("blocked_executable", implemented)
+            self.assertCountEqual((p.parent.name for p in files), set(implemented) | {"blocked_executable"})

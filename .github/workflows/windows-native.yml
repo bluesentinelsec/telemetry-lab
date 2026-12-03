@@ -50,6 +50,7 @@ jobs:
         run: |
           set -eu
           python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" composite-dist/coverage --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
+          python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" --supplemental composite-dist/supplemental --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
       - if: matrix.lang == 'rust'
         uses: ilammy/msvc-dev-cmd@v1
       - if: matrix.lang == 'rust'
@@ -60,11 +61,16 @@ jobs:
           $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter '*.CRT' | Select-Object -First 1
           if (!$crt) {throw 'Cannot locate the MSVC redistributable'}
           python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" composite-dist/coverage --runtime-bin $crt.FullName
+          if ($LASTEXITCODE) {throw 'Sampled build failed'}
+          python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" --supplemental composite-dist/supplemental --runtime-bin $crt.FullName
       - name: Compare the source roster with the frozen draw
         run: python -m unittest discover -s ttp-composite/windows/harness -p test_native_scope.py
       - name: Check the unfiltered qualification entry point
         if: matrix.runtime == 'ucrt'
         run: python -m unittest discover -s ttp-composite/windows/harness -p test_qualification_draw.py
+      - name: Check supplemental Blocking scope and attribution
+        if: matrix.runtime == 'ucrt'
+        run: python -m unittest discover -s ttp-composite/windows/harness -p test_blocked_executable.py
       - name: Verify independent behavior receipts
         shell: pwsh
         run: |

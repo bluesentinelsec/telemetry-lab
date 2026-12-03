@@ -18,7 +18,11 @@ if ($fullDraw) {
     }
     $Cases = @($catalog.candidates.case_id)
 }
-if (@($Cases | Select-Object -Unique).Count -ne $Cases.Count -or @($Cases | Where-Object {$_ -notin $catalog.candidates.case_id}).Count) {
+$supplemental = 'blocked_executable' -in $Cases
+if ($supplemental -and ($Cases.Count -ne 1 -or $Runtime)) {
+    throw 'The supplemental executable case requires a dedicated eight-build run'
+}
+if (!$supplemental -and (@($Cases | Select-Object -Unique).Count -ne $Cases.Count -or @($Cases | Where-Object {$_ -notin $catalog.candidates.case_id}).Count)) {
     throw 'Unknown or duplicate case in requested qualification'
 }
 . "$PSScriptRoot/qualification-profile.ps1"
@@ -57,6 +61,10 @@ Add-Content -Encoding ascii $hostsFile "`n127.0.0.42 katz-panel.com.localhost _l
 Clear-DnsClientCache
 Start-Sleep -Seconds 5
 $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
+if ($supplemental) {
+    & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -OutDir $out -Sensor $sys -Detector $hb
+    return
+}
 $builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
 if ($builds.Count -ne 8) {throw 'Expected eight runtime build artifacts'}
 if ($Runtime) {
