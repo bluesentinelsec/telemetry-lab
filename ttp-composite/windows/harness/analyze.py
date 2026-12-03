@@ -133,6 +133,34 @@ def marker_release_records(attempt, events, parent_guid):
     return records
 
 
+def console_shutdown_records(attempt, events, parent_guid, start, end):
+    """Associate a broker event with the specific child that acknowledged shutdown."""
+    actor = attempt.get('fixture_actor', '').casefold()
+    digest = attempt.get('fixture_sha256', '').upper()
+    pid = str(attempt.get('fixture_pid', ''))
+    if not (parent_guid and actor and digest and pid):
+        return None, set(), set()
+    children = [e['fields'].get('ProcessGuid') for e in events if e['event_id'] == 1
+                and e['fields'].get('ParentProcessGuid') == parent_guid
+                and str(e['fields'].get('ProcessId')) == pid
+                and e['fields'].get('Image', '').casefold() == actor
+                and 'SHA256=' + digest in e['fields'].get('Hashes', '').upper().split(',')]
+    if len(children) != 1 or not children[0] or children[0] == '{00000000-0000-0000-0000-000000000000}':
+        return None, set(), set()
+    target, broker = set(), set()
+    for event in events:
+        f = event['fields']
+        if (event['event_id'] != 8 or f.get('TargetProcessGuid') != children[0]
+                or str(f.get('TargetProcessId')) != pid or f.get('TargetImage', '').casefold() != actor):
+            continue
+        target.add(str(event['record_id']))
+        if (f.get('SourceImage', '').casefold() == r'c:\windows\system32\csrss.exe'
+                and f.get('StartFunction') == 'CtrlRoutine' and f.get('UtcTime')
+                and start - timedelta(milliseconds=100) <= timestamp(f['UtcTime']) <= end + timedelta(seconds=1)):
+            broker.add(str(event['record_id']))
+    return children[0], target, broker
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -204,6 +232,11 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                 'cmd.exe /d /c ver', image + ' /d /c ver', '"' + image + '" /d /c ver',
             ):
                 target_records.add(str(event['record_id']))
+    console = attempt['case_id'] == 'keepass_console'
+    if console:
+        parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
+        console_child, console_target_records, target_records = console_shutdown_records(attempt, events, parent, start, end)
+        attributable.update(console_target_records)
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
              and str(a.get('RecordID','')) in target_records]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.
@@ -269,6 +302,11 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
         elif logon != '0x3e7' or not any(name in user for name in ('AUTHORI', 'AUTORI')):
             valid, outcome = False, 'prerequisite-unmet'
     detail = {}
+    if console:
+        detail.update(console_child_guid=console_child, console_target_records=sorted(console_target_records),
+                      console_broker_records=sorted(target_records))
+        if valid and (not console_child or (attempt['mode'] == 'active' and len(target_records) != 1)):
+            valid, outcome = False, 'attribution-incomplete'
     if retained_marker:
         detail['marker_release_records'] = sorted(target_records)
         if valid and not target_records:

@@ -128,7 +128,7 @@ try {
         $xml = [xml]$event.ToXml()
         $fields = @{}
         foreach ($f in $xml.Event.EventData.Data) {
-            if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','ParentProcessGuid','ProcessGuid','ParentImage','CommandLine','User','LogonId',
+            if ($f.Name -in 'Image','ProcessId','SourceProcessId','SourceProcessGuid','SourceImage','TargetImage','TargetProcessId','TargetProcessGuid','StartFunction','ParentProcessGuid','ProcessGuid','ParentImage','CommandLine','User','LogonId',
                             'DestinationIp','DestinationPort','DestinationHostname','Initiated','ImageLoaded','Device','Name','Type','Operation','Destination','UtcTime','Hash','Hashes','TargetObject','Details','TargetFilename','CreationUtcTime') {
                 $fields[$f.Name] = [string]$f.'#text'
             }

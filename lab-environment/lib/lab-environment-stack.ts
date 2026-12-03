@@ -340,13 +340,9 @@ export class LabEnvironmentStack extends cdk.Stack {
       stageScript('native-fixtures/install-driver93.ps1');
       windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
       if (props.windowsQualificationOnly) {
-        if (props.keepassTargetFixture) {
-          for (const filename of ['KeePassFixture.cs', 'install-keepass-fixture.ps1']) {
-            const content = fs.readFileSync(path.join(__dirname, '../scripts', filename)).toString('base64');
-            windowsCommands.push(
-              `[IO.File]::WriteAllBytes('C:\\lab\\${filename}', [Convert]::FromBase64String('${content}'))`,
-            );
-          }
+        if (props.keepassTargetFixture || qualificationPayload) {
+          stageScript('KeePassFixture.cs');
+          stageScript('install-keepass-fixture.ps1');
           windowsCommands.push(
             "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
           );
