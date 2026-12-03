@@ -1,0 +1,32 @@
+rule_id,title,in_roster,shares_tag,eligible,rule_sha256
+05592793-60ba-a781-f058-0218e4f38976,Potential Credential Dumping Attempt Via PowerShell,False,False,False,79473e60e42c4ba72a2de0369ba1978c432e92e37b471256d133524f71c7c373
+0d857f1c-698b-1bdf-6e08-fcde973ef799,Potential Direct Syscall of NtOpenProcess,False,False,False,439df99d6b0e517425798bece3e5df7d7e3ba023fec2cc0382ec46264647e29f
+0d9cc92d-3ed8-beeb-dea9-8447f14fc31e,Uncommon Process Access Rights For Target Image,True,False,False,1216a2e4470b867927bd6579075822e45d98db95c487599f71f098b51ba164f4
+15f4cf85-bf21-fc2e-1892-1318353ab8fb,LSASS Access From Potentially White-Listed Processes,False,False,False,75d70fdc6a4131e9e9c547fdad695daa2e0285d922ae896b6b3b4dff792b306b
+1aa4842f-b977-3d3b-77cc-0b3f2f3684cd,Malware Shellcode in Verclsid Target Process,False,False,False,7bcbba92f15b4c7e5dc61d1814323163da90edd3c119eb776d5d5b2f13a44880
+1bb242c0-2050-4e4d-ac1b-36633c7490d8,Potential Shellcode Injection,False,False,False,fb5645e1ed6315b041fc516c0989a4016c5e9557919e69ba59cff19e3a4b0832
+223c7be6-fae4-1aaf-60a6-7ddda220e017,Suspicious Process Access of MsMpEng by WerFaultSecure - EDR-Freeze,False,False,False,8d9ce229f02f9298e7983f4bb3ca14f1976b5e032917607305c452dffc9e3f09
+27b30e6e-16ce-9736-fb38-a7e3ce4a693b,Credential Dumping by LaZagne,False,False,False,ff184e40c9be89fddd4b161066e05b461a4b484e0ef98b63c2bf53754a80520d
+2c3fe596-fa81-d290-888c-81d91f112fe8,Remote LSASS Process Access Through Windows Remote Management,False,False,False,9185672c0369b02c5ab2c2f21e9ebfe4af4f56172a9d94a5865e0d0b7e2f41ac
+3daaf4a0-6fa5-8b2a-a8a0-e0ca214296c6,HackTool - Generic Process Access,False,False,False,492ed9bfe1ffff6817a0a5d08390224ebfe38425e4dec41528bb544227a10df5
+6b333847-96a1-7c55-aaf4-74061d3a37f0,Potential Credential Dumping Activity Via LSASS,False,False,False,d2fbc9e6d4d6f1358a25fee5afbf6caf218ec0b27d2c902cbbe815174f575b12
+781d6bd8-bb6d-642d-98ad-587bc95016fa,LSASS Memory Access by Tool With Dump Keyword In Name,False,False,False,085869704318673837e54ba2c28491726696ce0cf0bdd788edd48b7750f527e0
+802d822e-40ea-c4d1-273d-32cc37aa88cb,Function Call From Undocumented COM Interface EditionUpgradeManager,False,True,True,83c60601fd21dc05a3d8c545aba796d01147ded17a5eb976661679cf8d8ade3a
+85b8a775-44e4-eb84-dc07-cd5cbe15efad,Credential Dumping Attempt Via WerFault,False,False,False,3c0f02c5983ea5edbdcddae3146dfa0e0a14ea4dd61b4b22ccfc7764004261f6
+89c4e24b-14d5-62d0-865a-343ed4bb2b3e,HackTool - CobaltStrike BOF Injection Pattern,False,False,False,19d7b9e1ddbce83801e52fea789c56c4c1eea68e5521b9748d973a1e1362c5b4
+94bc1b65-1336-3735-7fc2-354962c14e43,Credential Dumping Activity By Python Based Tool,False,False,False,c9600069325d71c94846222270534364de62d2d0dc0d27fa9d09684aa425d675
+9801674c-b795-40cd-7d3c-07bf1efe2748,CMSTP Execution Process Access,False,False,False,d57567dd50fd6d9b688f09830e1bb91dc743267fd4d5b5513abbb103cb8f0c22
+98aafef9-cf68-98a0-abc1-0a647363e325,UAC Bypass Using WOW64 Logger DLL Hijack,True,True,False,fbe1a86ca18c3174321cc0060489023b7e552a21bd7aee1716523969e739c9b2
+9a7f9790-3844-a26b-0c2a-ff6ae8f08c07,Credential Dumping Attempt Via Svchost,False,False,False,c46e887ff1904a99e2d0ed8edfeffe249f895f9dbae0742ae0f1ab90c2cbd64b
+9c7cc7d6-126f-078d-d995-13b0d656e87b,Suspicious Svchost Process Access,False,False,False,34d80c3f02d82f8be332e25fa5bf3a92069a14b2bc44d49147393e936ab85f7a
+9d23c8ba-e052-424b-ea5c-ce5a94c2bc9d,HackTool - SysmonEnte Execution,False,False,False,ad90795d970f54efbc83c8f265218cb10749109092e148d78b7474991c431681
+a326b83d-b560-be08-8200-0f2cd7ab7ac7,Potential Exploitation of RCE Vulnerability CVE-2025-33053 - Process Access,False,False,False,27ef6ad7813de45e4666a172933cc265529a55bbe46d66253086dccddd09bc94
+a840e5b2-4db3-beda-f9b5-d0fae8393d59,Uncommon GrantedAccess Flags On LSASS,False,False,False,b1b1fbcc3510777e1c0bf18aab18714b7f876102c6e22dece615ac1656f451e8
+a91d6feb-5272-205e-335f-9e1c6b4617a9,Lsass Memory Dump via Comsvcs DLL,False,False,False,df8042fbbb57393eb93e590664ee9a66d6f88c0449310b5ff2ac4d1a5209d11f
+b961f203-200a-0627-5e59-15bceaf72ab3,Suspicious LSASS Access Via MalSecLogon,False,False,False,c249de580ae6ff376432adb5371d80aa5f30b5dfef70f7f90875c39c07c9f2f6
+d47c56af-77f3-09be-48c3-4020f2593659,HackTool - HandleKatz Duplicating LSASS Handle,False,False,False,fe60880489210be84b54663e93af981996038b48da71dd70f2da08b7bb13654c
+d67081cb-334a-b0b2-a23b-da3aaeff0cfe,LSASS Access From Program In Potentially Suspicious Folder,False,False,False,72ceb4ae704b14f35acbb65ce8fedf7524f3df00797869ff2deca8a8f6e61d3d
+db52c151-9513-425e-ff4f-84a33aa3fe46,Suspicious Process Access to LSASS with Dbgcore/Dbghelp DLLs,False,False,False,132e5e9f7635b6a16ccc89c777ca554bb8b563e9d36e8249cc819b964a19df16
+ddd83c05-c922-1697-ccd4-5e0c6b592cde,HackTool - LittleCorporal Generated Maldoc Injection,False,False,False,aa20e35ec792270cf0bf46fe654124c331076d1663257ffbc1551aa7c7a2318b
+e4bf363e-d6d2-fb08-7995-81b69b1277c6,Potentially Suspicious GrantedAccess Flags On LSASS,False,False,False,cc3b3fcfd458d1620d259e7621bff8bc9962d8b84960a3274c344a0808f6ec48
+eee79b85-c08d-d643-8662-1b0498ac07b0,Credential Dumping by Pypykatz,False,False,False,96bfb65868b2fd1e22425fc99242f61cd3e46586588415fe0e57979605c0dceb

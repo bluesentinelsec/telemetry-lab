@@ -11,3 +11,26 @@ The resulting working rule is **Function Call From Undocumented COM Interface Ed
 ## Feasibility decision before measurement
 
 Use the inbox DISM executable for a read-only query of the installed Windows edition on a fresh Server 2025 CDK host. Use the same executable for a read-only international-settings query as control. Use the stock detector pack and frozen sensor policy. Preserve the process IDs, command outputs, EVTX and detector CSVs for each mode. Count a positive only when the selected UUID alerts on an Event 10 with the required trace attributable to the DISM process or a traced descendant. Require zero selected alerts in the control. Successful command output or a DLL load alone cannot qualify the pilot. A passing pilot would establish a candidate behavior for subsequent four-language qualification.
+
+## Reproduction
+
+[frame.csv](frame.csv) records all 31 family members, the publisher rule hashes, both eligibility decisions and the sole qualifying UUID. The [working roster](implementation-roster.csv) keeps 56 unique implementation IDs and carries the sampled UUID alongside each. Reproduce both files from the release ZIP with Python 3 and PyYAML.
+
+```sh
+python3 scripts/windows-rule-selection/amendment_03.py "$DETECTOR_ZIP" --frame | diff - docs/windows-rule-selection/amendment-03/frame.csv
+python3 scripts/windows-rule-selection/amendment_03.py "$DETECTOR_ZIP" | diff - docs/windows-rule-selection/amendment-03/implementation-roster.csv
+python3 -m unittest discover -s scripts/windows-rule-selection
+```
+
+The read-only pilot uses the standard [CDK qualification host](../../../lab-environment/README.md#Windows-driver-load-qualification-issue-93). Use an absolute input directory with the study's pinned `detector.zip`, `sysmon.zip` and `python.zip`. Run from the repository root.
+
+```sh
+python3 lab-environment/scripts/edition-query/package.py "$INPUT" "$INPUT/edition-pilot.zip"
+cd lab-environment
+npm ci
+npx cdk deploy -c stackName=WindowsEditionQueryPilot -c region=us-west-2 \
+  -c windowsOnly=true -c windowsQualificationOnly=true -c windowsAmiId=ami-00ce2b1e465187776 \
+  -c qualificationPayload="$INPUT/edition-pilot.zip" --outputs-file "$INPUT/outputs.json"
+```
+
+Download `native-qualification/evidence.zip` from the private output bucket before teardown. In the archive, `status.txt` indicates whether collection and evaluation completed. The separate `pilot_qualified` field in `verdict.json` reports the alarm outcome. To re-evaluate an extracted archive, run `python3 lab-environment/scripts/edition-query/evaluate.py "$EVIDENCE"`.
