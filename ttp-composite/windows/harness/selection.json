@@ -585,6 +585,17 @@
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/file/file_delete/file_delete_win_delete_own_image.yml"
     },
     {
+      "case_id": "keepass_console",
+      "rule_id": "530de1f5-9a4f-de84-01fd-77d76d53e31e",
+      "title": "Remote Thread Created In KeePass.EXE",
+      "family": "Remote thread",
+      "behavior": "Request graceful shutdown of the owned mock KeePass console child using Ctrl+Break. The control exits through a file marker. Windows brokers delivery and is the Sysmon thread source.",
+      "path": "sigma/sysmon/create_remote_thread/create_remote_thread_win_keepass.yml",
+      "sha256": "6ccd696b474cac995bbca75ba14962694f11c25a5b65e6f58b7e4cb6d169977d",
+      "authors": "Timon Hackenjos",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_remote_thread/create_remote_thread_win_keepass.yml"
+    },
+    {
       "case_id": "blocked_marker",
       "rule_id": "68f30671-6137-9dd2-97aa-cc8958cbd7cc",
       "title": "Sysmon Blocked File Shredding",

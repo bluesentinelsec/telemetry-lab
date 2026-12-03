@@ -77,6 +77,7 @@ jobs:
           & C:/lab/study-probes/storage.ps1 -Action Install
           & C:/lab/study-probes/install-retained-marker.ps1
           ./lab-environment/scripts/native-fixtures/command-actors/install-command-actors.ps1
+          ./lab-environment/scripts/install-keepass-fixture.ps1 -SourceFile ./lab-environment/scripts/KeePassFixture.cs
           ./lab-environment/scripts/native-fixtures/install-driver93.ps1
           ./lab-environment/scripts/native-fixtures/install-local-address.ps1
           ./lab-environment/scripts/excel-network/install.ps1 -Actor defaultpack -SourceFile ./lab-environment/scripts/native-fixtures/DefaultPackFixture.cs

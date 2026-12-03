@@ -298,3 +298,22 @@ once under its original basename with initialization disabled. Setup verifies
 its native image-load record, actor and digest before starting the first
 measured window. This gives every measured runtime an already-observed image.
 The readiness record is saved separately in `component-readiness.json`.
+
+### Mock KeePass console shutdown
+
+For the selected KeePass remote-thread rule, package `--case keepass_console`
+with the Windows qualification packager and deploy that payload on a Windows
+qualification host. CDK compiles the mock KeePass.exe and records its digest
+on both the standard Windows lab host and the qualification host.
+Each measured parent starts the mock in a new process group in its own console.
+After the child signals readiness, the active parent requests graceful shutdown
+with Ctrl+Break. The control asks the same child to finish through a file marker.
+The child records how it exited, and its PID must agree with the parent receipt.
+
+For active credit, the collector joins Sysmon Event 1 to the measured parent
+and the verified mock's digest, PID and process GUID. It then requires Event 8
+from the Windows console broker (csrss.exe, CtrlRoutine) targeting that child
+during the attempt, with the selected rule ID on the same record. A control also
+requires the owned child's start. Any selected alert on a thread event targeting
+that control child counts against the control. Runtime attribution covers the
+parent's process launch and shutdown request. Windows creates the thread.
