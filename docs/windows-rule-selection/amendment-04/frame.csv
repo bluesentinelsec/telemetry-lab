@@ -1,0 +1,32 @@
+rule_id,title,decision
+05592793-60ba-a781-f058-0218e4f38976,Potential Credential Dumping Attempt Via PowerShell,eligible
+0d857f1c-698b-1bdf-6e08-fcde973ef799,Potential Direct Syscall of NtOpenProcess,eligible
+0d9cc92d-3ed8-beeb-dea9-8447f14fc31e,Uncommon Process Access Rights For Target Image,reserved-sampled-id
+15f4cf85-bf21-fc2e-1892-1318353ab8fb,LSASS Access From Potentially White-Listed Processes,eligible
+1aa4842f-b977-3d3b-77cc-0b3f2f3684cd,Malware Shellcode in Verclsid Target Process,eligible
+1bb242c0-2050-4e4d-ac1b-36633c7490d8,Potential Shellcode Injection,eligible
+223c7be6-fae4-1aaf-60a6-7ddda220e017,Suspicious Process Access of MsMpEng by WerFaultSecure - EDR-Freeze,eligible
+27b30e6e-16ce-9736-fb38-a7e3ce4a693b,Credential Dumping by LaZagne,eligible
+2c3fe596-fa81-d290-888c-81d91f112fe8,Remote LSASS Process Access Through Windows Remote Management,eligible
+3daaf4a0-6fa5-8b2a-a8a0-e0ca214296c6,HackTool - Generic Process Access,eligible
+6b333847-96a1-7c55-aaf4-74061d3a37f0,Potential Credential Dumping Activity Via LSASS,eligible
+781d6bd8-bb6d-642d-98ad-587bc95016fa,LSASS Memory Access by Tool With Dump Keyword In Name,eligible
+802d822e-40ea-c4d1-273d-32cc37aa88cb,Function Call From Undocumented COM Interface EditionUpgradeManager,outgoing-case
+85b8a775-44e4-eb84-dc07-cd5cbe15efad,Credential Dumping Attempt Via WerFault,eligible
+89c4e24b-14d5-62d0-865a-343ed4bb2b3e,HackTool - CobaltStrike BOF Injection Pattern,eligible
+94bc1b65-1336-3735-7fc2-354962c14e43,Credential Dumping Activity By Python Based Tool,eligible
+9801674c-b795-40cd-7d3c-07bf1efe2748,CMSTP Execution Process Access,eligible
+98aafef9-cf68-98a0-abc1-0a647363e325,UAC Bypass Using WOW64 Logger DLL Hijack,reserved-sampled-id
+9a7f9790-3844-a26b-0c2a-ff6ae8f08c07,Credential Dumping Attempt Via Svchost,eligible
+9c7cc7d6-126f-078d-d995-13b0d656e87b,Suspicious Svchost Process Access,eligible
+9d23c8ba-e052-424b-ea5c-ce5a94c2bc9d,HackTool - SysmonEnte Execution,eligible
+a326b83d-b560-be08-8200-0f2cd7ab7ac7,Potential Exploitation of RCE Vulnerability CVE-2025-33053 - Process Access,eligible
+a840e5b2-4db3-beda-f9b5-d0fae8393d59,Uncommon GrantedAccess Flags On LSASS,eligible
+a91d6feb-5272-205e-335f-9e1c6b4617a9,Lsass Memory Dump via Comsvcs DLL,eligible
+b961f203-200a-0627-5e59-15bceaf72ab3,Suspicious LSASS Access Via MalSecLogon,eligible
+d47c56af-77f3-09be-48c3-4020f2593659,HackTool - HandleKatz Duplicating LSASS Handle,eligible
+d67081cb-334a-b0b2-a23b-da3aaeff0cfe,LSASS Access From Program In Potentially Suspicious Folder,eligible
+db52c151-9513-425e-ff4f-84a33aa3fe46,Suspicious Process Access to LSASS with Dbgcore/Dbghelp DLLs,eligible
+ddd83c05-c922-1697-ccd4-5e0c6b592cde,HackTool - LittleCorporal Generated Maldoc Injection,eligible
+e4bf363e-d6d2-fb08-7995-81b69b1277c6,Potentially Suspicious GrantedAccess Flags On LSASS,eligible
+eee79b85-c08d-d643-8662-1b0498ac07b0,Credential Dumping by Pypykatz,eligible
