@@ -97,14 +97,16 @@ def summarize(directory, workspace):
                 raise ValueError(f"{runtime}/{mode} build or fixture identity differs")
         if (fixture["source_role"] != "approved-transient" or fixture["target_origin"] != "local disk"
                 or fixture["sha256"].lower() != sha or fixture["image"].lower() != source
-                or fixture["source_removed"] is not True or manifest["runtime"] != runtime):
+                or manifest["runtime"] != runtime):
             raise ValueError(f"{runtime} fixture or build receipt differs")
-        qualified = (verdict["pilot_qualified"] and bool(active["query_only_alerts"]) and
+        alarm_qualified = (verdict["pilot_qualified"] and bool(active["query_only_alerts"]) and
                      bool(control["query_only_event10"]) and not control["selected_alerts"] and
                      not verdict["control"]["cohort_alerts"])
+        removed = fixture["source_removed"] is True
         def ids(records):
             return " ".join(map(str, records))
-        rows.append(dict(runtime=runtime, qualified=qualified, program_sha256=sha,
+        rows.append(dict(runtime=runtime, qualified=alarm_qualified and removed, alarm_qualified=alarm_qualified,
+                         source_removed=removed, program_sha256=sha,
                          archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
                          control_query_ids=ids(control["query_only_event10"]),
                          control_selected_count=len(control["selected_alerts"]),

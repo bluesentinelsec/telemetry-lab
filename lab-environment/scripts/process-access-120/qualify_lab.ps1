@@ -96,9 +96,16 @@ foreach ($buildRuntime in $assigned) {
             Remove-Item -LiteralPath $path -ErrorAction Stop
         }
     }
+    # Windows can finish deleting an image after Remove-Item returns.
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ((Test-Path -LiteralPath $image) -and $timer.Elapsed.TotalSeconds -lt 30) {
+        Start-Sleep -Milliseconds 200
+    }
+    $removed = !(Test-Path -LiteralPath $image)
     @{source_role=$spec.source_role; image=$image; sha256=$hash; target_origin='local disk';
-      source_removed=!(Test-Path -LiteralPath $image)} |
+      source_removed=$removed; cleanup_wait_ms=$timer.ElapsedMilliseconds} |
         ConvertTo-Json | Set-Content "$e/fixture.json" -Encoding UTF8
+    if (!$removed) {throw 'Transient source still present after the cleanup wait'}
     & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv"
     if ($LASTEXITCODE) {throw 'Incomplete or inconsistent evidence. Inspect private run archive.'}
 }

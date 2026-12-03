@@ -48,12 +48,18 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--binary", type=Path, help="single C feasibility probe")
     mode.add_argument("--builds", type=Path, help="downloaded Windows CI artifact directories")
+    parser.add_argument("--runtime", choices=sorted(RUNTIMES), help="repeat one verified CI artifact on a fresh host")
     parser.add_argument("--approved-source", action="store_true", help="stage the transient mock during each trial")
     args = parser.parse_args()
     tools = verified_tools(args.inputs)
     if args.builds:
         files, runtimes = artifacts(args.builds)
+        if args.runtime:
+            runtimes = [args.runtime]
+            files = {k: v for k, v in files.items() if k.startswith(f"builds/{args.runtime}/")}
     else:
+        if args.runtime:
+            parser.error("--runtime requires --builds")
         binary = args.binary.read_bytes()
         runtimes = ["c-pilot"]
         manifest = dict(runtime=runtimes[0], programs=[dict(case_id=CASE, sha256=hashlib.sha256(binary).hexdigest())],
