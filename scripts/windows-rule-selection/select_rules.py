@@ -123,15 +123,20 @@ def quotas(sizes, budget):
     return seats
 
 
+def rank_family(rules, seed):
+    ranked = []
+    for rule in rules:
+        rule_id = rule["rule_id"].lower()
+        digest = sha256(f"{seed}|{rule_id}".encode("utf-8"))
+        ranked.append((digest, rule_id, rule["title"]))
+    return sorted(ranked)
+
+
 def rank_rules(frame, budget):
     seats = quotas({family: len(rules) for family, rules in frame.items()}, budget)
     for family in sorted(frame):
-        ranked = []
-        for rule in frame[family]:
-            rule_id = rule["rule_id"].lower()
-            digest = sha256(f"{SEED}|{rule_id}".encode("utf-8"))
-            ranked.append((digest, rule_id, rule["title"]))
-        for rank, (digest, rule_id, title) in enumerate(sorted(ranked), start=1):
+        ranked = rank_family(frame[family], SEED)
+        for rank, (digest, rule_id, title) in enumerate(ranked, start=1):
             yield dict(family=family, family_size=len(ranked), quota=seats[family], rank=rank,
                        selected=rank <= seats[family], rule_id=rule_id, title=title, digest=digest)
 

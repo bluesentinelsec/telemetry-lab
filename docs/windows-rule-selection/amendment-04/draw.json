@@ -1,0 +1,9 @@
+{
+  "amendment": "04",
+  "family": "Process access",
+  "replaced_implementation_id": "802d822e-40ea-c4d1-273d-32cc37aa88cb",
+  "frame_commit": "5f18cfafedfb38389a8e7bcaa61ae44e680ba91c",
+  "frame_sha256": "458151af4c5b7e7ef60510c4375f9bb6ff9a2916535cc1f2201ab15e5b22ab1a",
+  "drawn_at_utc": "2026-12-03T22:30:36.659678+00:00",
+  "seed": "bc0baa8fcd09efc58da80893364035ce8a6707591822242de591a617c28261d9"
+}
