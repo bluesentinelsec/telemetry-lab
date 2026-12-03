@@ -1,0 +1,38 @@
+param([string]$Payload, [string]$OutDir, [string]$Sensor, [string]$Detector)
+$ErrorActionPreference = 'Stop'
+$channel = 'Microsoft-Windows-Sysmon/Operational'
+$evidence = (New-Item -ItemType Directory "$OutDir/evidence").FullName
+$helper = "$PSScriptRoot/blocked_executable_case.py"
+$catalog = Get-Content "$PSScriptRoot/selection.json" -Raw | ConvertFrom-Json
+if ((Get-FileHash $Detector).Hash -ne $catalog.provenance.executable_sha256) {throw 'Detector binary mismatch'}
+Copy-Item "$Payload/config.xml" "$evidence/profile.xml"
+& python "$PSScriptRoot/check_sensor.py" $Sensor "$evidence/profile.xml" "$evidence/sensor.txt"
+if ($LASTEXITCODE) {throw 'Installed sensor profile mismatch'}
+Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber | ConvertTo-Json |
+    Set-Content "$evidence/os.json" -Encoding UTF8
+$low = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
+& python $helper measure "$Payload/builds" $evidence
+if ($LASTEXITCODE) {throw 'Native pair collection failed'}
+Start-Sleep -Seconds 8
+$high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
+$query = "*[System[(EventID=1 or EventID=27) and EventRecordID > $low and EventRecordID <= $high]]"
+& wevtutil epl $channel "$evidence/events.evtx" "/q:$query"
+if ($LASTEXITCODE) {throw 'Sysmon export failed'}
+@(
+    '<records>'
+    Get-WinEvent -Path "$evidence/events.evtx" -Oldest | ForEach-Object { $_.ToXml() }
+    '</records>'
+) | Set-Content "$evidence/events.xml" -Encoding UTF8
+Push-Location (Split-Path $Detector)
+try {
+    foreach ($profile in 'reference','supplemental') {
+        if ($profile -eq 'supplemental') {
+            & python $helper enable (Get-Location).Path > "$evidence/detector-amendment.json"
+            if ($LASTEXITCODE) {throw 'Detector profile amendment failed'}
+        }
+        & $Detector dfir-timeline -f "$evidence/events.evtx" -o "$evidence/$profile.csv" -m low -p all-field-info --no-wizard > "$evidence/$profile.log"
+        if ($LASTEXITCODE) {throw "Detector evaluation failed for $profile"}
+    }
+} finally { Pop-Location }
+& python $helper qualify $evidence
+if ($LASTEXITCODE) {throw 'Event 27, alarm or same-binary control failed'}

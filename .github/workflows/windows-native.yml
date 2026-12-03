@@ -68,6 +68,9 @@ jobs:
       - name: Check the unfiltered qualification entry point
         if: matrix.runtime == 'ucrt'
         run: python -m unittest discover -s ttp-composite/windows/harness -p test_qualification_draw.py
+      - name: Check supplemental Blocking scope and attribution
+        if: matrix.runtime == 'ucrt'
+        run: python -m unittest discover -s ttp-composite/windows/harness -p test_blocked_executable.py
       - name: Verify independent behavior receipts
         shell: pwsh
         run: |

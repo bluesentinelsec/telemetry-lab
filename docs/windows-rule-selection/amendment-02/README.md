@@ -9,3 +9,23 @@ Hayabusa 4.1.0 excludes this exact Sigma UUID in favor of a publisher replacemen
 ## Qualification specified before implementation
 
 Build C, C++, Go and Rust with the existing eight Windows runtime configurations. For each binary, copy the inbox hostname.exe into fresh, separate active and control directories. Only the active basename matches the supplemental block policy. Never execute either copy. Preserve the binary digest and process creation record. Require an absent active destination, a matching Sysmon Event 27 with the same process GUID, image and destination, and the selected rule UUID on that exact event record. Require an intact control copy with the source hash and zero attributable Event 27 records or selected alerts. Record file-copy return status independently of enforcement. Preserve EVTX, detector output and input identities. A partial run cannot qualify the case.
+
+## Reproduce the dedicated run
+
+Download the eight `composite-windows-*` artifacts of the same Windows native CI run. The `supplemental` build directories have independent manifests, outside the sampled `coverage` directories. The CDK packager verifies the executables, runtime dependencies and three input ZIPs. Use the detector, Sysmon and embedded Python distributions specified in the [lab instructions](../../../lab-environment/README.md#Windows-driver-load-qualification-issue-93).
+
+```sh
+gh run download "$CI_RUN" --pattern 'composite-windows-*' --dir "$INPUT/builds"
+python3 lab-environment/scripts/package-driver93.py --case blocked_executable \
+  --builds "$INPUT/builds" --detector "$INPUT/detector.zip" --sysmon "$INPUT/sysmon.zip" \
+  --python "$INPUT/python.zip" --output "$INPUT/payload.zip"
+cd lab-environment
+npm ci
+npx cdk deploy -c stackName=WindowsExecutableBlockQualification -c region=us-west-2 \
+  -c windowsOnly=true -c windowsQualificationOnly=true -c windowsAmiId=ami-00ce2b1e465187776 \
+  -c qualificationPayload="$INPUT/payload.zip" --outputs-file "$INPUT/outputs.json"
+```
+
+Use absolute input paths. The stack uploads `native-qualification/evidence.zip` to its private output bucket. Download the evidence before destroying the stack. The host verifies the live sensor configuration, runs both modes for each binary, exports Sysmon records and scans that EVTX twice with the Windows Hayabusa binary. The reference and supplemental scans use the same log and rule YAML. The supplemental scan removes one exclusion. A publisher replacement UUID or an alert on a different record cannot qualify the selected rule.
+
+The sensor addition matches eight exact active destination paths on this host. The file-copy API may return success before enforcement removes the destination. Qualification records the copy exit independently, checks the resulting file, and verifies the executable and source hashes against Sysmon. The four programs and their same-binary controls run without any per-runtime detector changes.

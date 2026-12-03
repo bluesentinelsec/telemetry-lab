@@ -3,12 +3,16 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / "ttp-composite/windows/harness"
+sys.path.insert(0, str(HARNESS))
+import blocked_executable_case as executable
+
 RUNTIMES = {"ucrt", "msvcrt", "libcxx", "libstdcxx", "go-cgo", "go-static",
             "rust-msvc-static", "rust-msvc-dynamic"}
 PINS = {
@@ -50,9 +54,13 @@ def main():
     for name, expected in PINS.items():
         if hashlib.sha256(getattr(args, name).read_bytes()).hexdigest() != expected:
             parser.error(f"Unexpected {name} archive SHA-256")
+    supplemental = executable.CASE in cases
+    if supplemental and cases != [executable.CASE]:
+        parser.error("The supplemental blocking profile requires its own host")
+    group = "supplemental" if supplemental else "coverage"
     files = {}
     seen = set()
-    for manifest in args.builds.glob("*/coverage/build-manifest.json"):
+    for manifest in args.builds.glob(f"*/{group}/build-manifest.json"):
         build = json.loads(manifest.read_text())
         runtime = build["runtime"]
         if runtime in seen:
@@ -90,7 +98,8 @@ def main():
         for path in sorted(HARNESS.iterdir()):
             if path.suffix in {".py", ".ps1", ".json", ".csv"}:
                 archive.write(path, "harness/" + path.name)
-        archive.writestr("config.xml", (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n"))
+        profile = (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n")
+        archive.writestr("config.xml", executable.sensor_profile(profile) if supplemental else profile)
         archive.writestr("cases.json", json.dumps(cases) + "\n")
 
 
