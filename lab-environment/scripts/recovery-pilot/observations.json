@@ -1,0 +1,26 @@
+{
+  "evidence_sha256": "769c245ac8adfeb3cd436698f5baf9ab71bfeaead90d0fdbb1005598e184a41f",
+  "rule_id": "43e75355-271c-2069-4eca-cc2e117f8510",
+  "observations": [
+    {
+      "mode": "close",
+      "child_pid": "1672",
+      "start_record": "13961",
+      "finished": true,
+      "exit_code": 0,
+      "marker": "1672 closed",
+      "expected_marker": "1672 closed",
+      "thread_records": []
+    },
+    {
+      "mode": "recover",
+      "child_pid": "4288",
+      "start_record": "14055",
+      "finished": true,
+      "exit_code": 255,
+      "marker": "4288 recovered",
+      "expected_marker": "4288 recovered",
+      "thread_records": []
+    }
+  ]
+}

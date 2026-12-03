@@ -161,6 +161,22 @@ def console_shutdown_records(attempt, events, parent_guid, start, end):
     return children[0], target, broker
 
 
+def blocking_records(attempt, events, parent_guid):
+    actor = attempt.get('fixture_actor', '').casefold()
+    marker = attempt.get('marker_path', '').casefold()
+    digest = attempt.get('fixture_sha256', '').upper()
+    if not (actor and marker and digest and parent_guid):
+        return set(), set()
+    children = {e['fields']['ProcessGuid'] for e in events if e['event_id'] == 1
+                and e['fields'].get('ParentProcessGuid') == parent_guid and e['fields'].get('ProcessGuid')
+                and e['fields'].get('Image', '').casefold() == actor
+                and 'SHA256=' + digest in e['fields'].get('Hashes', '').upper().split(',')}
+    records = {str(e['record_id']) for e in events if e['event_id'] == 28
+               and e['fields'].get('ProcessGuid') in children and e['fields'].get('Image', '').casefold() == actor
+               and e['fields'].get('TargetFilename', '').casefold() == marker}
+    return children, records
+
+
 def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     # Sysmon 8/10 describe two processes. Attribute the operation only to its
     # source, never to a measured process that merely received access/a thread.
@@ -212,6 +228,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
     if retained_marker:
         parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
         target_records = marker_release_records(attempt, events, parent)
+    blocking = attempt['case_id'] == 'blocked_marker'
+    if blocking:
+        parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
+        vendor_children, target_records = blocking_records(attempt, events, parent)
     if attempt['case_id'] == 'scratch_read':
         target_records = {str(e['record_id']) for e in events if e['event_id'] == 9
                           and len(starts) == 1 and starts[0]['fields'].get('ProcessGuid')
@@ -307,6 +327,10 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                       console_broker_records=sorted(target_records))
         if valid and (not console_child or (attempt['mode'] == 'active' and len(target_records) != 1)):
             valid, outcome = False, 'attribution-incomplete'
+    if blocking:
+        detail['blocking_records'] = sorted(target_records)
+        if valid and (len(vendor_children) != 1 or (attempt['mode'] == 'active' and not target_records)):
+            valid, outcome = False, 'prerequisite-unverified'
     if retained_marker:
         detail['marker_release_records'] = sorted(target_records)
         if valid and not target_records:

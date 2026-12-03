@@ -8,7 +8,7 @@ def validate(folder, requested=()):
     result = analyze(folder)
     cases = read_json(Path(__file__).with_name("selection.json"))["candidates"]
     roster = {r["case_id"] for r in cases}
-    selected = set(requested) if requested else roster
+    selected = set(requested) if requested else {r["case_id"] for r in cases if r.get("profile", "frozen") == "frozen"}
     if selected - roster or len(requested) != len(set(requested)):
         raise ValueError("Unknown or duplicate case in requested qualification")
     expected = {(case, mode) for case in selected for mode in ("active", "control")}
