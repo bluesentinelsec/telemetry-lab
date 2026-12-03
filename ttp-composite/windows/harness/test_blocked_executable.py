@@ -21,6 +21,8 @@ class BlockedExecutableTest(unittest.TestCase):
         self.assertEqual({m.text for m in matches}, {
             str(case.ATTEMPTS / r / "active" / case.NAMES["active"]) for r in case.RUNTIMES})
         self.assertTrue(all(m.get("condition") == "is" for m in matches))
+        profile_script = Path(__file__).with_name("qualification-profile.ps1").read_text()
+        self.assertIn("name='blocking-executable'; sha256='" + case.digest(case.sensor_profile(policy)) + "'", profile_script)
         with self.assertRaises(ValueError):
             case.sensor_profile(policy + b"x")
         with (root / "docs/windows-rule-selection/amendment-01/selected.csv").open() as f:
