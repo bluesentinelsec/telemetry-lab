@@ -44,3 +44,14 @@ class OwnWorkerDebuggerTest(unittest.TestCase):
         self.assertEqual(evaluate(self.attempt, self.events[:2], [])['outcome'], 'control-pass')
         self.assertEqual(evaluate(self.attempt, self.events[:1], [])['outcome'], 'attribution-incomplete')
         self.assertEqual(evaluate(self.attempt, self.events, self.alerts)['outcome'], 'control-failed')
+
+    def test_control_keeps_the_other_sampled_rule_gate(self):
+        self.attempt['mode'] = 'control'
+        access = dict(record_id=4, event_id=10, time_utc=self.clock,
+                      fields=dict(SourceProcessId='41', SourceProcessGuid='parent',
+                                  TargetProcessId='42', TargetProcessGuid='child'))
+        other_alarm = [dict(RuleID='access-rule', RecordID='4')]
+        result = evaluate(self.attempt, self.events[:2] + [access], other_alarm,
+                          selected_rule_ids={'rule', 'access-rule'})
+        self.assertEqual(result['outcome'], 'control-failed')
+        self.assertEqual(result['matched_selected_rule_ids'], ['access-rule'])

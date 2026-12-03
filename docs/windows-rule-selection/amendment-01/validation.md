@@ -240,3 +240,17 @@ deployments. The payload SHA-256 was
 The repeat archive SHA-256 was
 `866ac0dd3dc30a18d7be18ad0f6481f89eec9462528994d17e6749b2bcfdaf1c`.
 [Repeat observations](keepass-console-results.csv)
+
+## Uncommon remote-thread target
+
+The original sampled UUID for [#103](https://github.com/bluesentinelsec/telemetry-lab/issues/103) is `43e75355-271c-2069-4eca-cc2e117f8510`. A Server 2025 C pilot used an ordinary debugger attachment to a fixed mock editor created by the same parent. Both processes closed normally. The active parent observed the initial breakpoint and produced Event 8 record 8550 and the selected Sigma alert on that record. The control had zero target Event 8s or selected alerts. Private pilot archive SHA-256 `2b2c09172b4c1c4e6ce51c50906122aea508d58cec25abc2a6e4e8ee95941c5c`.
+
+The first eight-build qualification used a `notepad.exe` fixture. All eight active builds produced attributable #103 alerts. All eight controls were clean for #103, but opening the child during ordinary process creation also triggered the separately sampled Process Access rule `0d9cc92d-3ed8-beeb-dea9-8447f14fc31e`. This produced eight failed control verdicts under the study-wide check. The [first run](debugger-notepad-first.csv) records both rule UUIDs' matching records. Private archive SHA-256 `37f2358ad48d7c0a387c0be5a43591dea2a85aeeb819795f5de4406eaf1688e1`.
+
+For the follow-up, keep the same rule UUID, frozen sensor profile, stock detector, active debugger operation and control gate. Change the inert fixture to the rule-listed basename `spoolsv.exe` in the dedicated `C:\lab\fixtures\print-worker-mock` directory. The language program launches and debugs only its own fixture child. The Windows Print Spooler service has no role in this experiment. This fixture choice followed observation of the overlap in the first qualification. The trial measures Windows' documented debugger behavior.
+
+On the fresh Server 2025 follow-up host (AMI `ami-00ce2b1e465187776`), each of the eight default builds produced one attributable Sysmon Event 8 and the unmodified selected Sigma UUID on the same record. Each control had zero such events from the measured parent to its fixture and passed the study-wide selected-rule control check. Both modes recorded the same normal child exit. The active parent also observed the initial breakpoint, and Sysmon reported `DbgUiRemoteBreakin` on each matched record. Independent parsing of the eight EVTX files verified the parent and child GUIDs, PIDs, paths, hashes and alert record IDs. There was one pair per runtime.
+
+[Per-build results](debugger-attach-results.csv) · [Build inputs](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/47204624410) · [Automated lab setup](../../../lab-environment/README.md#uncommon-remote-thread-target-issue-103)
+
+The CDK payload SHA-256 was `c240dbd854864590cb3e8de8eca2ad623e4edbfc667d08196a44b525e9bdadba`. The private evidence ZIP under `windows-review-2026-12-03/owned-worker103-qualified` has SHA-256 `c6f8cfab8b8ad824c6975dd7119d485e00b4b83f82619a66e1330f5a3b434ddd`. The observed behavior is a debugger attachment to a lab-owned process. The experiment demonstrates that this behavior elicits the original alarm.
