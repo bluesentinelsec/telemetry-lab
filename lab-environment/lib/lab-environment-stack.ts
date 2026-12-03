@@ -60,6 +60,7 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly windowsOnly?: boolean;
   readonly windowsQualificationOnly?: boolean;
   readonly windowsRuntimeIsolation?: boolean;
+  readonly windowsSystemVersionQuery?: boolean;
   readonly uncommonPortFixture?: boolean;
   readonly qualificationPayload?: string;
   readonly keepassTargetFixture?: boolean;
@@ -101,6 +102,9 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
     if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
+    if (props.windowsSystemVersionQuery && !(props.windowsQualificationOnly && props.qualificationPayload)) {
+      throw new Error('windowsSystemVersionQuery requires a Windows qualification payload');
+    }
     const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
     if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
       throw new Error('windowsRuntimeIsolation requires one qualification payload and derives the host count from the eight runtimes');
@@ -308,20 +312,21 @@ export class LabEnvironmentStack extends cdk.Stack {
       //      may be reverted if Tamper Protection is on, so the removal is the
       //      durable path; both are attempted and verified post-deploy.
       //   3. Install the AWS CLI for moving bundles/data to and from S3.
-      const windowsUserData = ec2.UserData.forWindows();
+      const windowsCommands: string[] = [];
+      let systemVersionQuery: string | undefined;
       const stageScript = (relativePath: string) => {
         const name = path.basename(relativePath);
         const content = gzipSync(fs.readFileSync(path.join(__dirname, '../scripts', relativePath))).toString('base64');
-        windowsUserData.addCommands(
+        windowsCommands.push(
           `$compressed = [IO.MemoryStream]::new([Convert]::FromBase64String('${content}'))`,
           '$decoder = [IO.Compression.GZipStream]::new($compressed, [IO.Compression.CompressionMode]::Decompress)',
           `$destination = [IO.File]::Create('C:\\lab\\${name}')`,
           'try { $decoder.CopyTo($destination) } finally { $destination.Dispose(); $decoder.Dispose(); $compressed.Dispose() }',
         );
       };
-      windowsUserData.addCommands('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
+      windowsCommands.push('New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null');
       if (studyProbes) {
-        windowsUserData.addCommands(
+        windowsCommands.push(
           '$deadline = (Get-Date).AddMinutes(4)',
           `do { try { Read-S3Object -BucketName '${studyProbes.s3BucketName}' -Key '${studyProbes.s3ObjectKey}' -File C:\\lab\\study-probes.zip -Region '${this.region}' -ErrorAction Stop | Out-Null; break } catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 5 } } while ($true)`,
           'Expand-Archive C:\\lab\\study-probes.zip C:\\lab\\study-probes -Force',
@@ -331,28 +336,28 @@ export class LabEnvironmentStack extends cdk.Stack {
       }
       stageScript('native-fixtures/command-actors/CommandActor.cs');
       stageScript('native-fixtures/command-actors/install-command-actors.ps1');
-      windowsUserData.addCommands("& 'C:\\lab\\install-command-actors.ps1'");
+      windowsCommands.push("& 'C:\\lab\\install-command-actors.ps1'");
       stageScript('native-fixtures/install-driver93.ps1');
-      windowsUserData.addCommands("& 'C:\\lab\\install-driver93.ps1'");
+      windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
       if (props.windowsQualificationOnly) {
         if (props.keepassTargetFixture) {
           for (const filename of ['KeePassFixture.cs', 'install-keepass-fixture.ps1']) {
             const content = fs.readFileSync(path.join(__dirname, '../scripts', filename)).toString('base64');
-            windowsUserData.addCommands(
+            windowsCommands.push(
               `[IO.File]::WriteAllBytes('C:\\lab\\${filename}', [Convert]::FromBase64String('${content}'))`,
             );
           }
-          windowsUserData.addCommands(
+          windowsCommands.push(
             "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
           );
         }
         stageScript('excel-network/install.ps1');
         stageScript('native-fixtures/DefaultPackFixture.cs');
-        windowsUserData.addCommands("& 'C:\\lab\\install.ps1' -Actor defaultpack -SourceFile 'C:\\lab\\DefaultPackFixture.cs'");
+        windowsCommands.push("& 'C:\\lab\\install.ps1' -Actor defaultpack -SourceFile 'C:\\lab\\DefaultPackFixture.cs'");
         if (props.uncommonPortFixture) {
           stageScript('native-fixtures/install-local-address.ps1');
           stageScript('excel-network/ExcelFixture.cs');
-          windowsUserData.addCommands(
+          windowsCommands.push(
             "& 'C:\\lab\\install-local-address.ps1'",
             "& 'C:\\lab\\install.ps1' -Actor excel -SourceFile 'C:\\lab\\ExcelFixture.cs'",
           );
@@ -360,12 +365,15 @@ export class LabEnvironmentStack extends cdk.Stack {
         if (qualificationPayload) {
           const runtimeArgument = props.windowsRuntimeIsolation ? ` -Runtime '${isolatedRuntimes[index - 1]}'` : '';
           stageScript('run-windows-qualification.ps1');
-          windowsUserData.addCommands(
-            `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`,
-          );
+          const qualify = `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`;
+          if (props.windowsSystemVersionQuery) {
+            systemVersionQuery = qualify + ' -SystemVersionQuery';
+          } else {
+            windowsCommands.push(qualify);
+          }
         }
       } else {
-        windowsUserData.addCommands(
+        windowsCommands.push(
         'New-Item -ItemType Directory -Force -Path C:\\lab | Out-Null',
         "try { Add-MpPreference -ExclusionPath 'C:\\lab' -ErrorAction Stop } catch {}",
         'try {',
@@ -436,6 +444,15 @@ export class LabEnvironmentStack extends cdk.Stack {
       // Windows Server 2025, x86_64 -- matches the windows-2025 CI runner, so the
       // UCRT/MSVCRT runtimes and ETW behavior match. AMI resolved via SSM public
       // parameter at deploy time, so it is region-correct and always current.
+      const defaultUserData = ec2.UserData.forWindows();
+      defaultUserData.addCommands(...windowsCommands);
+      // EC2Launch supplies the account at boot. Only the dedicated version-query runner inherits SYSTEM.
+      const windowsUserData = systemVersionQuery ? ec2.UserData.custom(JSON.stringify({
+        version: '1.1', tasks: [{task: 'executeScript', inputs: [
+          {frequency: 'once', type: 'powershell', runAs: 'admin', content: windowsCommands.join('\n')},
+          {frequency: 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery},
+        ]}],
+      })) : defaultUserData;
       const windows = new ec2.Instance(this, 'WindowsHost' + suffix, {
         vpc,
         vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
