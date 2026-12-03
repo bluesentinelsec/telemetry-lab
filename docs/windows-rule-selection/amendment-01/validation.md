@@ -182,3 +182,10 @@ PID, load time, digest and rule-listed import hash. It was published about
 remains prerequisite-unverified. The archive SHA-256 is
 `7132241fd872941b07c8d6c73b7fbcc975b89a147db8a7a0967f8588c7ba3b7e`.
 [First-host observations](component-image-cold.csv)
+
+The first setup using a short-lived Python reference process failed its
+reference-event identity or digest check before any measured attempt. Its
+archive contains no measured outcomes. SHA-256
+`5846706c6103c10614ca47cd0122ca244187915b2a4a5b35a9ca2bbfea314b5d`.
+The revised setup holds the mapping in the PowerShell boot process until the
+sensor publishes the reference record and saves the observed fields.

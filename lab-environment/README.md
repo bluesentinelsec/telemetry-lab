@@ -261,7 +261,7 @@ Microsoft's signed KB4598230 package 1846 catalog. Windows verified the catalog
 signature. The catalog member's Authenticode SHA-256 matches the PE image.
 [Microsoft distribution manifest](https://mcr.microsoft.com/v2/windows/servercore/manifests/10.0.17763.1697-amd64) · [Microsoft symbol service copy](https://msdl.microsoft.com/download/symbols/comsvcs.dll/6E956A421a7000/comsvcs.dll)
 
-During CDK setup the embedded Python interpreter maps the installed component
+During CDK setup the PowerShell boot process maps the installed component
 once under its original basename with initialization disabled. Setup verifies
 its native image-load record, actor and digest before starting the first
 measured window. This gives every measured runtime an already-observed image.
