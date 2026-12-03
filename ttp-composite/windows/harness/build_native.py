@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 from bundle_runtime import bundle
-from verify_programs import verify
+from verify_programs import AMENDED_CASES, verify
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,13 +42,13 @@ def main():
     parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx", "go-cgo", "go-static", "rust-msvc-dynamic", "rust-msvc-static"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--runtime-bin", type=Path, required=True)
-    parser.add_argument("--supplemental", action="store_true", help="build only amendment-02 programs")
+    parser.add_argument("--supplemental", action="store_true", help="build only replacement programs outside the original draw")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True)
     cases = json.loads((ROOT / "harness/selection.json").read_text())["candidates"]
     if args.supplemental:
-        cases = [{"case_id": "blocked_executable"}]
+        cases = [{"case_id": name} for name in AMENDED_CASES]
     for entry in cases:
         case = entry["case_id"]
         compiler = compile_program(args.runtime, case, output / (case + ".exe"))

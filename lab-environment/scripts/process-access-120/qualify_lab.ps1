@@ -1,0 +1,111 @@
+param([string]$Payload,[string]$Output,[switch]$DisposableStage,[string]$Runtime)
+$ErrorActionPreference = 'Stop'
+if (!$DisposableStage) {throw 'Requires the disposable CDK qualification host'}
+$evidence = (New-Item -Type Directory "$Output/evidence" -Force).FullName
+foreach ($name in 'sysmon','python','detector') {
+    Expand-Archive "$Payload/$name.zip" "$Output/$name"
+}
+$sensor = "$Output/sysmon/Sysmon64.exe"
+$python = "$Output/python/python.exe"
+$detector = "$Output/detector/hayabusa-4.1.0-win-x64.exe"
+$rule = "$Output/detector/rules/sigma/sysmon/emerging-threats/2025/Exploits/CVE-2025-33053/proc_access_win_exploit_cve_2025_33053.yml"
+function Confirm-Digest($File, $Expected) {
+    if ((Get-FileHash -LiteralPath $File).Hash -ne $Expected) {throw "Digest mismatch for $File"}
+}
+Confirm-Digest $sensor '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352'
+Confirm-Digest "$Payload/sysmon.xml" 'e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21'
+Confirm-Digest $rule '27ef6ad7813de45e4666a172933cc265529a55bbe46d66253086dccddd09bc94'
+& $sensor -accepteula -i "$Payload/sysmon.xml"
+if ($LASTEXITCODE) {throw 'Sysmon install failed'}
+Start-Sleep 5
+& $python "$PSScriptRoot/check_sensor.py" $sensor "$Payload/sysmon.xml" "$evidence/sensor.txt"
+if ($LASTEXITCODE) {throw 'Live Sysmon policy mismatch'}
+Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber |
+    ConvertTo-Json | Set-Content "$evidence/os.json" -Encoding UTF8
+$channel = 'Microsoft-Windows-Sysmon/Operational'
+$fixture = 'C:\lab\fixtures\access120'
+[void](New-Item -Type Directory -Path $fixture)
+foreach ($name in 'control','DavWWWRoot') {
+    [void](New-Item -Type Directory -Path "$fixture/$name")
+}
+$spec = Get-Content "$Payload/trial.json" -Raw | ConvertFrom-Json
+$image = if ($spec.source_role -eq 'approved-transient') {
+    'C:\Windows\System32\CustomShellHost.exe'
+} elseif ($spec.source_role -eq 'neutral-diagnostic') {
+    "$fixture\LocalQuery.exe"
+} else {throw 'Unknown source role'}
+
+function Measure-Query($mode, $e, $hash, $buildDir) {
+    $name = if ($mode -eq 'active') {'DavWWWRoot'} else {'control'}
+    $target = "$fixture\$name\route.exe"
+    Confirm-Digest $image $hash
+    Confirm-Digest $target $hash
+    $low = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
+    $proc = Start-Process -FilePath $image -ArgumentList $mode -WorkingDirectory $buildDir -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$e/$mode-stdout.txt" -RedirectStandardError "$e/$mode-stderr.txt"
+    if ($proc.ExitCode -ne 0) {throw "$mode process exited with code $($proc.ExitCode)"}
+    $childPid = [uint32](Get-Content -Raw "$e/$mode-stdout.txt").Trim()
+    @{pid=$proc.Id; exit_code=$proc.ExitCode; source=$image; child_pid=$childPid; target=$target; sha256=$hash} |
+        ConvertTo-Json | Set-Content "$e/$mode-process.json" -Encoding UTF8
+    Start-Sleep 8
+    $high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
+    & wevtutil epl $channel "$e/$mode.evtx" "/q:*[System[EventRecordID > $low and EventRecordID <= $high]]"
+    if ($LASTEXITCODE) {throw 'Event export failed'}
+    @(
+        '<records>'
+        Get-WinEvent -Path "$e/$mode.evtx" -Oldest | ForEach-Object { $_.ToXml() }
+        '</records>'
+    ) | Set-Content "$e/$mode.xml" -Encoding UTF8
+    Push-Location "$Output/detector"
+    try {
+        & $detector dfir-timeline -f "$e/$mode.evtx" -o "$e/$mode-alerts.csv" -m low -p all-field-info --no-wizard > "$e/$mode-detector.log"
+        if ($LASTEXITCODE) {throw 'Hayabusa evaluation failed'}
+    } finally { Pop-Location }
+}
+
+$assigned = @($spec.runtimes)
+if ($Runtime) {
+    if ($Runtime -notin $assigned) {throw 'Host runtime does not belong to the supplied builds'}
+    $assigned = @($Runtime)
+} elseif ($assigned.Count -ne 1) {
+    throw 'Use CDK windowsRuntimeIsolation=true for eight-build qualification'
+}
+foreach ($buildRuntime in $assigned) {
+    $buildDir = "$Payload/builds/$buildRuntime"
+    $manifest = Get-Content "$buildDir/build-manifest.json" -Raw | ConvertFrom-Json
+    $entry = @($manifest.programs | Where-Object {$_.case_id -eq 'local_image_query'})
+    if ($manifest.runtime -ne $buildRuntime -or $entry.Count -ne 1) {throw 'Unexpected build manifest'}
+    $hash = $entry[0].sha256
+    $binary = "$buildDir/local_image_query.exe"
+    Confirm-Digest $binary $hash
+    foreach ($dll in $manifest.dependent_dlls) {Confirm-Digest "$buildDir/$($dll.name)" $dll.sha256}
+    $e = (New-Item -Type Directory -Path "$evidence/$buildRuntime").FullName
+    Copy-Item "$buildDir/build-manifest.json" "$e/build-manifest.json"
+    $owned = [System.Collections.Generic.List[string]]::new()
+    $originalPath = $env:Path
+    try {
+        foreach ($path in @("$fixture\control\route.exe","$fixture\DavWWWRoot\route.exe",$image)) {
+            [IO.File]::Copy($binary, $path, $false)
+            $owned.Add($path)
+        }
+        $env:Path = "$buildDir;$originalPath"
+        foreach ($mode in 'control','active') {Measure-Query $mode $e $hash $buildDir}
+    } finally {
+        $env:Path = $originalPath
+        foreach ($path in $owned) {
+            Confirm-Digest $path $hash
+            Remove-Item -LiteralPath $path -ErrorAction Stop
+        }
+    }
+    # Windows can finish deleting an image after Remove-Item returns.
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ((Test-Path -LiteralPath $image) -and $timer.Elapsed.TotalSeconds -lt 30) {
+        Start-Sleep -Milliseconds 200
+    }
+    $removed = !(Test-Path -LiteralPath $image)
+    @{source_role=$spec.source_role; image=$image; sha256=$hash; target_origin='local disk';
+      source_removed=$removed; cleanup_wait_ms=$timer.ElapsedMilliseconds} |
+        ConvertTo-Json | Set-Content "$e/fixture.json" -Encoding UTF8
+    if (!$removed) {throw 'Transient source still present after the cleanup wait'}
+    & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv"
+    if ($LASTEXITCODE) {throw 'Incomplete or inconsistent evidence. Inspect private run archive.'}
+}
