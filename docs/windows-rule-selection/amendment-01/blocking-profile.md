@@ -46,3 +46,21 @@ The archive SHA-256 was
 Both OS pilots therefore lack the sensor event required by the rule. They are
 supplemental observations, each with one vendor invocation. The Server 2025
 default-build qualification count for #91 remains zero.
+
+### Server 2025 vendor option comparison
+
+A published Windows 11 experiment reported a genuine-looking Event 28 and a
+surviving file after a 30-pass SDelete operation. As a focused comparison,
+a fresh Server 2025 host used the marker-only inputs above with a single change
+to the vendor pass count. The fixture invoked the signed vendor once, against
+one newly created 8192-byte marker. The utility exited zero and the marker
+disappeared. Independent decoding of the entire 7,361-record EVTX found the
+vendor start at record 2910 and zero Event 28 records. The change in pass
+count did not produce a positive sensor control on this host. The operating
+system and software versions differ from the published experiment.
+[Published experiment, pp. 131–132](https://uia.brage.unit.no/uia-xmlui/bitstream/handle/11250/3082196/no.uia%3Ainspera%3A145680144%3A67445879.pdf?sequence=1#page=143)
+
+Diagnostic input SHA-256
+`e7e4f8bbe6a1105bd6cf648ef9b5032edba391761b4eaf43ead7872ea30aeb2f`.
+Evidence archive SHA-256
+`a0d3154ec39204789282bc9b8e5cc095ce2d7a65972ba35d773034e22f3990f6`.
