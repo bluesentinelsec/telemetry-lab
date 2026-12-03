@@ -91,6 +91,22 @@ class AttributionTests(unittest.TestCase):
         self.events[0]['fields'].update(User=r'LAB\Administrator', LogonId='0x51ab')
         self.assertEqual(evaluate(self.attempt, self.events, [])['outcome'], 'control-pass')
 
+    def test_inherited_shell_alert_belongs_to_the_direct_version_query(self):
+        self.attempt['case_id'] = 'inherited_shell'
+        self.events[0]['fields'].update(User=r'NT AUTHORITY\SYSTEM', LogonId='0x3e7')
+        cmd = r'C:\Windows\System32\cmd.exe'
+        child = dict(event_id=1, record_id=3, time_utc=self.events[0]['time_utc'], fields=dict(
+            ProcessId='101', ProcessGuid='child', ParentProcessGuid='probe', Image=cmd))
+        self.events.append(child)
+        alert = [dict(RuleID='target', RecordID='3')]
+        for command in ('cmd.exe /d /c ver', cmd + ' /d /c ver', '"' + cmd + '" /d /c ver'):
+            child['fields']['CommandLine'] = command
+            self.assertEqual(evaluate(self.attempt, self.events, alert)['outcome'], 'alert')
+        child['fields']['CommandLine'] = 'cmd.exe /c echo hello'
+        self.assertEqual(evaluate(self.attempt, self.events, alert)['outcome'], 'valid-miss')
+        child['fields'].update(CommandLine='cmd.exe /d /c ver', ParentProcessGuid='other')
+        self.assertEqual(evaluate(self.attempt, self.events, alert)['outcome'], 'valid-miss')
+
     def test_control_alert_is_failure(self):
         self.attempt['mode']='control'
         self.assertEqual(evaluate(self.attempt,self.events,[dict(RuleID='target',RecordID='2')])['outcome'],'control-failed')

@@ -100,6 +100,28 @@ try {
         @{expected=$driverPaths; missing=$missing; wait_seconds=$timer.Elapsed.TotalSeconds; limit_seconds=120} |
             ConvertTo-Json | Set-Content "$out/driver-event-drain.json" -Encoding UTF8
     }
+    # Event 7 can arrive after the image has been unmapped. Wait on the exact
+    # successful readback path before closing this runtime's window.
+    foreach ($attempt in @($attempts | Where-Object { $_.case_id -eq 'component_image' -and $_.mode -eq 'active' -and $_.behavior_ok })) {
+        $imagePath = $attempt.stdout.Trim()
+        if ($imagePath -ne (Join-Path $attempt.attempt_workspace 'component-image-fixture.dll')) {
+            throw 'Unexpected component readback path'
+        }
+        $query = "*[System[(EventID=7) and (EventRecordID > $low)] and EventData[Data[@Name='ImageLoaded']='$imagePath']]"
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            try {
+                $record = Get-WinEvent -LogName $channel -FilterXPath $query -MaxEvents 1 -ErrorAction Stop
+            } catch {
+                if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {throw}
+                $record = $null
+            }
+            if ($record -or $timer.Elapsed.TotalSeconds -ge 120) {break}
+            Start-Sleep -Seconds 1
+        } while ($true)
+        @{image=$imagePath; observed=[bool]$record; wait_seconds=$timer.Elapsed.TotalSeconds} |
+            ConvertTo-Json | Set-Content "$out/component-event-drain.json" -Encoding UTF8
+    }
     $high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
     & wevtutil epl $channel "$out/events.evtx" "/q:*[System[EventRecordID > $low and EventRecordID <= $high]]"
     if ($LASTEXITCODE) {throw 'Sysmon event export failed'}

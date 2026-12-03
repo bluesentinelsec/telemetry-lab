@@ -25,6 +25,7 @@ new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironm
   keepassTargetFixture: String(app.node.tryGetContext('keepassTargetFixture')) === 'true',
   qualificationPayload: app.node.tryGetContext('qualificationPayload'),
   uncommonPortFixture: String(app.node.tryGetContext('uncommonPortFixture')) === 'true',
+  windowsSystemVersionQuery: String(app.node.tryGetContext('windowsSystemVersionQuery')) === 'true',
   windowsRuntimeIsolation: String(app.node.tryGetContext('windowsRuntimeIsolation')) === 'true',
   windowsMarkerDiagnostic: String(app.node.tryGetContext('windowsMarkerDiagnostic')) === 'true',
   windowsQualificationOnly: String(app.node.tryGetContext('windowsQualificationOnly')) === 'true',

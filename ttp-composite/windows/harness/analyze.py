@@ -211,6 +211,19 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                           and str(e['fields'].get('ProcessId')) == str(process['pid'])
                           and attempt.get('scratch_device')
                           and e['fields'].get('Device', '').casefold() == attempt['scratch_device'].casefold()}
+    if attempt['case_id'] == 'inherited_shell':
+        parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
+        target_records = set()
+        for event in events:
+            fields = event['fields']
+            if event['event_id'] != 1 or not parent or fields.get('ParentProcessGuid') != parent:
+                continue
+            image = fields.get('Image', '').casefold()
+            command = fields.get('CommandLine', '').casefold()
+            if image.endswith(r'\system32\cmd.exe') and command in (
+                'cmd.exe /d /c ver', image + ' /d /c ver', '"' + image + '" /d /c ver',
+            ):
+                target_records.add(str(event['record_id']))
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
              and str(a.get('RecordID','')) in target_records]
     # A zero GUID is a loss of attribution, not proof that this program had no alert.

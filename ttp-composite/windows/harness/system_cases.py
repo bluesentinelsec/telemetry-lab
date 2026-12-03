@@ -131,6 +131,10 @@ def check_system(case, mode, program, stack, work, receipt, execute):
     if case in {"image_name_fixture", "component_image"}:
         installed, basename = ("comsvcs.dll", "component-image-fixture.dll") if case == "component_image" else ("version.dll", "ShellChromeAPI.dll")
         original = Path(os.environ["SystemRoot"]) / "System32" / installed
+        if case == "component_image":
+            fixture = Path(os.environ["ProgramFiles"]) / "TelemetryLabComponents" / installed
+            if fixture.is_file():
+                original = fixture
         image = work / basename
         shutil.copyfile(original, image)
         expected_digest = hashlib.sha256(original.read_bytes()).hexdigest()

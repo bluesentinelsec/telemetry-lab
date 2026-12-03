@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +18,23 @@ PINS = {
 }
 
 
+# The Windows 1809 component is catalog-signed. These exact bytes are also
+# available from Microsoft's Server Core distribution and its symbol service.
+COMPONENT_URL = "https://msdl.microsoft.com/download/symbols/comsvcs.dll/6E956A421a7000/comsvcs.dll"
+COMPONENT_SHA256 = "0b1990ca82e3df88ab60bd349d41a1794c4c5a5195324f1aac80e721678b1ab3"
+
+
+def component_bytes(local_copy=None):
+    if local_copy:
+        data = local_copy.read_bytes()
+    else:
+        with urlopen(COMPONENT_URL, timeout=60) as response:
+            data = response.read(2 * 1024 * 1024)
+    if hashlib.sha256(data).hexdigest() != COMPONENT_SHA256:
+        raise ValueError("Component bytes differ from the qualified Windows 1809 image")
+    return data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--builds", type=Path, required=True, help="gh run download output directory")
@@ -25,6 +43,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", action="append", help="selected case ID (repeatable, defaults to driver_temp)")
     parser.add_argument("--sdelete-archive", type=Path, help="pinned Microsoft ZIP, only for blocked_marker")
+    parser.add_argument("--component-image", type=Path, help="offline copy of the qualified Microsoft DLL")
     args = parser.parse_args()
     cases = args.case or ["driver_temp"]
     if len(set(cases)) != len(cases):
@@ -66,7 +85,10 @@ def main():
         files[manifest] = "builds/" + manifest.relative_to(args.builds).as_posix()
     if seen != RUNTIMES:
         parser.error(f"Expected the eight runtime builds, found {sorted(seen)}")
+    component = component_bytes(args.component_image) if "component_image" in cases else None
     with ZipFile(args.output, "x", ZIP_DEFLATED, compresslevel=1) as archive:
+        if component:
+            archive.writestr("fixtures/comsvcs.dll", component)
         for name in PINS:
             archive.write(getattr(args, name), name + ".zip", compress_type=ZIP_STORED)
         for path, member in sorted(files.items()):

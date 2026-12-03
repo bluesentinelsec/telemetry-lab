@@ -132,3 +132,71 @@ On the first eight-runtime host, the fixture assumed a single remaining link aft
 The isolated cohort assigned each runtime's control and active to a fresh CDK host. All eight hosts received the same compiled fixture template, SHA-256 `a430d136d6b9f621bb07bc66d9f7bebfc5ad7ba0346c52d39425662161bf830b`. The collector requires an observed deletion from the measured parent's identified child in both modes and verifies the target filename and image digest.
 
 All eight active attempts produced the pinned rule alert on the identified child's native Event 23. All eight controls produced an attributed deletion and passed. The preserved backing file had two links after every attempt, and its digest matched the common template. A fresh decode of each EVTX reproduced all 16 final decisions. The combined local archive of the eight original host ZIPs has SHA-256 `8eeb30803dd3edec9e98a50ab538633974c1354d15e94608b6b330bd795c58c8`. [Per-attempt results](retained-isolated.csv) · [Per-host archive hashes](retained-host-archives.csv) · [Windows builds](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46976792298) · [CDK reproduction instructions](../../../lab-environment/README.md#retained-executable-marker)
+
+## LocalSystem version query, December 3
+
+The earlier Administrator run produced no eligible active attempts. On a fresh
+CDK Windows Server 2025 host, EC2Launch supplied LocalSystem to the dedicated
+version-query runner. The original eight C, C++, Go and Rust builds each produced
+the selected alert once. All eight same-binary controls passed. Both modes
+inherited the same account, and each active program ran the fixed Windows
+version query.
+
+Independent decoding of the EVTX files verified each measured binary's SHA-256,
+its process ID and GUID, and its LocalSystem logon ID `0x3e7`. Each alert joined
+to the Sysmon Event 1 record of the direct system cmd.exe child running
+`/d /c ver`. None belonged to the harness's reference query. The eight controls
+started no such child. The archive SHA-256 is
+`aacf384ea122e368d21f98c38631fa49c964763b50579a389f6542cc96c96d05`.
+[Run observations](version-query-results.csv) · [CDK reproduction instructions](../../../lab-environment/README.md#version-query-under-localsystem)
+
+## Renamed component image, December 3
+
+The x64 System32 and component-store copies on the Server 2025 measurement
+image shared the previously observed digest. A pilot using a current
+Server 2019 source image supplied a catalog-signed Microsoft DLL, but that
+version's import hash was `5be1641089ba575c712b0122ada34dc3`. None of its
+eight active attempts produced the selected alert. One window captured the
+hash mismatch and seven lacked an attributable image record. All eight
+controls passed. Pilot archive SHA-256
+`cf27a52000651a53508122f48081384018650928407567a55f111ccd328e2fd7`.
+
+Microsoft's Server Core 10.0.17763.1697 distribution contains a matching
+component. Its layer digest is
+`4dcc9a9b9e680514ef3fdfcc2ce08a3768f9e412703faa137f4a7c8297600052`.
+The file's Authenticode SHA-256,
+`19d409093fe25d684bcc7d28d92807643b216177ced733a7d97c0c088e0c09b5`,
+matches its member in the Microsoft Windows catalog with SHA-256
+`22cc13767105e4a5024478af08dbb67285562f234e30a13f6acf4a145e756b30`.
+Windows reported a valid signature for that catalog. The symbol service
+supplied identical DLL bytes. The qualification payload stages those bytes
+on the original Server 2025 measurement image.
+[Fixture source and reproduction](../../../lab-environment/README.md#renamed-component-image)
+
+On the first host using the historical component, the detector emitted the
+selected alert on eight native image-load records and all eight controls passed.
+Seven active attempts met the existing process-GUID attribution criterion.
+For C/MSVCRT, the image-load record 19762 contained the attempt's unique paths,
+PID, load time, digest and rule-listed import hash. It was published about
+91 seconds after the load with an all-zero process GUID. The original result
+remains prerequisite-unverified. The archive SHA-256 is
+`7132241fd872941b07c8d6c73b7fbcc975b89a147db8a7a0967f8588c7ba3b7e`.
+[First-host observations](component-image-cold.csv)
+
+The first setup using a short-lived Python reference process failed its
+reference-event identity or digest check before any measured attempt. Its
+archive contains no measured outcomes. SHA-256
+`5846706c6103c10614ca47cd0122ca244187915b2a4a5b35a9ca2bbfea314b5d`.
+The revised setup holds the mapping in the PowerShell boot process until the
+sensor publishes the reference record and saves the observed fields.
+
+On the fresh repeat, Sysmon recorded the PowerShell reference mapping under
+the component's original filename before the first measured window. Each of
+the eight original builds then produced one attributable alert on the selected
+rule. All eight same-binary controls passed. Independent decoding of the EVTX
+files joined each alert to Event 7 by rule ID and record number, and verified
+the measured process GUID, PID, executable digest, attempt-specific DLL path,
+module SHA-256 and rule-listed import hash. The reference event was outside
+every measured window. The repeat archive SHA-256 is
+`ae0849ebaf9d3feb1579f4f11a37ebc5123d5ecf8b0f59a6d159ce5f743f0deb`.
+[Repeat observations](component-image-results.csv)
