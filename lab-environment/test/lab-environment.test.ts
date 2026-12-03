@@ -242,3 +242,34 @@ test('runtime isolation assigns each manifest to one fresh qualification instanc
   const assignments = hosts.map(host => JSON.stringify(host.Properties.UserData).match(/ -Runtime '([^']+)'/)?.[1]);
   expect(assignments.sort()).toEqual(['go-cgo','go-static','libcxx','libstdcxx','msvcrt','rust-msvc-dynamic','rust-msvc-static','ucrt']);
 });
+
+test('only the dedicated version query inherits the EC2Launch SYSTEM account', () => {
+  const stack = new LabEnvironmentStack(new cdk.App(), 'VersionQuery', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsSystemVersionQuery: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  });
+  const template = Template.fromStack(stack);
+  template.resourceCountIs('AWS::EC2::Instance', 1);
+  const [host] = Object.values(template.findResources('AWS::EC2::Instance'));
+  const parts: unknown[] = host.Properties.UserData['Fn::Base64']['Fn::Join'][1];
+  const rendered = parts.map(part => typeof part === 'string' ? part : 'test-bucket').join('');
+  expect(Buffer.byteLength(rendered)).toBeLessThanOrEqual(16384);
+  const [task] = JSON.parse(rendered).tasks;
+  expect(task.task).toBe('executeScript');
+  expect(task.inputs).toHaveLength(2);
+  const [setup, query] = task.inputs;
+  expect(setup.runAs).toBe('admin');
+  expect(setup.content).toContain('install-driver93.ps1');
+  expect(setup.content).not.toContain('-SystemVersionQuery');
+  expect(query.runAs).toBe('localSystem');
+  expect(query.content.split('\n')).toHaveLength(1);
+  expect(query.content).toMatch(/run-windows-qualification\.ps1'.* -SystemVersionQuery$/);
+  expect(JSON.stringify(synth().toJSON())).not.toContain('localSystem');
+});
+
+test('the version-query host requires a qualification payload', () => {
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'MissingVersionQueryInput', {
+    windowsOnly: true, windowsQualificationOnly: true, windowsSystemVersionQuery: true,
+  })).toThrow('requires a Windows qualification payload');
+});

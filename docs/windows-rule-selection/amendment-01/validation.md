@@ -132,3 +132,20 @@ On the first eight-runtime host, the fixture assumed a single remaining link aft
 The isolated cohort assigned each runtime's control and active to a fresh CDK host. All eight hosts received the same compiled fixture template, SHA-256 `a430d136d6b9f621bb07bc66d9f7bebfc5ad7ba0346c52d39425662161bf830b`. The collector requires an observed deletion from the measured parent's identified child in both modes and verifies the target filename and image digest.
 
 All eight active attempts produced the pinned rule alert on the identified child's native Event 23. All eight controls produced an attributed deletion and passed. The preserved backing file had two links after every attempt, and its digest matched the common template. A fresh decode of each EVTX reproduced all 16 final decisions. The combined local archive of the eight original host ZIPs has SHA-256 `8eeb30803dd3edec9e98a50ab538633974c1354d15e94608b6b330bd795c58c8`. [Per-attempt results](retained-isolated.csv) · [Per-host archive hashes](retained-host-archives.csv) · [Windows builds](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/46976792298) · [CDK reproduction instructions](../../../lab-environment/README.md#retained-executable-marker)
+
+## LocalSystem version query, December 3
+
+The earlier Administrator run produced no eligible active attempts. On a fresh
+CDK Windows Server 2025 host, EC2Launch supplied LocalSystem to the dedicated
+version-query runner. The original eight C, C++, Go and Rust builds each produced
+the selected alert once. All eight same-binary controls passed. Both modes
+inherited the same account, and each active program ran the fixed Windows
+version query.
+
+Independent decoding of the EVTX files verified each measured binary's SHA-256,
+its process ID and GUID, and its LocalSystem logon ID `0x3e7`. Each alert joined
+to the Sysmon Event 1 record of the direct system cmd.exe child running
+`/d /c ver`. None belonged to the harness's reference query. The eight controls
+started no such child. The archive SHA-256 is
+`aacf384ea122e368d21f98c38631fa49c964763b50579a389f6542cc96c96d05`.
+[Run observations](version-query-results.csv) · [CDK reproduction instructions](../../../lab-environment/README.md#version-query-under-localsystem)

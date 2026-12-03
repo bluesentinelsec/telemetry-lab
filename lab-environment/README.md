@@ -213,3 +213,23 @@ Package these cases with `--case scratch_read --case wmi_log_text --case wmi_log
 CDK compiles a single-purpose local actor from the study-probe asset and records its SHA-256 at install time. For each attempt the harness verifies the immutable template and creates a fresh backing copy and one redundant NTFS link. It checks their shared file identity. Both modes launch the actor using a native process call and release only that redundant entry. The control launches the original path. The active program launches the redundant path. The actor takes no arguments and refuses to operate unless the two fixed filenames refer to the same file with exactly two links. The readback records the surviving backing file's link count, then preserves that file under a unique name and verifies its file ID and digest. Sysmon archival can add a link. Use `--case retained_marker` with the Windows qualification packager.
 
 For the frozen-profile marker test use `-c windowsRuntimeIsolation=true` alongside the normal Windows qualification contexts. CDK launches eight fresh hosts in the stack VPC, assigns one runtime per host and writes one private `native-qualification/<runtime>/evidence.zip` per assignment. All hosts use the same binaries, AMI, sensor policy and compiled marker template from the UCRT CI artifact. The control and active remain paired on each host. A host that runs multiple prior pairs can retain a conflicting Sysmon archive entry, so its results must be reported separately.
+
+### Version query under LocalSystem
+
+Package only `--case inherited_shell` with the Windows packager above. From
+`lab-environment`, deploy a dedicated host with that payload.
+
+```sh
+npx cdk deploy -c stackName=WindowsVersionQuery -c windowsOnly=true \
+    -c windowsQualificationOnly=true -c windowsSystemVersionQuery=true \
+    -c windowsAmiId=ami-00ce2b1e465187776 -c region=us-west-2 \
+    -c qualificationPayload="$PAYLOAD_ZIP" --outputs-file outputs.json
+```
+
+EC2Launch runs setup as Administrator and the version-query collection as
+LocalSystem. The runner checks the requested case and its Windows identity
+before starting the experiment. Each active program starts the system command
+interpreter for a fixed version query using its inherited account. The paired
+control uses the same binary and account and skips child creation. The target
+alert must join to the direct child's process-creation record. The harness also
+runs a reference version query for readback, which has a different parent.

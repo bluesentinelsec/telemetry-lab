@@ -1,6 +1,6 @@
 # Executed on the disposable host with its CDK-assigned instance role.
 param([Parameter(Mandatory)][string]$AssetBucket, [Parameter(Mandatory)][string]$AssetKey,
-      [Parameter(Mandatory)][string]$OutputBucket, [Parameter(Mandatory)][string]$Region, [string]$Runtime)
+      [Parameter(Mandatory)][string]$OutputBucket, [Parameter(Mandatory)][string]$Region, [string]$Runtime, [switch]$SystemVersionQuery)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = 'C:\lab\native-qualification'
@@ -25,6 +25,13 @@ try {
         $cases = Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json
         if (!$cases.Count) {throw 'Empty qualification case list'}
         $argsForRun.Cases = @($cases)
+    }
+    if ($SystemVersionQuery) {
+        if (@($argsForRun.Cases).Count -ne 1 -or $argsForRun.Cases[0] -ne 'inherited_shell') {
+            throw 'The SYSTEM version-query host requires the dedicated inherited_shell payload'
+        }
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        if (!$identity.IsSystem) {throw 'EC2Launch did not supply LocalSystem for the version query'}
     }
     & "$root/input/harness/qualify_lab.ps1" @argsForRun
     $status = 'completed'
