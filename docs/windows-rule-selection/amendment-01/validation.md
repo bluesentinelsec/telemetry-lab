@@ -200,3 +200,33 @@ module SHA-256 and rule-listed import hash. The reference event was outside
 every measured window. The repeat archive SHA-256 is
 `ae0849ebaf9d3feb1579f4f11a37ebc5123d5ecf8b0f59a6d159ce5f743f0deb`.
 [Repeat observations](component-image-results.csv)
+
+## Graceful shutdown of the mock KeePass console child, December 3
+
+For issue #102, the source roster reaches 53 of the amended 56 Windows rules
+(212 language implementations). Each C, C++, Go or Rust parent starts a new
+group containing its own CDK-provisioned mock KeePass.exe. Each active parent
+requests a graceful shutdown with Ctrl+Break. Each control requests an ordinary
+exit through a file marker. The child acknowledges how it exited. Windows
+creates the console-handler thread, so the measured language behavior is the
+parent's launch and shutdown request. The selected detector tests the target
+image of the Windows thread event. The experiment establishes no credential
+access or code injection by the measured program.
+
+On the first frozen-profile Server 2025 host, all eight active children
+acknowledged Ctrl+Break. Each had one Sysmon Event 8 from csrss.exe with the
+start function CtrlRoutine, and Hayabusa emitted rule
+`530de1f5-9a4f-de84-01fd-77d76d53e31e` on that same record. All eight
+controls exited through the marker, with zero thread records targeting those
+children and eight passing control verdicts.
+
+The qualification gate accepted seven active attempts. For Rust static, five
+Event 7 records with a zero GUID and the measured PID arrived during the
+drain window. Their payload timestamps preceded the parent's start by
+approximately 51 seconds and named conhost.exe. The original verdict remains
+`attribution-incomplete`. Independent EVTX and detector CSV reads reproduced
+the exact thread matches and all 16 recorded qualification decisions.
+First archive SHA-256
+`0c9b0f0c84144113a67a222323411b7ee9b6bf169bc62ded8d004548a8d2f7f8`.
+[First observations](keepass-console-first.csv) ·
+[Windows build artifacts](https://github.com/bluesentinelsec/telemetry-lab/actions/runs/47167760945)
