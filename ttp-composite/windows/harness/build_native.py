@@ -42,10 +42,13 @@ def main():
     parser.add_argument("runtime", choices=["ucrt", "msvcrt", "libstdcxx", "libcxx", "go-cgo", "go-static", "rust-msvc-dynamic", "rust-msvc-static"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--runtime-bin", type=Path, required=True)
+    parser.add_argument("--supplemental", action="store_true", help="build only amendment-02 programs")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True)
     cases = json.loads((ROOT / "harness/selection.json").read_text())["candidates"]
+    if args.supplemental:
+        cases = [{"case_id": "blocked_executable"}]
     for entry in cases:
         case = entry["case_id"]
         compiler = compile_program(args.runtime, case, output / (case + ".exe"))
@@ -56,7 +59,7 @@ def main():
                      rustflags="-C target-feature=" + ("+" if crt == "static" else "-") + "crt-static",
                      rustc_verbose=subprocess.check_output(["rustc", "+1.98.1", "-vV"], text=True))
         (output / "rust-build.json").write_text(json.dumps(build, indent=2) + "\n")
-    verify(output, args.runtime, compiler=compiler)
+    verify(output, args.runtime, compiler=compiler, supplemental=args.supplemental)
 
 
 if __name__ == "__main__":

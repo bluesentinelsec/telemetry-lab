@@ -110,9 +110,11 @@ def verify_rust(data, metadata, runtime, label):
         raise ValueError(f'{label}: mixed Rust CRT markers')
 
 
-def verify(directory, runtime, objdump='objdump', compiler='gcc'):
+def verify(directory, runtime, objdump='objdump', compiler='gcc', supplemental=False):
     spec=json.loads(Path(__file__).with_name('selection.json').read_text())
     cases=[c['case_id'] for c in spec['candidates']]
+    if supplemental:
+        cases=['blocked_executable']
     actual={p.stem for p in directory.glob('*.exe')}
     if actual != set(cases):
         raise ValueError(f'Roster differs: missing={set(cases)-actual}, extra={actual-set(cases)}')
