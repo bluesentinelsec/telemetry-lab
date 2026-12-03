@@ -49,7 +49,7 @@ default-build qualification count for #91 remains zero.
 
 ### Server 2025 vendor option comparison
 
-A published Windows 11 experiment reported a genuine-looking Event 28 and a
+A published Windows 11 experiment reported an Event 28 and a
 surviving file after a 30-pass SDelete operation. As a focused comparison,
 a fresh Server 2025 host used the marker-only inputs above with a single change
 to the vendor pass count. The fixture invoked the signed vendor once, against
