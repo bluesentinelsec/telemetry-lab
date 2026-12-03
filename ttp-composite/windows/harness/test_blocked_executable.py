@@ -28,6 +28,24 @@ class BlockedExecutableTest(unittest.TestCase):
         self.assertEqual(len(sampled), 56)
         self.assertNotIn(case.RULE, {r["rule_id"] for r in sampled})
 
+    def test_working_roster_replaces_only_the_shredding_case(self):
+        docs = Path(__file__).resolve().parents[3] / "docs/windows-rule-selection"
+        with (docs / "amendment-01/selected.csv").open() as f:
+            sampled = {r["rule_id"]: r for r in csv.DictReader(f)}
+        with (docs / "amendment-02/implementation-roster.csv").open() as f:
+            roster = list(csv.DictReader(f))
+        self.assertCountEqual((r["sampled_rule_id"] for r in roster), list(sampled))
+        self.assertEqual(len({r["implementation_rule_id"] for r in roster}), 56)
+        for row in roster:
+            original = sampled[row["sampled_rule_id"]]
+            self.assertEqual(row["family"], original["family"])
+            if original["rule_id"] == "68f30671-6137-9dd2-97aa-cc8958cbd7cc":
+                self.assertEqual(row["implementation_rule_id"], case.RULE)
+                self.assertEqual(row["implementation_title"], "Sysmon Blocked Executable")
+            else:
+                self.assertEqual(row["implementation_rule_id"], original["rule_id"])
+                self.assertEqual(row["implementation_title"], original["title"])
+
     def test_detector_amendment_preserves_every_other_byte(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,4 +1,6 @@
-# Supplemental Windows Blocking alarm
+# Windows Blocking case replacement and supplemental detector profile
+
+Use the [56-case implementation roster](implementation-roster.csv) for engineering and review. Sysmon Blocked Executable (Event 27) takes the Blocking seat previously assigned to Sysmon Blocked File Shredding (Event 28, #91). The roster pairs each implementation UUID with its sampled UUID so the single substitution is visible. The lab-validated replacement counts as one implemented composite. At this amendment, 54 cases have implementations and two remain open, [#96](https://github.com/bluesentinelsec/telemetry-lab/issues/96) and [#103](https://github.com/bluesentinelsec/telemetry-lab/issues/103).
 
 The amended stratified sample still contains 56 rules. The eligible Blocking stratum contained one rule, Sysmon Blocked File Shredding (`68f30671-6137-9dd2-97aa-cc8958cbd7cc`). Drawing again from the same eligible stratum cannot yield a second UUID. Preserve its unsuccessful baseline and diagnostic history in [#91](https://github.com/bluesentinelsec/telemetry-lab/issues/91) and [#111](https://github.com/bluesentinelsec/telemetry-lab/pull/111). The amendment-01 selected.csv SHA-256 is `ca21e3c0ebf987bf7b30465c289cae2e314a2a2f1864c6a5cf45e1cab1ce90a1`.
 

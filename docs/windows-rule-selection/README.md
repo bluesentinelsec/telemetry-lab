@@ -31,6 +31,6 @@ Rule provenance and attribution are available in the [pinned Hayabusa rule sourc
 
 ## Investigator-authorized amendment
 
-Amendment 01 replaces the original Dropbox seat after the investigator declined an external network dependency. The parent roster and original protocol are preserved. Use the [amended 56-rule roster](amendment-01/selected.csv) for implementation and report the [exception and replacement draw](amendment-01/README.md).
+Amendment 01 replaces the original Dropbox seat after the investigator declined an external network dependency. The parent roster and original protocol are preserved. Use the [amended 56-rule roster](amendment-01/selected.csv) for sampled-rule analyses and report the [exception and replacement draw](amendment-01/README.md).
 
-[Amendment 02](amendment-02/README.md) records the investigator-selected supplemental Blocking alarm and its qualification protocol outside the 56-rule sample.
+Use the [56-case implementation roster](amendment-02/implementation-roster.csv) for development and review. [Amendment 02](amendment-02/README.md) documents the investigator-selected Blocking replacement, its dedicated detector profile and the original sampled outcome.
