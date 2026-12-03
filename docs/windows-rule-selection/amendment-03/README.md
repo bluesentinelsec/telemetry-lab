@@ -34,3 +34,7 @@ npx cdk deploy -c stackName=WindowsEditionQueryPilot -c region=us-west-2 \
 ```
 
 Download `native-qualification/evidence.zip` from the private output bucket before teardown. In the archive, `status.txt` indicates whether collection and evaluation completed. The separate `pilot_qualified` field in `verdict.json` reports the alarm outcome. To re-evaluate an extracted archive, run `python3 lab-environment/scripts/edition-query/evaluate.py "$EVIDENCE"`.
+
+## Archived telemetry check
+
+Before the new pilot, a retrospective scan of 56 distinct EVTX files in the private December 3 Windows review archive found 8,311 Event 10 observations and zero CallTrace values containing the selected module name (case-insensitive). The count is across files and can include overlapping capture intervals. Those earlier runs tested other behaviors. The replacement is tracked in [#118](https://github.com/bluesentinelsec/telemetry-lab/issues/118), and [#96](https://github.com/bluesentinelsec/telemetry-lab/issues/96) retains the original decision and outcome.
