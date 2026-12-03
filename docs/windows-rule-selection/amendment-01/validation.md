@@ -189,3 +189,14 @@ archive contains no measured outcomes. SHA-256
 `5846706c6103c10614ca47cd0122ca244187915b2a4a5b35a9ca2bbfea314b5d`.
 The revised setup holds the mapping in the PowerShell boot process until the
 sensor publishes the reference record and saves the observed fields.
+
+On the fresh repeat, Sysmon recorded the PowerShell reference mapping under
+the component's original filename before the first measured window. Each of
+the eight original builds then produced one attributable alert on the selected
+rule. All eight same-binary controls passed. Independent decoding of the EVTX
+files joined each alert to Event 7 by rule ID and record number, and verified
+the measured process GUID, PID, executable digest, attempt-specific DLL path,
+module SHA-256 and rule-listed import hash. The reference event was outside
+every measured window. The repeat archive SHA-256 is
+`ae0849ebaf9d3feb1579f4f11a37ebc5123d5ecf8b0f59a6d159ce5f743f0deb`.
+[Repeat observations](component-image-results.csv)
