@@ -18,6 +18,23 @@ test('one dedicated VPC, no NAT gateway', () => {
   template.resourceCountIs('AWS::EC2::NatGateway', 0);
 });
 
+test('Linux NAT egress deploys Debian in a private subnet routed through a managed NAT', () => {
+  const template = Template.fromStack(new LabEnvironmentStack(new cdk.App(), 'LinuxNatTest', {
+    env: { account: '123456789012', region: 'us-west-2' },
+    linuxOnly: true, linuxNatEgress: true,
+  }));
+  template.resourceCountIs('AWS::EC2::NatGateway', 1);
+  const [host] = Object.values(template.findResources('AWS::EC2::Instance'));
+  const subnet = host.Properties.SubnetId.Ref;
+  expect(template.toJSON().Resources[subnet].Properties.MapPublicIpOnLaunch).toBe(false);
+  const attachment = Object.values(template.findResources('AWS::EC2::SubnetRouteTableAssociation'))
+    .find(r => r.Properties.SubnetId.Ref === subnet);
+  template.hasResourceProperties('AWS::EC2::Route', {
+    DestinationCidrBlock: '0.0.0.0/0', RouteTableId: attachment?.Properties.RouteTableId,
+    NatGatewayId: { Ref: Object.keys(template.findResources('AWS::EC2::NatGateway'))[0] },
+  });
+});
+
 test('two EC2 hosts', () => {
   const template = synth();
   template.resourceCountIs('AWS::EC2::Instance', 2);
