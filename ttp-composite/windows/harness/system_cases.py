@@ -14,6 +14,7 @@ from pathlib import Path
 from driver_case import check_driver
 from command_cases import ACTORS, check_command
 from storage_case import check_storage
+from blocking_case import check_blocking
 from retained_marker_case import check_marker
 from wmi_log_case import MARKERS, check_log
 
@@ -24,7 +25,7 @@ REGISTRY = {
     "registry_ime": (r"Control\Keyboard Layouts\Fixture", "Ime File", "string"),
     "registry_outlook": (r"SOFTWARE\Microsoft\Office\Fixture\Outlook\Security", "TelemetryFixture", "string"),
 }
-SYSTEM = set(MARKERS) | set(ACTORS) | {"driver_temp", "driver_name", "scratch_read", "retained_marker", "keepass_console", "debugger_attach"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
+SYSTEM = set(MARKERS) | set(ACTORS) | {"driver_temp", "driver_name", "scratch_read", "retained_marker", "keepass_console", "debugger_attach", "blocked_marker"} | set(DNS) | set(PIPES) | set(REGISTRY) | {"system_library", "image_name_fixture", "component_image", "uncommon_port", "office_network", "azure_hostname"}
 
 
 def receive(pipe, ready):
@@ -67,6 +68,8 @@ def check_system(case, mode, program, stack, work, receipt, execute):
             raise ValueError("Child identity or shutdown readback differed")
         receipt.update(fixture_pid=child, shutdown_readback=result)
         return
+    if case == "blocked_marker":
+        return check_blocking(mode, program, work, receipt, execute)
     if case == "retained_marker":
         return check_marker(mode, program, work, receipt, execute)
     if case in MARKERS:
