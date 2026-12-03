@@ -273,3 +273,23 @@ test('the version-query host requires a qualification payload', () => {
     windowsOnly: true, windowsQualificationOnly: true, windowsSystemVersionQuery: true,
   })).toThrow('requires a Windows qualification payload');
 });
+
+test('offline qualification has an isolated subnet and only project S3 object paths', () => {
+  const stack = new LabEnvironmentStack(new cdk.App(), 'RecoveryPilot', {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsOfflineQualification: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  });
+  const template = Template.fromStack(stack);
+  for (const kind of ['InternetGateway', 'NatGateway', 'EgressOnlyInternetGateway', 'Route'])
+    template.resourceCountIs('AWS::EC2::' + kind, 0);
+  template.resourceCountIs('AWS::EC2::Instance', 1);
+  template.resourceCountIs('AWS::EC2::VPCEndpoint', 1);
+  const [ep] = Object.values(template.findResources('AWS::EC2::VPCEndpoint'));
+  expect(ep.Properties.VpcEndpointType).toBe('Gateway');
+  const statements = ep.Properties.PolicyDocument.Statement;
+  expect(statements).toHaveLength(2);
+  expect(statements[0].Action).toBe('s3:GetObject');
+  expect(statements[0].Resource).toHaveLength(2);
+  expect(JSON.stringify(statements[1].Resource)).toContain('native-qualification/*');
+});
