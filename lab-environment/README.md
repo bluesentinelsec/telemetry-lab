@@ -271,7 +271,8 @@ The readiness record is saved separately in `component-readiness.json`.
 
 For the selected KeePass remote-thread rule, package `--case keepass_console`
 with the Windows qualification packager and deploy that payload on a Windows
-qualification host. CDK compiles the mock KeePass.exe and records its digest.
+qualification host. CDK compiles the mock KeePass.exe and records its digest
+on both the standard Windows lab host and the qualification host.
 Each measured parent starts the mock in a new process group in its own console.
 After the child signals readiness, the active parent requests graceful shutdown
 with Ctrl+Break. The control asks the same child to finish through a file marker.

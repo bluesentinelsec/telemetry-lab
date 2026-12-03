@@ -339,14 +339,14 @@ export class LabEnvironmentStack extends cdk.Stack {
       windowsCommands.push("& 'C:\\lab\\install-command-actors.ps1'");
       stageScript('native-fixtures/install-driver93.ps1');
       windowsCommands.push("& 'C:\\lab\\install-driver93.ps1'");
+      if (!props.windowsQualificationOnly || props.keepassTargetFixture || qualificationPayload) {
+        stageScript('KeePassFixture.cs');
+        stageScript('install-keepass-fixture.ps1');
+        windowsCommands.push(
+          "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
+        );
+      }
       if (props.windowsQualificationOnly) {
-        if (props.keepassTargetFixture || qualificationPayload) {
-          stageScript('KeePassFixture.cs');
-          stageScript('install-keepass-fixture.ps1');
-          windowsCommands.push(
-            "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
-          );
-        }
         stageScript('excel-network/install.ps1');
         stageScript('native-fixtures/DefaultPackFixture.cs');
         windowsCommands.push("& 'C:\\lab\\install.ps1' -Actor defaultpack -SourceFile 'C:\\lab\\DefaultPackFixture.cs'");
