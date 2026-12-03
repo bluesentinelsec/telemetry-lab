@@ -13,8 +13,7 @@ and builds the fixture with the x86-64 MinGW-w64 compiler. From this directory:
 
 ```sh
 python3 package.py "$FROZEN_QUALIFICATION_ZIP" "$PILOT_ZIP"
-cd ../../..
-cd lab-environment
+cd ../..
 npx cdk deploy -c region=us-west-2 -c stackName=WindowsLocalRecoveryPilot \
   -c windowsOnly=true -c windowsQualificationOnly=true -c windowsOfflineQualification=true \
   -c windowsAmiId=ami-00ce2b1e465187776 -c qualificationPayload="$PILOT_ZIP" \
@@ -37,3 +36,21 @@ callback, a saved document and a matching thread alert are separate observations
 The pilot is outside the four-language implementation count.
 
 [Microsoft application recovery documentation](https://learn.microsoft.com/en-us/windows/win32/recovery/registering-for-application-recovery) · [Microsoft WER settings](https://learn.microsoft.com/en-us/windows/win32/wer/wer-settings)
+
+## Server 2025 observation, December 3
+
+Both editor instances registered a callback. The ordinary close wrote its
+expected marker and exited zero. The faulting editor wrote its own PID and the
+recovery marker from the registered callback. It exited with status 255.
+The original EVTX contained 3,449 events, zero Event 8 records and zero
+Sysmon error events. Hayabusa produced zero alerts for the selected rule in
+the exported window. This establishes a working application recovery path.
+The required remote-thread telemetry was absent, so #103 remains open.
+
+The host had a private IPv4 address only. Inspection of all three live VPC
+route tables and the S3 endpoint policy verified that the local VPC and the
+restricted S3 gateway were its only routes. The three WER settings were read
+back before launching the children. The exported ZIP contained the recorded
+evidence files and no crash report or dump. Input SHA-256
+`b3da36c4c37bd8b1e064ccbf4904b794792f2f42a4ea6998b25547defff48cab`.
+[Receipts, start records, thread counts and evidence hash](observations.json)
