@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$SourceFile)
 $ErrorActionPreference = 'Stop'
+$SourceFile = (Resolve-Path -LiteralPath $SourceFile).Path
 $directory = 'C:\lab\fixtures\keepass-mock'
 [void][IO.Directory]::CreateDirectory($directory)
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
