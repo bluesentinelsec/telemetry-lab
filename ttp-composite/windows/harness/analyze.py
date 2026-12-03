@@ -156,7 +156,7 @@ def owned_child_thread_records(attempt, events, parent_guid, start, end):
         target.add(str(event['record_id']))
         if not f.get('UtcTime') or not start - timedelta(milliseconds=100) <= timestamp(f['UtcTime']) <= end + timedelta(seconds=1):
             continue
-        if attempt['case_id'] == 'editor_debug':
+        if attempt['case_id'] == 'debugger_attach':
             source_matches = (f.get('ProcessGuid') == parent_guid and
                               str(f.get('ProcessId')) == str(attempt['process']['pid']) and
                               f.get('SourceImage', '').casefold() == attempt['executable'].casefold())
@@ -239,12 +239,12 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
                 'cmd.exe /d /c ver', image + ' /d /c ver', '"' + image + '" /d /c ver',
             ):
                 target_records.add(str(event['record_id']))
-    child_thread_case = attempt['case_id'] in ('keepass_console', 'editor_debug')
+    child_thread_case = attempt['case_id'] in ('keepass_console', 'debugger_attach')
     if child_thread_case:
         parent = starts[0]['fields'].get('ProcessGuid') if len(starts) == 1 else None
         child_guid, child_events, target_records = owned_child_thread_records(attempt, events, parent, start, end)
         attributable.update(child_events)
-        if attempt['case_id'] == 'editor_debug':
+        if attempt['case_id'] == 'debugger_attach':
             parent_hashes = starts[0]['fields'].get('Hashes', '').upper().split(',') if parent else []
             valid = valid and 'SHA256=' + attempt.get('executable_sha256', '').upper() in parent_hashes
     matches=[a for a in alerts if a.get('RuleID','').lower()==attempt['rule_id'].lower()
@@ -317,7 +317,7 @@ def evaluate(attempt, events, alerts, healthy=True, selected_rule_ids=None):
             detail.update(console_child_guid=child_guid, console_target_records=sorted(child_events),
                           console_broker_records=sorted(target_records))
         else:
-            detail.update(editor_child_guid=child_guid, editor_target_records=sorted(child_events),
+            detail.update(worker_child_guid=child_guid, worker_target_records=sorted(child_events),
                           debugger_records=sorted(target_records))
         if valid and (not child_guid or (attempt['mode'] == 'active' and not target_records)):
             valid, outcome = False, 'attribution-incomplete'

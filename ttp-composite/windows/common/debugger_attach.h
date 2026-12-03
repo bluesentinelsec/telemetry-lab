@@ -2,7 +2,7 @@
 #pragma once
 #include <windows.h>
 
-static const wchar_t editor[] = L"C:\\lab\\fixtures\\editor-mock\\notepad.exe";
+static const wchar_t worker[] = L"C:\\lab\\fixtures\\print-worker-mock\\spoolsv.exe";
 
 static BOOL observe_initial_breakpoint(const PROCESS_INFORMATION *child) {
     if (!DebugActiveProcess(child->dwProcessId)) return FALSE;
@@ -32,12 +32,12 @@ static BOOL observe_initial_breakpoint(const PROCESS_INFORMATION *child) {
     return DebugActiveProcessStop(child->dwProcessId) && observed;
 }
 
-static BOOL launch_editor(PROCESS_INFORMATION *child) {
+static BOOL launch_worker(PROCESS_INFORMATION *child) {
     STARTUPINFOW startup;
     ZeroMemory(&startup, sizeof(startup));
     startup.cb = sizeof(startup);
-    wchar_t command[] = L"notepad.exe --editor-session";
-    if (!CreateProcessW(editor, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, child)) return FALSE;
+    wchar_t command[] = L"spoolsv.exe --worker-session";
+    if (!CreateProcessW(worker, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, child)) return FALSE;
     CloseHandle(child->hThread);
     return TRUE;
 }

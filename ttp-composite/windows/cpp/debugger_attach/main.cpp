@@ -1,5 +1,5 @@
-// Observe the initial debugger breakpoint in the fixed mock editor.
-#include "../../common/editor_debug.h"
+// Observe the initial debugger breakpoint in the fixed mock print worker.
+#include "../../common/debugger_attach.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -9,7 +9,7 @@
 
 int wmain(int argc, wchar_t **argv) {
     if (argc == 2 && std::wstring_view(argv[1]) == L"--id") {
-        std::cout << "editor_debug\n";
+        std::cout << "debugger_attach\n";
         return 0;
     }
     if (argc != 4) return 2;
@@ -17,7 +17,7 @@ int wmain(int argc, wchar_t **argv) {
     if (mode != L"active" && mode != L"control") return 2;
 
     PROCESS_INFORMATION child{};
-    if (!launch_editor(&child)) return 1;
+    if (!launch_worker(&child)) return 1;
     std::error_code error;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (!std::filesystem::exists("ready", error) && !error && std::chrono::steady_clock::now() < deadline)

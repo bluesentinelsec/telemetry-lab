@@ -3,14 +3,14 @@ import unittest
 from analyze import evaluate
 
 
-class OwnEditorDebuggerTest(unittest.TestCase):
+class OwnWorkerDebuggerTest(unittest.TestCase):
     clock = '2026-12-03T12:00:00Z'
 
     def setUp(self):
-        editor = r'C:\lab\fixtures\editor-mock\notepad.exe'
-        parent = r'C:\probe\editor_debug.exe'
-        self.attempt = dict(case_id='editor_debug', mode='active', rule_id='rule', runtime='ucrt',
-                            executable=parent, executable_sha256='ab'*32, fixture_actor=editor,
+        worker = r'C:\lab\fixtures\print-worker-mock\spoolsv.exe'
+        parent = r'C:\probe\debugger_attach.exe'
+        self.attempt = dict(case_id='debugger_attach', mode='active', rule_id='rule', runtime='ucrt',
+                            executable=parent, executable_sha256='ab'*32, fixture_actor=worker,
                             fixture_pid=42, fixture_sha256='cd'*32, behavior_ok=True,
                             process=dict(pid=41, start_utc=self.clock, end_utc='2026-12-03T12:00:01Z'))
 
@@ -19,9 +19,9 @@ class OwnEditorDebuggerTest(unittest.TestCase):
 
         self.events = [
             event(1, 1, Image=parent, ProcessId='41', ProcessGuid='parent', Hashes='SHA256='+'AB'*32),
-            event(2, 1, Image=editor, ProcessId='42', ProcessGuid='child', ParentProcessGuid='parent',
+            event(2, 1, Image=worker, ProcessId='42', ProcessGuid='child', ParentProcessGuid='parent',
                   Hashes='SHA256='+'CD'*32),
-            event(3, 8, TargetImage=editor, TargetProcessId='42', TargetProcessGuid='child',
+            event(3, 8, TargetImage=worker, TargetProcessId='42', TargetProcessGuid='child',
                   SourceProcessGuid='parent', SourceProcessId='41', SourceImage=parent, UtcTime=self.clock),
         ]
         self.alerts = [dict(RuleID='rule', RecordID='3')]

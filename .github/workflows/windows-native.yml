@@ -71,9 +71,9 @@ jobs:
       - name: Check supplemental Blocking scope and attribution
         if: matrix.runtime == 'ucrt'
         run: python -m unittest discover -s ttp-composite/windows/harness -p test_blocked_executable.py
-      - name: Check owned-editor thread attribution
+      - name: Check owned-worker thread attribution
         if: matrix.runtime == 'ucrt'
-        run: python -m unittest discover -s ttp-composite/windows/harness -p test_editor_debug.py
+        run: python -m unittest discover -s ttp-composite/windows/harness -p test_debugger_attach.py
       - name: Verify independent behavior receipts
         shell: pwsh
         run: |
@@ -87,7 +87,7 @@ jobs:
           & C:/lab/study-probes/install-retained-marker.ps1
           ./lab-environment/scripts/native-fixtures/command-actors/install-command-actors.ps1
           ./lab-environment/scripts/install-keepass-fixture.ps1 -SourceFile ./lab-environment/scripts/KeePassFixture.cs
-          ./lab-environment/scripts/install-keepass-fixture.ps1 -SourceFile ./lab-environment/scripts/storage-probe/EditorFixture.cs -Editor
+          ./lab-environment/scripts/install-keepass-fixture.ps1 -SourceFile ./lab-environment/scripts/storage-probe/PrintWorkerFixture.cs -PrintWorker
           ./lab-environment/scripts/native-fixtures/install-driver93.ps1
           ./lab-environment/scripts/native-fixtures/install-local-address.ps1
           ./lab-environment/scripts/excel-network/install.ps1 -Actor defaultpack -SourceFile ./lab-environment/scripts/native-fixtures/DefaultPackFixture.cs

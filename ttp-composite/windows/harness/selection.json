@@ -596,11 +596,11 @@
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_remote_thread/create_remote_thread_win_keepass.yml"
     },
     {
-      "case_id": "editor_debug",
+      "case_id": "debugger_attach",
       "rule_id": "43e75355-271c-2069-4eca-cc2e117f8510",
       "title": "Remote Thread Creation In Uncommon Target Image",
       "family": "Remote thread",
-      "behavior": "Attach the measured debugger to its own ready mock editor, observe the initial breakpoint, detach and close the editor. The same-binary control starts and closes its own editor.",
+      "behavior": "Attach the measured debugger to its own ready mock print worker, observe the initial breakpoint, detach and close the worker. The same-binary control starts and closes its own worker.",
       "path": "sigma/sysmon/create_remote_thread/create_remote_thread_win_susp_uncommon_target_image.yml",
       "sha256": "788c78055aa57e9bad5a0e3932c9bc21ec788402203c0ab25f7b4c1c8ad24c98",
       "authors": "Florian Roth (Nextron Systems)",

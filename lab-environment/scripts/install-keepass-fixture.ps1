@@ -1,10 +1,10 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$SourceFile, [switch]$Editor)
+param([Parameter(Mandatory)][string]$SourceFile, [switch]$PrintWorker)
 $ErrorActionPreference = 'Stop'
 $SourceFile = (Resolve-Path -LiteralPath $SourceFile).Path
-$directory = if ($Editor) {'C:\lab\fixtures\editor-mock'} else {'C:\lab\fixtures\keepass-mock'}
-$imageName = if ($Editor) {'notepad.exe'} else {'KeePass.exe'}
-$expectedIdentity = if ($Editor) {'telemetry-lab-inert-editor'} else {'telemetry-lab-inert-target'}
+$directory = if ($PrintWorker) {'C:\lab\fixtures\print-worker-mock'} else {'C:\lab\fixtures\keepass-mock'}
+$imageName = if ($PrintWorker) {'spoolsv.exe'} else {'KeePass.exe'}
+$expectedIdentity = if ($PrintWorker) {'telemetry-lab-inert-print-worker'} else {'telemetry-lab-inert-target'}
 [void][IO.Directory]::CreateDirectory($directory)
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $output = Join-Path $directory $imageName

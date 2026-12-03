@@ -1,4 +1,4 @@
-// Observe the Windows initial debugger breakpoint in our own mock editor.
+// Observe the Windows initial debugger breakpoint in our own mock print worker.
 package main
 
 import (
@@ -88,7 +88,7 @@ func session(child *os.Process, active bool) error {
 			return err
 		}
 		if time.Now().After(deadline) {
-			return errors.New("editor readiness timed out")
+			return errors.New("worker readiness timed out")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -99,7 +99,7 @@ func session(child *os.Process, active bool) error {
 }
 
 func run(active bool) error {
-	child := exec.Command(`C:\lab\fixtures\editor-mock\notepad.exe`, "--editor-session")
+	child := exec.Command(`C:\lab\fixtures\print-worker-mock\spoolsv.exe`, "--worker-session")
 	if err := child.Start(); err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func run(active bool) error {
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "--id" {
-		fmt.Println("editor_debug")
+		fmt.Println("debugger_attach")
 		return
 	}
 	if len(args) != 3 || (args[0] != "active" && args[0] != "control") {

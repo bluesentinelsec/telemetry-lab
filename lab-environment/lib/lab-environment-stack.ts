@@ -344,7 +344,7 @@ export class LabEnvironmentStack extends cdk.Stack {
         stageScript('install-keepass-fixture.ps1');
         windowsCommands.push(
           "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\KeePassFixture.cs'",
-          "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\study-probes\\EditorFixture.cs' -Editor",
+          "& 'C:\\lab\\install-keepass-fixture.ps1' -SourceFile 'C:\\lab\\study-probes\\PrintWorkerFixture.cs' -PrintWorker",
         );
       }
       if (props.windowsQualificationOnly) {

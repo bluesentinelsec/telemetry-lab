@@ -208,7 +208,7 @@ test('the default Windows host installs the mock console child during boot', () 
     data['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
   expect(rendered).toContain('install-keepass-fixture.ps1');
   expect(rendered).toContain('KeePassFixture.cs');
-  expect(rendered).toContain("EditorFixture.cs' -Editor");
+  expect(rendered).toContain("PrintWorkerFixture.cs' -PrintWorker");
   expect(Buffer.byteLength(rendered)).toBeLessThanOrEqual(16384);
 });
 

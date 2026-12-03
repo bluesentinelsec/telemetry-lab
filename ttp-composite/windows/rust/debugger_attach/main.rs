@@ -1,4 +1,4 @@
-// Observe the Windows initial debugger breakpoint in our own mock editor.
+// Observe the Windows initial debugger breakpoint in our own mock print worker.
 use std::ffi::c_void;
 use std::path::Path;
 use std::process::{Child, Command};
@@ -95,7 +95,7 @@ fn session(child: &Child, active: bool) -> io::Result<()> {
         if Instant::now() >= deadline {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "editor readiness timed out",
+                "worker readiness timed out",
             ));
         }
         thread::sleep(Duration::from_millis(20));
@@ -114,8 +114,8 @@ fn session(child: &Child, active: bool) -> io::Result<()> {
 }
 
 fn run(active: bool) -> io::Result<()> {
-    let mut child = Command::new(r"C:\lab\fixtures\editor-mock\notepad.exe")
-        .arg("--editor-session")
+    let mut child = Command::new(r"C:\lab\fixtures\print-worker-mock\spoolsv.exe")
+        .arg("--worker-session")
         .spawn()?;
     let observed = session(&child, active);
     let finish = fs::write("finish", b"");
@@ -123,7 +123,7 @@ fn run(active: bool) -> io::Result<()> {
     observed?;
     finish?;
     if !status.success() {
-        return Err(io::Error::other("editor did not close normally"));
+        return Err(io::Error::other("worker did not close normally"));
     }
     println!(
         "{} {}",
@@ -136,7 +136,7 @@ fn run(active: bool) -> io::Result<()> {
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if args.as_slice() == ["--id"] {
-        println!("editor_debug");
+        println!("debugger_attach");
         return;
     }
     if args.len() != 3 || !matches!(args[0].as_str(), "active" | "control") {
