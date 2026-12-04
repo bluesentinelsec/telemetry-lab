@@ -35,6 +35,18 @@ test('Linux NAT egress deploys Debian in a private subnet routed through a manag
   });
 });
 
+test('private Windows egress places the host behind NAT and preserves the offline constraint', () => {
+  const props = { env: { account: '123456789012', region: 'us-west-2' }, windowsOnly: true,
+    windowsQualificationOnly: true, windowsAmiId: 'ami-1234', natEgress: true };
+  const template = Template.fromStack(new LabEnvironmentStack(new cdk.App(), 'PrivateWindows', props));
+  template.resourceCountIs('AWS::EC2::NatGateway', 1);
+  const [host] = Object.values(template.findResources('AWS::EC2::Instance'));
+  expect(template.toJSON().Resources[host.Properties.SubnetId.Ref].Properties.MapPublicIpOnLaunch).toBe(false);
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'OfflineWindows', {
+    ...props, windowsOfflineQualification: true, qualificationPayload: __filename,
+  })).toThrow(/incompatible with NAT/);
+});
+
 test('two EC2 hosts', () => {
   const template = synth();
   template.resourceCountIs('AWS::EC2::Instance', 2);

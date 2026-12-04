@@ -329,3 +329,5 @@ Qualify an active result on the exact selected rule UUID and Event 8 record ID. 
 ### Debian provisioning with VPC Block Public Access
 
 For a Linux-only run in a region using ingress-only VPC Block Public Access, deploy with `-c linuxOnly=true -c linuxNatEgress=true`. Debian boots in a private subnet and reaches package mirrors, Systems Manager, and the image registry through one managed NAT gateway. The gateway incurs AWS hourly and data processing charges until stack destruction. The account's public access policy stays in force.
+
+Windows primitive validation uses the default ETW symbol decoder. On an ingress-blocked account, supply `-c natEgress=true` to give the host outbound access to Microsoft symbols and Systems Manager. This option is also available for paired deployments. Offline qualification uses its own isolated subnet.
