@@ -104,8 +104,7 @@ def main():
     external={str(f):sha(f) for f in Path(__file__).resolve().parent.glob('*.py')}
     if a.cohort!='primitives':
         system_files=([Path('/etc/falco/falco.yaml')] if os_name=='linux' else
-                      [Path('C:/lab/sysmon/Sysmon64.exe'),Path('C:/lab/sysmon/config.xml'),Path('C:/lab/hayabusa/hayabusa.exe'),
-                       Path('C:/lab/windows-coverage/fixtures/helper.exe'),Path('C:/lab/windows-coverage/fixtures/fixture.node')])
+                      [Path('C:/lab/sysmon/Sysmon64.exe'),Path('C:/lab/sysmon/config.xml'),next(Path('C:/lab/hayabusa').rglob('hayabusa-*-win-x64.exe'))])
         external.update({str(f):sha(f) for f in system_files})
         if os_name=='windows':
             common += [name for name in expected if name.startswith('ttp-composite/windows-c-ucrt/coverage/fixtures/')]

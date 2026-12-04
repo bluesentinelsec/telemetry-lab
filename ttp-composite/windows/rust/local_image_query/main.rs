@@ -1,3 +1,4 @@
+// Potential Exploitation of RCE Vulnerability CVE-2025-33053 - Process Access (a326b83d-b560-be08-8200-0f2cd7ab7ac7)
 // #120, local process image query.
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::{

@@ -99,7 +99,9 @@ class Catalog:
     def __init__(self, root, state):
         selection = root / "docs/windows-rule-selection"
         native = root / "ttp-composite/windows"
-        selected = rows_by_id(selection / "amendment-01/selected.csv")
+        with (selection / "amendment-04/implementation-roster.csv").open(encoding="utf-8", newline="") as stream:
+            selected = {r["implementation_rule_id"]: dict(title=r["implementation_title"], family=r["family"])
+                        for r in csv.DictReader(stream)}
         scope = rows_by_id(selection / "native-scope.csv")
         self.inventory = rows_by_id(native / "harness/rule-inventory.csv")
         manifest = json.loads((native / "harness/selection.json").read_text(encoding="utf-8"))

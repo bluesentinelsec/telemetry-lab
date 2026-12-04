@@ -89,7 +89,8 @@ assemble() {
   fi
   if [ "$os" = windows ]; then
     mkdir -p "$root/ttp-composite/coverage"
-    for support in selection.json rule-inventory.csv RULE-LICENSE.md analyze.py verify_programs.py run.ps1 run-batch.ps1 check_sensor.py run_native.py system_cases.py; do
+    cp docs/windows-rule-selection/amendment-04/implementation-roster.csv "$root/ttp-composite/coverage/"
+    for support in selection.json rule-inventory.csv RULE-LICENSE.md analyze.py verify_programs.py run.ps1 run-batch.ps1 check_sensor.py qualification-profile.ps1 run_native.py system_cases.py actor_cases.py command_cases.py driver_case.py storage_case.py retained_marker_case.py wmi_log_case.py; do
       cp "ttp-composite/windows/harness/$support" "$root/ttp-composite/coverage/"
     done
   fi

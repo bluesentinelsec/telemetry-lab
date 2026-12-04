@@ -1,3 +1,4 @@
+// Sysmon Blocked Executable (5dd9120c-635f-ace4-6acf-d10a14229f19)
 use std::{env, fs, path::PathBuf, process};
 
 fn main() {
