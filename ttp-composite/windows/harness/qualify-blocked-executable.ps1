@@ -1,4 +1,4 @@
-param([string]$Payload, [string]$Evidence, [string]$Sensor, [string]$Detector)
+param([string]$Payload, [string]$Evidence, [string]$Sensor, [string]$Detector, [string]$BuildName, [string]$Plan)
 $ErrorActionPreference = 'Stop'
 $channel = 'Microsoft-Windows-Sysmon/Operational'
 $helper = "$PSScriptRoot/blocked_executable_case.py"
@@ -10,8 +10,11 @@ if ($LASTEXITCODE) {throw 'Installed sensor profile mismatch'}
 Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber | ConvertTo-Json |
     Set-Content "$evidence/os.json" -Encoding UTF8
 $low = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
-& python $helper measure "$Payload/builds" $evidence
+$selection = @()
+if ($Plan) {$selection = @($BuildName, $Plan)}
+& python $helper measure "$Payload/builds" $evidence @selection
 if ($LASTEXITCODE) {throw 'Native pair collection failed'}
+try {
 Start-Sleep -Seconds 8
 $high = (Get-WinEvent -LogName $channel -MaxEvents 1).RecordId
 $query = "*[System[(EventID=1 or EventID=27) and EventRecordID > $low and EventRecordID <= $high]]"
@@ -35,10 +38,12 @@ try {
         if ($LASTEXITCODE) {throw "Detector evaluation failed for $profile"}
     }
 } finally { [IO.File]::WriteAllBytes($exclusions, $original); Pop-Location }
-& python $helper qualify $evidence
+& python $helper qualify $evidence @selection
 if ($LASTEXITCODE) {throw 'Event 27, alarm or same-binary control failed'}
 
+} finally {
 if (Test-Path "$Payload/repetitions.json") {
     & python $helper cleanup $evidence
     if ($LASTEXITCODE) {throw 'Owned blocking fixture cleanup failed'}
+}
 }

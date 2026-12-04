@@ -45,8 +45,8 @@ def standard_disk_plan(payload, repetitions):
                 sizes[build] = sizes.get(build, 0) + member.file_size
     if len(sizes) != 8 or not all(sizes.values()) or repetitions < 1:
         raise ValueError("Expected eight populated Windows builds and a positive repetition count")
-    # Invoke-RepeatedRuntime allows the initial capture plus three bounded replacements.
-    captures_per_repetition = 4
+    # Invoke-RepeatedRuntime allows the three rounds of three attempts.
+    captures_per_repetition = 9
     reserve_gib = 150
     largest_build = max(sizes, key=sizes.get)
     retained_bytes = sizes[largest_build] * repetitions * captures_per_repetition
@@ -68,45 +68,59 @@ def main():
     parser.add_argument("--stack-prefix", default="WindowsStudy")
     parser.add_argument("--region", default="us-west-2")
     parser.add_argument("--windows-ami-id", help="regional AMI used for the study")
+    parser.add_argument("--resume", action="store_true", help="resume an existing deployment and reuse its accepted observations")
     args = parser.parse_args()
     if args.repetitions < 1:
         parser.error("repetitions must be positive")
     groups = profiles(args.release)
     subprocess.run([sys.executable, str(ROOT / "scripts/validate-release.py"), str(args.release)], check=True)
-    args.output.mkdir(parents=True, exist_ok=False)
-    builds = args.release / "ttp-composite"
-    plan = []
-    for profile, cases in groups.items():
-        payload = (args.output / (profile + ".zip")).resolve()
-        if profile == "local":
-            cmd = [SCRIPTS / "process-access-120/package.py", args.inputs, payload, "--approved-source"]
-        else:
-            cmd = [SCRIPTS / "package-driver93.py", "--output", payload]
-            for tool in ("python", "sysmon", "detector"):
-                cmd.extend(["--" + tool, args.inputs / (tool + ".zip")])
-            if profile == "standard" and args.component_image:
-                cmd.extend(["--component-image", args.component_image])
-            for case in cases:
-                cmd.extend(["--case", case])
-        subprocess.run([sys.executable, *map(str, cmd), "--release-layout", "--builds", str(builds)], check=True)
-        with ZipFile(payload, "a") as archive:
-            archive.writestr("repetitions.json", json.dumps({"count": args.repetitions}))
-        context = {"windowsOnly": "true", "windowsQualificationOnly": "true", "qualificationPayload": str(payload)}
-        if profile != "blocking":
-            context["windowsRuntimeIsolation"] = "true"
-        if profile == "network":
-            context["uncommonPortFixture"] = "true"
-        elif profile == "version":
-            context["windowsSystemVersionQuery"] = "true"
-        with payload.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        row = dict(profile=profile, cases=cases, context=context, payload_sha256=digest)
-        if profile == "standard" and args.repetitions > 1:
-            storage = standard_disk_plan(payload, args.repetitions)
-            context["diskGiB"] = str(storage["volume_gib"])
-            row["storage"] = storage
-        plan.append(row)
-    (args.output / "profiles.json").write_text(json.dumps(plan, indent=2) + "\n")
+    settings = dict(repetitions=args.repetitions, prefix=args.stack_prefix, region=args.region,
+                    network=args.network_stack, ami=args.windows_ami_id,
+                    inventory_sha256=hashlib.sha256((args.release / "files.sha256.json").read_bytes()).hexdigest())
+    if args.resume:
+        if not args.deploy or settings != json.loads((args.output / "campaign.json").read_text()):
+            parser.error("Resume requires the original deployment parameters and release inventory")
+        plan = json.loads((args.output / "profiles.json").read_text())
+        for row in plan:
+            with Path(row["context"]["qualificationPayload"]).open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != row["payload_sha256"]:
+                    parser.error("Resume payload changed for " + row["profile"])
+    else:
+        args.output.mkdir(parents=True, exist_ok=False)
+        builds = args.release / "ttp-composite"
+        plan = []
+        for profile, cases in groups.items():
+            payload = (args.output / (profile + ".zip")).resolve()
+            if profile == "local":
+                cmd = [SCRIPTS / "process-access-120/package.py", args.inputs, payload, "--approved-source"]
+            else:
+                cmd = [SCRIPTS / "package-driver93.py", "--output", payload]
+                for tool in ("python", "sysmon", "detector"):
+                    cmd.extend(["--" + tool, args.inputs / (tool + ".zip")])
+                if profile == "standard" and args.component_image:
+                    cmd.extend(["--component-image", args.component_image])
+                for case in cases:
+                    cmd.extend(["--case", case])
+            subprocess.run([sys.executable, *map(str, cmd), "--release-layout", "--builds", str(builds)], check=True)
+            with ZipFile(payload, "a") as archive:
+                archive.writestr("repetitions.json", json.dumps({"count": args.repetitions}))
+            context = {"windowsOnly": "true", "windowsQualificationOnly": "true", "qualificationPayload": str(payload)}
+            if profile != "blocking":
+                context["windowsRuntimeIsolation"] = "true"
+            if profile == "network":
+                context["uncommonPortFixture"] = "true"
+            elif profile == "version":
+                context["windowsSystemVersionQuery"] = "true"
+            with payload.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            row = dict(profile=profile, cases=cases, context=context, payload_sha256=digest)
+            if profile == "standard" and args.repetitions > 1:
+                storage = standard_disk_plan(payload, args.repetitions)
+                context["diskGiB"] = str(storage["volume_gib"])
+                row["storage"] = storage
+            plan.append(row)
+        (args.output / "profiles.json").write_text(json.dumps(plan, indent=2) + "\n")
+        (args.output / "campaign.json").write_text(json.dumps(settings, indent=2) + "\n")
     if args.deploy:
         app = ROOT / "lab-environment"
         owner = args.network_stack or args.stack_prefix + "Standard"
@@ -115,7 +129,7 @@ def main():
         # Start the four independent profiles before waiting on fresh network blocks.
         blocked_network = args.repetitions > 20
         for row in plan:
-            if row["profile"] == "network" and blocked_network:
+            if args.resume or (row["profile"] == "network" and blocked_network):
                 continue
             stack = args.stack_prefix + row["profile"].title()
             ctx = dict(row["context"], stackName=stack, region=args.region, natEgress="true")
@@ -133,8 +147,22 @@ def main():
             from network_blocks import run_blocks
             folder = args.output / "network-blocks"
             run_blocks(args.output / "network.zip", folder, args.repetitions, args.stack_prefix, owner,
-                       args.region, args.windows_ami_id)
+                       args.region, args.windows_ami_id, resume=args.resume)
             (args.output / "network-outputs.json").write_bytes((folder / "network-outputs.json").read_bytes())
+        from network_blocks import RUNTIMES
+        from qualification_status import resume_partitions, wait_for_partitions
+        for row in plan:
+            profile = row["profile"]
+            if profile == "network" and blocked_network:
+                continue
+            data = json.loads((args.output / (profile + "-outputs.json")).read_text())
+            bucket = next(iter(data.values()))["DataBucketName"]
+            per_build = args.repetitions * len(row["cases"]) * 2
+            quotas = ({"all": per_build * len(RUNTIMES)} if profile == "blocking" else
+                      {runtime: per_build for runtime in RUNTIMES})
+            if args.resume:
+                resume_partitions(next(iter(data.values())), quotas, args.region)
+            wait_for_partitions(bucket, args.region, quotas)
 
 
 if __name__ == "__main__":

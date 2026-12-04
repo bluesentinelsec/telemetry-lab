@@ -1,6 +1,6 @@
 # Run from an extracted lab payload containing harness, builds, detector.zip, python.zip and config.xml.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage, [string]$Runtime)
+param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage, [string]$Runtime, [switch]$Resume)
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
 $catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
@@ -28,14 +28,17 @@ if (!$supplemental -and (@($Cases | Select-Object -Unique).Count -ne $Cases.Coun
 . "$PSScriptRoot/qualification-profile.ps1"
 $profile = Get-QualificationProfile $Cases
 if ((Get-FileHash "$payloadPath/config.xml").Hash -ne $profile.sha256) {throw 'Unexpected qualification profile'}
-$out = (New-Item -ItemType Directory -Path $Output).FullName
+$out = (New-Item -ItemType Directory -Force:$Resume -Path $Output).FullName
 if ((Get-FileHash "$payloadPath/detector.zip").Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') {throw 'Hayabusa archive mismatch'}
-Expand-Archive "$payloadPath/detector.zip" "$out/detector"
+if (!$Resume) {Expand-Archive "$payloadPath/detector.zip" "$out/detector"}
 if ((Get-FileHash "$payloadPath/python.zip").Hash -ne '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3') {throw 'Python 3.12.10 embedded archive mismatch'}
+if (!$Resume) {
 Expand-Archive "$payloadPath/python.zip" "$out/python"
 Add-Content "$out/python/python312._pth" "$payloadPath/harness" -Encoding ascii
+}
 $env:Path = "$out/python;$env:Path"
 $sysDir = 'C:\lab\sysmon'
+if (!$Resume) {
 New-Item -Type Directory $sysDir | Out-Null
 $sysmonArchive = "$payloadPath/sysmon.zip"
 if (!(Test-Path $sysmonArchive)) {
@@ -43,8 +46,10 @@ if (!(Test-Path $sysmonArchive)) {
     Invoke-WebRequest -UseBasicParsing https://download.sysinternals.com/files/Sysmon.zip -OutFile $sysmonArchive
 }
 Expand-Archive $sysmonArchive $sysDir
+}
 $sys = "$sysDir/Sysmon64.exe"
 if ((Get-FileHash $sys).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') {throw 'Sysmon build mismatch'}
+if (!$Resume) {
 Copy-Item "$payloadPath/config.xml" "$sysDir/config.xml"
 & $sys -accepteula -i "$sysDir/config.xml"
 if ($LASTEXITCODE) {throw 'Sysmon installation failed'}
@@ -52,13 +57,48 @@ $hostsFile = "$env:SystemRoot/System32/drivers/etc/hosts"
 Add-Content -Encoding ascii $hostsFile "`n127.0.0.42 katz-panel.com.localhost _ldap.fixture.localhost"
 Clear-DnsClientCache
 Start-Sleep -Seconds 5
+} else {
+    & python "$PSScriptRoot/check_sensor.py" $sys "$payloadPath/config.xml" "$out/resume-sensor.txt"
+    if ($LASTEXITCODE) {throw 'Installed sensor profile differs from original payload'}
+}
 $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
 . "$PSScriptRoot/qualification-trials.ps1"
 if ($supplemental) {
-    $results = New-Item -ItemType Directory "$out/evidence"
+    $results = New-Item -ItemType Directory -Force:$Resume "$out/evidence"
     Invoke-QualificationTrials $payloadPath $results.FullName $Runtime {
         param($folder)
-        & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -Evidence $folder -Sensor $sys -Detector $hb
+        if (!(Test-Path "$payloadPath/repetitions.json")) {
+            & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -Evidence $folder -Sensor $sys -Detector $hb
+            return
+        }
+        $slots = @('active','control' | ForEach-Object {@{case_id='blocked_executable'; mode=$_}})
+        $incomplete = $false
+        foreach ($buildName in 'msvcrt','ucrt','libcxx','libstdcxx','go-static','go-cgo','rust-msvc-static','rust-msvc-dynamic') {
+            try {
+                Invoke-MeasurementRounds "$folder/$buildName" $slots $buildName {
+                    param($capture, $plan)
+                    [void][IO.Directory]::CreateDirectory($capture)
+                    & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -Evidence $capture -Sensor $sys -Detector $hb -BuildName $buildName -Plan $plan | Out-Host
+                    $measured = Get-Content "$capture/results.json" -Raw | ConvertFrom-Json
+                    $rows = @(foreach ($r in $measured) {
+                        $fired = $r.selected_alert_records.Count -gt 0
+                        $outcome = if ($r.mode -eq 'active') {if ($fired) {'alert'} else {'valid-miss'}}
+                                   else {if ($fired) {'control-failed'} else {'control-pass'}}
+                        [pscustomobject]@{runtime=$buildName; mode=$r.mode; case_id='blocked_executable';
+                            rule_id='5dd9120c-635f-ace4-6acf-d10a14229f19'; valid=$r.valid; outcome=$outcome}
+                    })
+                    @{complete=$true; healthy=$true; attempts=$rows}
+                }
+            } catch {
+                if (!$_.Exception.Data.Contains('unresolvedSlots')) {throw}
+                $incomplete = $true
+            }
+        }
+        if ($incomplete) {
+            $err = [InvalidOperationException]::new('Supplemental measurements unresolved')
+            $err.Data.Add('unresolvedSlots', $true)
+            throw $err
+        }
     }
     return
 }

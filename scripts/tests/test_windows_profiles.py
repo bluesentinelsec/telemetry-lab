@@ -43,12 +43,12 @@ class WindowsProfileTests(unittest.TestCase):
                 archive.writestr(f"builds/windows-{number}/coverage/program.exe", bytes(65536 if number == 7 else 1))
                 archive.writestr(f"builds/windows-{number}/coverage/runtime.dll", bytes(65536 if number == 7 else 1))
             archive.writestr("detector.zip", bytes(262144))
-        # Four captures x 2048 repetitions x 128 KiB should require one whole GiB.
-        storage = release.standard_disk_plan(payload, 2048)
+        # Nine captures per repetition. The 911th repetition crosses one GiB.
+        storage = release.standard_disk_plan(payload, 910)
         self.assertEqual(storage["largest_build"], "windows-7")
         self.assertEqual(storage["stage_bytes_by_build"]["windows-7"], 131072)
         self.assertEqual(storage["volume_gib"], 151)
-        self.assertEqual(release.standard_disk_plan(payload, 2049)["volume_gib"], 152)
+        self.assertEqual(release.standard_disk_plan(payload, 911)["volume_gib"], 152)
 
     def test_swapping_in_a_retired_rule_fails_even_at_the_same_count(self):
         self.catalog["candidates"][0]["rule_id"] = "retired"

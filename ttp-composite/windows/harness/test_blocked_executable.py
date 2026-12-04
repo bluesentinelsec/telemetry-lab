@@ -125,6 +125,15 @@ class BlockedExecutableTest(unittest.TestCase):
                                             Hashes="SHA256=CD"))
                     self.alarms.add(pid*2+1)
 
+    def test_active_sensor_record_is_required_but_detector_alert_is_optional(self):
+        base = case.evaluate(self.attempts, self.events, set(), set())
+        self.assertTrue(all(row["valid"] for row in base))
+        active = next(row for row in base if row["mode"] == "active")
+        self.assertFalse(active["passed"])
+        remaining = [event for event in self.events if event["record"] not in active["event27_records"]]
+        scored = case.evaluate(self.attempts, remaining, set(), set())
+        self.assertFalse(next(row for row in scored if row["pid"] == active["pid"])["valid"])
+
     def results(self):
         return case.evaluate(self.attempts, self.events, set(), self.alarms)
 
