@@ -126,3 +126,21 @@ either `--cohort composites` (default) or `--cohort primitives --repetitions 1`.
 Both cohorts use the ordinary experiment runner, health gates, and retry ledger.
 Use the same `--stack`, `--outputs`, and temporary `--evidence` directory throughout;
 run cohorts serially on each host and destroy the CDK stack afterwards.
+
+### Network-profile replication
+
+For more than 20 repetitions, the Windows launcher assigns each runtime a fresh
+CDK machine for each consecutive block of up to 20. Two blocks can run concurrently.
+The on-host socket exchange, default build and Sysmon attribution checks are the
+same in every block. A 200-repetition study uses ten blocks for the three network
+cases. This bounds the number of trials on an individual sensor. A validation
+run observed a selected network alert with an unknown image and a zero process
+GUID after repeated trials. That record could not identify the measured program.
+
+Each raw capture and receipt uses its global repetition number. The first block's
+bucket collects all block outputs. Each block records its EC2 instance IDs,
+payload hash, repetition interval and missing exports. A receipt records
+measurement validity and alert outcomes separately. Read `network-blocks/blocks.json`
+and the per-repetition receipts together. The launcher stops completed block
+hosts and removes the subsequent block stacks after verifying the transferred
+measurement objects. The first network stack owns the combined bucket.
