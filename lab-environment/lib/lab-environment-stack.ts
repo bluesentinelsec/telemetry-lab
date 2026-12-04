@@ -305,6 +305,9 @@ export class LabEnvironmentStack extends cdk.Stack {
     const studyProbes = props.linuxOnly ? undefined : new assets.Asset(this, 'WindowsStudyProbes', {
       path: path.join(__dirname, '../scripts/storage-probe'),
     });
+    const serialRunner = props.singleHostCampaign
+      ? new assets.Asset(this, 'SingleHostRunner', {path: path.join(__dirname, '../scripts/run-single-host-study.ps1')})
+      : undefined;
     const qualificationPayload = props.qualificationPayload
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
@@ -422,8 +425,8 @@ export class LabEnvironmentStack extends cdk.Stack {
           );
         }
         if (qualificationPayload) {
-          if (props.singleHostCampaign) {
-            stageScript('run-single-host-study.ps1');
+          if (serialRunner) {
+            windowsCommands.push(`Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File 'C:\\lab\\run-single-host-study.ps1' -ErrorAction Stop | Out-Null`);
             const runner = `& 'C:\\lab\\run-single-host-study.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${dataBucket.bucketName}' -Region '${this.region}'`;
             serialAdmin = runner + " -Phase admin";
             windowsCommands.push("Start-Service AmazonSSMAgent");
@@ -537,6 +540,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       });
       if (studyProbes) studyProbes.grantRead(windows.role);
       if (qualificationPayload) qualificationPayload.grantRead(windows.role);
+      if (serialRunner) serialRunner.grantRead(windows.role);
       if (useNat) windows.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       windows.node.addDependency(reserveHost('windows'));

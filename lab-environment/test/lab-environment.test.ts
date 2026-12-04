@@ -247,6 +247,12 @@ test('the serial study deploys one pair and keeps the version query in its own e
   const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
   expect(data).toContain('-Phase version');
   expect(data).toContain('-Phase admin');
+  for (const instance of Object.values(template.findResources('AWS::EC2::Instance'))) {
+    const userData = instance.Properties.UserData['Fn::Base64'];
+    const body = typeof userData === 'string' ? userData :
+      userData['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
+    expect(Buffer.byteLength(body)).toBeLessThanOrEqual(16384);
+  }
   expect(() => new LabEnvironmentStack(new cdk.App(), 'LegacyFleet', {...options, windowsRuntimeIsolation: true}))
     .toThrow('at most one Windows and one Linux');
 });
