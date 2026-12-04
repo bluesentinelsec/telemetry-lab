@@ -418,8 +418,6 @@ export class LabEnvironmentStack extends cdk.Stack {
           const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';
           stageScript('run-windows-qualification.ps1');
           const qualify = `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`;
-          const resume = qualify + (props.windowsSystemVersionQuery ? ' -SystemVersionQuery' : '') + ' -Resume';
-          windowsCommands.push(`Set-Content -LiteralPath 'C:\\lab\\resume-qualification.ps1' -Value "${resume}"`);
           if (props.windowsSystemVersionQuery) {
             systemVersionQuery = qualify + ' -SystemVersionQuery';
           } else {

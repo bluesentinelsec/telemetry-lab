@@ -53,7 +53,8 @@ def resume_partitions(outputs, quotas, region):
         if state == "stopped":
             aws("ec2", "start-instances", "--instance-ids", instance)
         aws("ec2", "wait", "instance-status-ok", "--instance-ids", instance)
-        params = json.dumps({"commands": [r"& 'C:\lab\resume-qualification.ps1'"], "executionTimeout": ["86400"]})
+        params = json.dumps({"commands": [r"$assignment = Import-Clixml C:\lab\native-qualification\assignment.xml",
+                                         r"& C:\lab\run-windows-qualification.ps1 @assignment -Resume"], "executionTimeout": ["86400"]})
         cmd = json.loads(aws("ssm", "send-command", "--instance-ids", instance, "--document-name",
                             "AWS-RunPowerShellScript", "--parameters", params))["Command"]["CommandId"]
         while True:

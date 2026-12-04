@@ -11,6 +11,12 @@ try {$owned = $lock.WaitOne(0)} catch [Threading.AbandonedMutexException] {$owne
 if (!$owned) {$lock.Dispose(); throw 'A qualification is already running on this host'}
 $status = 'failed'
 try {
+    if (!$Resume) {
+        $invocation = @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; OutputBucket=$OutputBucket; Region=$Region}
+        if ($Runtime) {$invocation.Runtime=$Runtime}
+        if ($SystemVersionQuery) {$invocation.SystemVersionQuery=$true}
+        $invocation | Export-Clixml "$root/assignment.xml"
+    }
     $deadline = (Get-Date).AddMinutes(4)
     do {
         try {
