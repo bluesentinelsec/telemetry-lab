@@ -60,6 +60,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxNatEgress?: boolean;
   /** Place study hosts in private subnets with one outbound NAT gateway. */
   readonly natEgress?: boolean;
+  /** Keep the private S3 data bucket and its objects after dismantling campaign compute. */
+  readonly retainData?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsMarkerDiagnostic?: boolean;
@@ -96,8 +98,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
  *     the Server feature allows, removes) Defender to keep it from perturbing
  *     ETW or contending for resources, and installs the AWS CLI.
  * A disposable, in-stack S3 bucket carries release bundles in and raw/processed
- * data out; both host roles can read/write it. It is destroyed with the stack,
- * so pull processed outputs down before teardown.
+ * data out; both host roles can read/write it. Set retainData on a new study
+ * deployment to keep the bucket after teardown.
  */
 export class LabEnvironmentStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: LabEnvironmentStackProps = {}) {
@@ -135,16 +137,13 @@ export class LabEnvironmentStack extends cdk.Stack {
     cdk.Tags.of(this).add('Component', 'lab-environment');
     cdk.Tags.of(this).add('ManagedBy', 'cdk');
 
-    // Disposable data bucket: release bundles in (releases/), raw + processed
-    // telemetry out (raw/<os>/, tap-results/). Ephemeral by design -- it is
-    // emptied and destroyed with the stack, matching the throwaway lab, so
-    // pull any processed outputs down before `cdk destroy`.
+    // Long-running campaigns can keep raw evidence and analysis results in S3 after teardown.
     const dataBucket = new s3.Bucket(this, 'LabData', {
       encryption: s3.BucketEncryption.S3_MANAGED,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+      removalPolicy: props.retainData ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: !props.retainData,
     });
 
     // Default VPC uses public subnets and a direct internet gateway.

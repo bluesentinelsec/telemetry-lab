@@ -68,6 +68,17 @@ test('both hosts get the SSM managed policy', () => {
   expect(matches.length).toBeGreaterThanOrEqual(2);
 });
 
+test('campaign evidence survives compute teardown without an S3 auto-delete provider', () => {
+  const template = Template.fromStack(new LabEnvironmentStack(new cdk.App(), 'RetainedCampaign', {
+    env: { account: '123456789012', region: 'us-west-2' }, retainData: true,
+  }));
+  template.hasResource('AWS::S3::Bucket', {
+    DeletionPolicy: 'Retain', UpdateReplacePolicy: 'Retain',
+  });
+  template.resourceCountIs('Custom::S3AutoDeleteObjects', 0);
+  template.hasOutput('DataBucketName', {});
+});
+
 test('a single disposable data bucket is created and exported', () => {
   const template = synth();
   template.resourceCountIs('AWS::S3::Bucket', 1);
