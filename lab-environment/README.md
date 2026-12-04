@@ -5,6 +5,10 @@ An AWS CDK app that deploys the disposable lab for the telemetry-lab study: one
 dedicated minimal VPC. It is designed to be deployed and torn down frequently,
 and to run under **any** AWS account with no code changes.
 
+## Retaining campaign data in S3
+
+For a new study deployment, add `-c retainData=true` to the CDK deploy command. Save the stack's `DataBucketName` output with the campaign manifest before teardown. Raw evidence and analysis outputs uploaded to that bucket remain in S3 after stack deletion and continue to incur storage charges. The default lab bucket is emptied at teardown.
+
 ## What it deploys
 
 | Host | AMI source | Instance | Root disk |

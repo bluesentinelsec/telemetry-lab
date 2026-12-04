@@ -19,6 +19,7 @@ const instanceType = app.node.tryGetContext('instanceType');
 const diskGiBContext = app.node.tryGetContext('diskGiB');
 
 new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironmentStack', {
+  retainData: String(app.node.tryGetContext('retainData')) === 'true',
   hostPairs: Number(app.node.tryGetContext('hostPairs') ?? 1),
   natEgress: String(app.node.tryGetContext('natEgress')) === 'true',
   linuxNatEgress: String(app.node.tryGetContext('linuxNatEgress')) === 'true',
