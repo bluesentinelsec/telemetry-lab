@@ -11,10 +11,12 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
     if ($trials.count -lt 1 -or !$env:TELEMETRY_RESULTS_BUCKET -or !$env:TELEMETRY_RESULTS_REGION) {
         throw 'Repeated qualification requires a positive count and the CDK output bucket'
     }
+    $first = if ($null -eq $trials.first) {1} else {$trials.first}
+    if (($first -isnot [int] -and $first -isnot [long]) -or $first -lt 1) {throw 'Expected positive integer first repetition'}
     $partition = if ($Runtime) {$Runtime} else {'all'}
     $scratch = New-Item -Type Directory -Path (Join-Path (Split-Path $Evidence) 'trials')
     $incomplete = 0
-    for ($rep = 1; $rep -le $trials.count; $rep++) {
+    for ($rep = $first; $rep -lt $first + $trials.count; $rep++) {
         $trial = (New-Item -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
         $key = "measurements/$partition/rep-$rep"
         $success = $false

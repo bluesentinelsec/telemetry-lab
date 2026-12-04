@@ -85,7 +85,11 @@ def main():
         owner = args.network_stack or args.stack_prefix + "Standard"
         if args.network_stack in {args.stack_prefix + row["profile"].title() for row in plan}:
             parser.error("The existing network stack must be distinct from the five new study stacks")
+        # Start the four independent profiles before waiting on fresh network blocks.
+        blocked_network = args.repetitions > 20
         for row in plan:
+            if row["profile"] == "network" and blocked_network:
+                continue
             stack = args.stack_prefix + row["profile"].title()
             ctx = dict(row["context"], stackName=stack, region=args.region, natEgress="true")
             if stack != owner:
@@ -98,6 +102,12 @@ def main():
             for key, value in ctx.items():
                 cdk.extend(["-c", f"{key}={value}"])
             subprocess.run(cdk, cwd=app, check=True)
+        if blocked_network:
+            from network_blocks import run_blocks
+            folder = args.output / "network-blocks"
+            run_blocks(args.output / "network.zip", folder, args.repetitions, args.stack_prefix, owner,
+                       args.region, args.windows_ami_id)
+            (args.output / "network-outputs.json").write_bytes((folder / "network-outputs.json").read_bytes())
 
 
 if __name__ == "__main__":
