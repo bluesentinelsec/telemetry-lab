@@ -13,14 +13,17 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
     }
     $partition = if ($Runtime) {$Runtime} else {'all'}
     $scratch = New-Item -Type Directory -Path (Join-Path (Split-Path $Evidence) 'trials')
+    $incomplete = 0
     for ($rep = 1; $rep -le $trials.count; $rep++) {
         $trial = (New-Item -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
         $key = "measurements/$partition/rep-$rep"
         $success = $false
+        $unresolvedSlots = $false
         try {
             & $Collect $trial
             $success = $true
         } catch {
+            $unresolvedSlots = $_.Exception.Data.Contains("unresolvedSlots")
             $_ | Out-String | Set-Content "$trial/error.txt"
         }
         $reports = @(Get-ChildItem -LiteralPath $trial -Recurse -File | Where-Object {
@@ -37,9 +40,13 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
         $receipt = "$trial.receipt.json"
         $report | ConvertTo-Json -Depth 20 -Compress | Set-Content -Encoding UTF8 $receipt
         Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key "$key/receipt.json" -File $receipt -ErrorAction Stop | Out-Null
-        if (!$success) {throw "Repetition $rep failed; evidence at $key"}
+        if (!$success) {
+            if (!$unresolvedSlots) {throw "Repetition $rep failed; evidence at $key"}
+            $incomplete++
+        }
         Remove-Item -LiteralPath $archive,$trial -Recurse -Force
     }
+    if ($incomplete) {throw "$incomplete repetitions have unresolved slots; see the individual receipts"}
 }
 
 function Invoke-RepeatedRuntime($Harness, $Programs, $Destination, $Detector, $Cases, $DisposableStage) {
@@ -71,5 +78,9 @@ function Invoke-RepeatedRuntime($Harness, $Programs, $Destination, $Detector, $C
     }
     @{expected=$expected.Count; attempts=@($accepted.Values); unresolved=$pending} |
         ConvertTo-Json -Depth 12 | Set-Content "$Destination/accepted-rows.json" -Encoding UTF8
-    if ($pending.Count) {throw "$($pending.Count) slots unresolved after bounded replacement"}
+    if ($pending.Count) {
+        $errorRecord = [System.InvalidOperationException]::new("$($pending.Count) slots unresolved after bounded replacement")
+        $errorRecord.Data.Add("unresolvedSlots", $true)
+        throw $errorRecord
+    }
 }
