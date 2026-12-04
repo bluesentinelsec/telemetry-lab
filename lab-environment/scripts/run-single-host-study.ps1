@@ -19,6 +19,38 @@ if (Test-Path $terminal) {
     Write-S3Object @publish -Key $key -File $terminal | Out-Null
     return
 }
+# EC2Launch can run "admin" user data as SYSTEM after the first boot. Use the
+# built-in local administrator's passwordless batch logon in that case.
+if ($Phase -eq 'admin' -and [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
+    try {
+        $admin = Get-LocalUser | Where-Object {$_.SID.Value -match '-500$'}
+        if (@($admin).Count -ne 1 -or !$admin.Enabled) {throw 'Enabled local administrator not found'}
+        $task = "TelemetryLab-Admin-$StudyId"
+        $principal = New-ScheduledTaskPrincipal -UserId $admin.SID.Value -LogonType S4U -RunLevel Highest
+        $arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -AssetBucket $AssetBucket -AssetKey $AssetKey -Bucket $Bucket -Region $Region -StudyId $StudyId -Phase admin"
+        $action = New-ScheduledTaskAction -Execute "$PSHOME/powershell.exe" -Argument $arguments
+        $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
+        Register-ScheduledTask -TaskName $task -Principal $principal -Action $action -Settings $settings -Force | Out-Null
+        try {
+            Start-ScheduledTask -TaskName $task
+            do {
+                Start-Sleep -Seconds 3
+                $state = (Get-ScheduledTask -TaskName $task).State
+            } while ($state -in 'Running','Queued')
+            if (!(Test-Path $terminal)) {
+                $code = (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
+                throw "Administrator task stopped without a terminal receipt (result $code)"
+            }
+        } finally {Unregister-ScheduledTask -TaskName $task -Confirm:$false}
+    } catch {
+        $problem = @{phase=$Phase; generation=$generation; planned=0; accepted=0; complete=$false;
+                     account_sid='S-1-5-18'; error=$_.Exception.Message}
+        $problem | ConvertTo-Json | Set-Content "$terminal.tmp" -Encoding UTF8
+        Move-Item -LiteralPath "$terminal.tmp" -Destination $terminal
+        Write-S3Object @publish -Key $key -File $terminal | Out-Null
+    }
+    return
+}
 $mutex = [Threading.Mutex]::new($false, 'Global\TelemetryLabExperiment')
 try {$owned = $mutex.WaitOne(0)} catch [Threading.AbandonedMutexException] {$owned = $true}
 if (!$owned) {$mutex.Dispose(); throw 'Another measurement is using this host'}
@@ -31,7 +63,9 @@ $initialPath = $env:Path
 try {
     $token = Invoke-RestMethod -Method Put -Uri 'http://169.254.169.254/latest/api/token' -Headers @{'X-aws-ec2-metadata-token-ttl-seconds'='60'}
     $instance = Invoke-RestMethod -Uri 'http://169.254.169.254/latest/meta-data/instance-id' -Headers @{'X-aws-ec2-metadata-token'=$token}
-    $isSystem = [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $isSystem = $identity.IsSystem
+    if ($Phase -eq 'admin' -and $identity.User.Value -notmatch '-500$') {throw 'The admin phase requires the local administrator'}
     if (($Phase -eq 'version') -ne $isSystem) {throw "Incorrect Windows account for $Phase"}
     if (!(Test-Path "$root/inputs.ready")) {
         Read-S3Object -BucketName $AssetBucket -Key $AssetKey -File "$root/input.zip" -Region $Region | Out-Null
@@ -126,7 +160,7 @@ finally {
     $mutex.Dispose()
 }
 $complete = !$errText -and $failed.Count -eq 0 -and $planned -gt 0 -and $accepted -eq $planned
-@{phase=$Phase; generation=$generation; instance=$instance; complete=$complete; accepted=$accepted;
+@{phase=$Phase; account_sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; generation=$generation; instance=$instance; complete=$complete; accepted=$accepted;
   planned=$planned; error=$errText; failed=$failed} | ConvertTo-Json -Depth 6 | Set-Content "$terminal.tmp" -Encoding UTF8
 Move-Item -LiteralPath "$terminal.tmp" -Destination $terminal
 Write-S3Object @publish -Key $key -File $terminal | Out-Null

@@ -20,7 +20,9 @@ def pack(folder, profiles, repetitions):
 
 
 def verify(status, phase, instance, generation, expected):
-    if (status["instance"] != instance or status["phase"] != phase or status["generation"] != generation
+    sid = status.get("account_sid", "")
+    expected_account = sid == "S-1-5-18" if phase == "version" else bool(re.fullmatch(r"S-1-5-21-(?:[0-9]+-){3}500", sid))
+    if (not expected_account or status["instance"] != instance or status["phase"] != phase or status["generation"] != generation
             or status["planned"] != expected or status["accepted"] != expected or status["complete"] is not True):
         raise RuntimeError(f"Incomplete {phase} phase on {instance}: {status}")
 

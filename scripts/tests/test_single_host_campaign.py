@@ -27,9 +27,16 @@ class SingleHostTests(unittest.TestCase):
                     self.assertEqual([p["profile"] for p in profiles], [p["name"] for p in manifest["profiles"]])
 
     def test_quota_and_host_identity_both_required(self):
-        receipt = dict(instance="i-primary", phase="version", generation=1, planned=16, accepted=16, complete=True)
+        receipt = dict(account_sid="S-1-5-18", instance="i-primary", phase="version", generation=1, planned=16, accepted=16, complete=True)
         verify(receipt, "version", "i-primary", 1, 16)
         for change in [dict(instance="i-secondary"), dict(phase="admin"), dict(generation=2),
-                       dict(planned=15), dict(accepted=15), dict(complete=False)]:
+                       dict(account_sid="S-1-5-21-1-2-3-500"), dict(planned=15), dict(accepted=15), dict(complete=False)]:
             with self.assertRaises(RuntimeError):
                 verify(dict(receipt, **change), "version", "i-primary", 1, 16)
+
+    def test_administrator_phase_requires_local_administrator_identity(self):
+        summary = dict(instance="i-single", phase="admin", generation=1, planned=2, accepted=2, complete=True,
+                       account_sid="S-1-5-21-1-2-3-500")
+        verify(summary, "admin", "i-single", 1, 2)
+        with self.assertRaises(RuntimeError):
+            verify(dict(summary, account_sid="S-1-5-18"), "admin", "i-single", 1, 2)
