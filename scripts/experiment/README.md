@@ -28,37 +28,32 @@ python3 experiment/run.py /path/to/extracted-windows-bundle /path/to/new-campaig
   --windows-ami-id ami-00ce2b1e465187776 --stack-prefix WindowsStudy
 ```
 
-The standard profile provisions the shared private network first. The other four
-profiles reuse it. Pass `--network-stack NAME` to use the private subnets and NAT
-gateway of an existing CDK lab. Tear down the network owner last.
+The launcher deploys one stack containing one Debian VM and one Windows VM. Use
+`--repetitions 1` for the dry run. All five Windows profiles and all eight builds
+reuse the same Windows instance. CDK installs the local fixtures. EC2Launch runs
+the version-query profile under LocalSystem and the other profiles under the
+administrator account. The campaign verifies the active Sysmon policy after each
+switch and rotates the starting build in successive blocks of up to 20 repetitions.
+The Linux host is available for the ordinary release runner. Run primitives on
+the Windows host after the composite phases finish.
 
-Repeated standard-profile collection retains a fresh program directory for each
-capture on the disposable host. Its CDK root-volume size includes the existing
-150 GiB reserve plus up to four full program copies per requested repetition.
-The launcher uses the largest uncompressed runtime directory in the actual payload
-and records the build sizes and resulting volume size in `profiles.json`.
-The 200-repetition calibration filled a 150 GiB Go/cgo root volume at ordinal 108.
+Each stack reserves its measurement hosts in regional SSM parameters under
+`/telemetry-lab/measurement-host/`. Destroy the stack to release its reservations.
+The `outputs.json` file identifies both instances and the private S3 bucket.
+Raw evidence and accepted indexes are scoped by profile, build and repetition
+under `studies/<WindowsStudyId>/profiles/<profile>/measurements/`. CDK derives the study ID from the payload and controller. Changing either starts a separate evidence series on the same instance. Each build block verifies its active Sysmon policy. The local process-query profile reuses a fixed executable path. When switching its build, the runner checkpoints and reboots the same VM to clear the prior build’s cached image hash before starting the next capture. For all three network cases the local listener waits three seconds after validating the challenge and before replying. This gives Sysmon a fixed observation window while the client is alive. The receipt records the actual interval.
 
-For a single interrupted standard partition, the CDK context
-`windowsQualificationRuntime` selects one existing build on one fresh Windows
-qualification host. Supply the original standard payload with the remaining
-repetition range in `repetitions.json` (`first` and `count`). Use a new stack
-and output bucket. Record the host change and reconcile repetition IDs before
-combining receipts from the two hosts.
+On first boot the built-in Administrator registers its own passwordless Windows scheduled task. Subsequent boots start the same task. The launcher checks the account SID in both phase receipts, including the SYSTEM-only version query.
 
-The inputs directory contains `python.zip`, `detector.zip` and `sysmon.zip` with the
-study hashes. The output directory contains the case partition, payload hashes and
-stack outputs. Deployment starts collection. Within each bucket, a partition writes
-`measurements/<partition>/rep-<n>/receipt.json` after uploading its compressed raw
-capture. The launcher waits for terminal accepted counts in each partition. After resolving a persistent error, repeat the original command with `--resume` to reuse the original hosts, payloads, and accepted slots.
-The Event 27 case records both reference and supplemental detector outcomes.
-Single-host runs support explicit case subsets appropriate to that host's profile.
+The two terminal receipts under
+`studies/<WindowsStudyId>/campaign/status/<generation>/` must both meet their quota on the recorded
+Windows instance. After repairing an incomplete collection, rerun the original
+command with `--resume`. The launcher requests a fresh generation and reboots
+the same Windows VM. Completed blocks and accepted trials are reused.
 
-`--case NAME` and `--config NAME` can be repeated to select a subset. Repetitions
-are per test/configuration and per active/control mode. Linux also includes one
-negative-control program per configuration. With multiple hosts, divide the
-intended count across hosts explicitly: `--repetitions 200` means 200 **on this
-host**, not 200 across a fleet. Blocks are shuffled using the recorded `--seed`.
+`--case NAME` and `--config NAME` select subsets in the host-local runner. Each
+configuration receives the requested repetitions per case and mode. Linux also
+has a standalone negative control per configuration.
 
 ## Acceptance and retry
 

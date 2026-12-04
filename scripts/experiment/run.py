@@ -68,6 +68,7 @@ def main():
     p.add_argument('--stack-prefix', default='WindowsStudy')
     p.add_argument('--region', default='us-west-2')
     p.add_argument('--windows-ami-id')
+    p.add_argument('--debian-ami-id')
     p.add_argument('--component-image', type=Path)
     a=p.parse_args()
     if a.batch_size<1 or a.repetitions<1 or a.max_retries<0 or not (0<=a.retry_delay<=3600):p.error('Invalid repetition/retry limits')
@@ -90,6 +91,8 @@ def main():
             cmd.extend(['--network-stack', a.network_stack])
         if a.windows_ami_id:
             cmd.extend(['--windows-ami-id', a.windows_ami_id])
+        if a.debian_ami_id:
+            cmd.extend(['--debian-ami-id', a.debian_ami_id])
         if a.component_image:
             cmd.extend(['--component-image', str(a.component_image.resolve())])
         return subprocess.run(cmd).returncode

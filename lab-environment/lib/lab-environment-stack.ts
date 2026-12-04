@@ -3,8 +3,10 @@ import { Construct } from 'constructs';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import * as fs from 'fs';
+import { createHash } from 'crypto';
 import * as path from 'path';
 import { gzipSync } from 'zlib';
 
@@ -64,6 +66,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly networkStack?: string;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
+  /** Run the campaign payload sequentially on the Windows member of one lab pair. */
+  readonly singleHostCampaign?: boolean;
   readonly windowsMarkerDiagnostic?: boolean;
   readonly windowsQualificationOnly?: boolean;
   readonly windowsOfflineQualification?: boolean;
@@ -113,7 +117,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (props.windowsMarkerDiagnostic && !(props.windowsQualificationOnly && props.qualificationPayload)) {
       throw new Error('windowsMarkerDiagnostic requires a Windows qualification payload');
     }
-    if (props.windowsQualificationOnly && !props.windowsOnly) throw new Error('windowsQualificationOnly requires windowsOnly');
+    if (props.windowsQualificationOnly && !props.windowsOnly && !props.singleHostCampaign) throw new Error('windowsQualificationOnly requires windowsOnly');
     if (props.linuxOnly && props.windowsOnly) throw new Error('linuxOnly and windowsOnly are mutually exclusive');
     if (props.windowsSystemVersionQuery && !(props.windowsQualificationOnly && props.qualificationPayload)) {
       throw new Error('windowsSystemVersionQuery requires a Windows qualification payload');
@@ -127,8 +131,12 @@ export class LabEnvironmentStack extends cdk.Stack {
     const defaultSubnet = props.windowsOfflineQualification ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC;
     const hostSubnet = useNat ? ec2.SubnetType.PRIVATE_WITH_EGRESS : defaultSubnet;
     const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
-    if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
-      throw new Error('windowsRuntimeIsolation requires one qualification payload and derives the host count from the eight runtimes');
+    if (props.windowsRuntimeIsolation || (props.hostPairs ?? 1) !== 1) {
+      throw new Error('The lab supports at most one Windows and one Linux measurement host');
+    }
+    if (props.singleHostCampaign && (!props.windowsQualificationOnly || !props.qualificationPayload || !props.uncommonPortFixture || props.linuxOnly ||
+        props.windowsQualificationRuntime || props.windowsSystemVersionQuery)) {
+      throw new Error('The single-host campaign requires its qualification payload and owns all runtime assignments');
     }
     const assignedRuntime = props.windowsQualificationRuntime;
     if (assignedRuntime !== undefined) {
@@ -140,8 +148,6 @@ export class LabEnvironmentStack extends cdk.Stack {
         throw new Error('windowsQualificationRuntime requires one Windows qualification host and a payload');
       }
     }
-    const hostPairs = props.windowsRuntimeIsolation ? isolatedRuntimes.length : (props.hostPairs ?? 1);
-    if (!Number.isInteger(hostPairs) || hostPairs < 1 || hostPairs > 20) throw new Error('hostPairs must be an integer from 1 to 20');
     const instanceType = props.instanceType ?? 'c7i.xlarge';
     const diskGiB = props.diskGiB ?? 150;
 
@@ -290,16 +296,19 @@ export class LabEnvironmentStack extends cdk.Stack {
       'bash /opt/lab/inventory-self.sh || true',
     );
 
-    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
+    if (props.uncommonPortFixture && !props.windowsQualificationOnly) {
       throw new Error('uncommonPortFixture requires a Windows qualification host per isolated trial');
     }
 
-    if (props.qualificationPayload && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
+    if (props.qualificationPayload && !props.windowsQualificationOnly) {
       throw new Error('qualificationPayload requires one Windows qualification host');
     }
     const studyProbes = props.linuxOnly ? undefined : new assets.Asset(this, 'WindowsStudyProbes', {
       path: path.join(__dirname, '../scripts/storage-probe'),
     });
+    const serialRunner = props.singleHostCampaign
+      ? new assets.Asset(this, 'SingleHostRunner', {path: path.join(__dirname, '../scripts/run-single-host-study.ps1')})
+      : undefined;
     const qualificationPayload = props.qualificationPayload
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
@@ -319,14 +328,16 @@ export class LabEnvironmentStack extends cdk.Stack {
       }
     }
 
+    const reserveHost = (os: string) => new ssm.StringParameter(this, os + 'HostReservation', {
+      parameterName: '/telemetry-lab/measurement-host/' + os,
+      stringValue: this.stackId,
+      description: 'CloudFormation stack owning this regional telemetry-lab measurement host',
+    });
     const hosts: ec2.Instance[] = [];
-    for (let index = 1; index <= hostPairs; index++) {
-    // Preserve the existing first pair's logical IDs when scaling up.
-    const suffix = index === 1 ? '' : String(index).padStart(2, '0');
     if (!props.windowsOnly) {
-      const debian = new ec2.Instance(this, 'DebianHost' + suffix, {
+      const debian = new ec2.Instance(this, 'DebianHost', {
         vpc,
-        vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
+        vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[0]] },
         instanceType: new ec2.InstanceType(instanceType),
         machineImage: props.debianAmiId ? ec2.MachineImage.genericLinux({ [this.region]: props.debianAmiId }) : ec2.MachineImage.lookup({
           name: 'debian-13-amd64-*',
@@ -338,7 +349,7 @@ export class LabEnvironmentStack extends cdk.Stack {
             state: ['available'],
           },
         }),
-        securityGroup: egressOnlySecurityGroup('DebianSecurityGroup' + suffix, 'debian-13'),
+        securityGroup: egressOnlySecurityGroup('DebianSecurityGroup', 'debian-13'),
         blockDevices: [{ deviceName: '/dev/xvda', volume: rootVolume() }],
         userData: debianUserData,
         requireImdsv2: true,
@@ -346,9 +357,9 @@ export class LabEnvironmentStack extends cdk.Stack {
       if (useNat) debian.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(debian).add('Name', 'lab-debian-13');
 
+      debian.node.addDependency(reserveHost('linux'));
       hosts.push(debian);
-      new cdk.CfnOutput(this, 'DebianInstanceId' + suffix, { value: debian.instanceId });
-      if (index > 1) new cdk.CfnOutput(this, 'DebianInstanceIdPair' + suffix, { value: debian.instanceId });
+      new cdk.CfnOutput(this, 'DebianInstanceId', { value: debian.instanceId });
     }
     if (!props.linuxOnly) {
       // Windows provisioning, in order:
@@ -365,6 +376,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       //   3. Install the AWS CLI for moving bundles/data to and from S3.
       const windowsCommands: string[] = [];
       let systemVersionQuery: string | undefined;
+      let serialAdmin: string | undefined;
       const stageScript = (relativePath: string) => {
         const name = path.basename(relativePath);
         const content = gzipSync(fs.readFileSync(path.join(__dirname, '../scripts', relativePath))).toString('base64');
@@ -414,14 +426,26 @@ export class LabEnvironmentStack extends cdk.Stack {
           );
         }
         if (qualificationPayload) {
-          const runtime = props.windowsRuntimeIsolation ? isolatedRuntimes[index - 1] : assignedRuntime;
-          const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';
-          stageScript('run-windows-qualification.ps1');
-          const qualify = `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`;
-          if (props.windowsSystemVersionQuery) {
-            systemVersionQuery = qualify + ' -SystemVersionQuery';
+          if (serialRunner) {
+            const studyId = createHash('sha256').update(qualificationPayload.assetHash + serialRunner.assetHash).digest('hex').slice(0, 24);
+            new cdk.CfnOutput(this, 'WindowsStudyId', {value: studyId});
+            const controller = 'C:\\Program Files\\TelemetryLabStudy\\run-single-host-study.ps1';
+            const refresh = `Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${controller}' -ErrorAction Stop | Out-Null`;
+            const runner = `& '${controller}' -StudyId '${studyId}' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${dataBucket.bucketName}' -Region '${this.region}'`;
+            serialAdmin = ["$ErrorActionPreference = 'Stop'",
+              "New-Item -Force -ItemType Directory 'C:\\Program Files\\TelemetryLabStudy' | Out-Null", refresh, "Start-Service AmazonSSMAgent -ErrorAction Continue",
+              "& 'C:\\lab\\install-local-address.ps1'", runner + ' -Phase admin'].join('\n');
+            systemVersionQuery = runner + ' -Phase version';
           } else {
-            windowsCommands.push(qualify);
+            const runtime = assignedRuntime;
+            const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';
+            stageScript('run-windows-qualification.ps1');
+            const qualify = `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`;
+            if (props.windowsSystemVersionQuery) {
+              systemVersionQuery = qualify + ' -SystemVersionQuery';
+            } else {
+              windowsCommands.push(qualify);
+            }
           }
         }
       } else {
@@ -502,33 +526,32 @@ export class LabEnvironmentStack extends cdk.Stack {
       const windowsUserData = systemVersionQuery ? ec2.UserData.custom(JSON.stringify({
         version: '1.1', tasks: [{task: 'executeScript', inputs: [
           {frequency: 'once', type: 'powershell', runAs: 'admin', content: windowsCommands.join('\n')},
-          {frequency: 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery},
+          ...(serialAdmin ? [{frequency: 'always', type: 'powershell', runAs: 'admin', content: serialAdmin}] : []),
+          {frequency: serialAdmin ? 'always' : 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery},
         ]}],
       })) : defaultUserData;
-      const windows = new ec2.Instance(this, 'WindowsHost' + suffix, {
+      const windows = new ec2.Instance(this, 'WindowsHost', {
         vpc,
-        vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
+        vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[0]] },
         instanceType: new ec2.InstanceType(instanceType),
         machineImage: props.windowsAmiId
           ? ec2.MachineImage.genericWindows({ [this.region]: props.windowsAmiId })
           : ec2.MachineImage.fromSsmParameter(WINDOWS_2025_SSM_PARAM, { os: ec2.OperatingSystemType.WINDOWS }),
-        securityGroup: egressOnlySecurityGroup('WindowsSecurityGroup' + suffix, 'windows-2025'),
+        securityGroup: egressOnlySecurityGroup('WindowsSecurityGroup', 'windows-2025'),
         blockDevices: [{ deviceName: '/dev/sda1', volume: rootVolume() }],
         userData: windowsUserData,
-        userDataCausesReplacement: props.windowsQualificationOnly,
+        userDataCausesReplacement: props.windowsQualificationOnly && !props.singleHostCampaign,
         requireImdsv2: true,
       });
       if (studyProbes) studyProbes.grantRead(windows.role);
       if (qualificationPayload) qualificationPayload.grantRead(windows.role);
+      if (serialRunner) serialRunner.grantRead(windows.role);
       if (useNat) windows.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
+      windows.node.addDependency(reserveHost('windows'));
       hosts.push(windows);
-      new cdk.CfnOutput(this, 'WindowsInstanceId' + suffix, { value: windows.instanceId });
-      if (index > 1) new cdk.CfnOutput(this, 'WindowsInstanceIdPair' + suffix, { value: windows.instanceId });
+      new cdk.CfnOutput(this, 'WindowsInstanceId', { value: windows.instanceId });
     }
-
-    }
-
 
     // Grant both hosts the SSM core permissions so Session Manager / RunCommand
     // work explicitly, rather than relying on the account's Default Host

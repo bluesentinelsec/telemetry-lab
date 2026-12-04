@@ -152,6 +152,14 @@ try {
     } finally {Pop-Location}
     if ($nativeExit -and !$ReturnBehaviorFailures) {throw 'Native behavior failures recorded'}
 } finally {
+    if ($DisposableStage -and $env:TELEMETRY_STUDY_PROFILE) {
+        # Exported capture data and per-trial fixture evidence stay intact. Release only the
+        # ordinary build files this invocation copied into its own newly created directory.
+        foreach ($source in (Get-ChildItem -LiteralPath $Programs -File)) {
+            $copy = Join-Path $stage $source.Name
+            if (Test-Path -LiteralPath $copy) {Remove-OwnedFile $copy}
+        }
+    }
     if (!$DisposableStage) {
         try {
             Get-ChildItem -LiteralPath $stage -File -Recurse | ForEach-Object {Remove-OwnedFile $_.FullName}

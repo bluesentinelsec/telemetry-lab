@@ -1,6 +1,6 @@
 # Run from an extracted lab payload containing harness, builds, detector.zip, python.zip and config.xml.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage, [string]$Runtime, [switch]$Resume)
+param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output, [string[]]$Cases, [switch]$DisposableStage, [string]$Runtime, [switch]$Resume, [string]$StudyTools)
 $ErrorActionPreference = 'Stop'
 $payloadPath = (Resolve-Path $Payload).Path
 $catalog = Get-Content "$payloadPath/harness/selection.json" -Raw | ConvertFrom-Json
@@ -30,6 +30,14 @@ $profile = Get-QualificationProfile $Cases
 if ((Get-FileHash "$payloadPath/config.xml").Hash -ne $profile.sha256) {throw 'Unexpected qualification profile'}
 $out = (New-Item -ItemType Directory -Force:$Resume -Path $Output).FullName
 if ((Get-FileHash "$payloadPath/detector.zip").Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') {throw 'Hayabusa archive mismatch'}
+if ($StudyTools) {
+    # The campaign host installs the pinned tools once and verifies the active profile before each block.
+    $env:Path = "$StudyTools/python;$env:Path"
+    $sys = 'C:\lab\sysmon\Sysmon64.exe'
+    $hb = "$StudyTools/detector/hayabusa-4.1.0-win-x64.exe"
+    & python "$PSScriptRoot/check_sensor.py" $sys "$payloadPath/config.xml" "$out/sensor-state.txt"
+    if ($LASTEXITCODE) {throw 'Unexpected active study sensor policy'}
+} else {
 if (!$Resume) {Expand-Archive "$payloadPath/detector.zip" "$out/detector"}
 if ((Get-FileHash "$payloadPath/python.zip").Hash -ne '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3') {throw 'Python 3.12.10 embedded archive mismatch'}
 if (!$Resume) {
@@ -62,6 +70,7 @@ Start-Sleep -Seconds 5
     if ($LASTEXITCODE) {throw 'Installed sensor profile differs from original payload'}
 }
 $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
+}
 . "$PSScriptRoot/qualification-trials.ps1"
 if ($supplemental) {
     $results = New-Item -ItemType Directory -Force:$Resume "$out/evidence"

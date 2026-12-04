@@ -13,19 +13,45 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
     }
     $first = if ($null -eq $trials.first) {1} else {$trials.first}
     if (($first -isnot [int] -and $first -isnot [long]) -or $first -lt 1) {throw 'Expected positive integer first repetition'}
+    if ($env:TELEMETRY_STUDY_PROFILE) {
+        $first = [int]$env:TELEMETRY_STUDY_FIRST
+        $count = [int]$env:TELEMETRY_STUDY_COUNT
+        if ($first -lt 1 -or $count -lt 1 -or ($first + $count - 1) -gt $trials.count) {throw 'Invalid campaign block'}
+        $trials.count = $count
+    }
     $partition = if ($Runtime) {$Runtime} else {'all'}
     $scratch = New-Item -Force -Type Directory -Path (Join-Path (Split-Path $Evidence) 'trials')
     $incomplete = 0
     $acceptedTotal = 0
     for ($rep = $first; $rep -lt $first + $trials.count; $rep++) {
         $key = "measurements/$partition/rep-$rep"
+        if ($env:TELEMETRY_STUDY_PROFILE) {$key = "$env:TELEMETRY_STUDY_PREFIX/profiles/$env:TELEMETRY_STUDY_PROFILE/$key"}
         $receipt = Join-Path $scratch.FullName "rep-$rep.receipt.json"
+        $saved = $null
         if (Test-Path $receipt) {
             $saved = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
             if ($saved.repetition -ne $rep -or $saved.partition -ne $partition) {throw "Unexpected receipt at $receipt"}
             if ($saved.complete) {$acceptedTotal += $saved.accepted; continue}
         }
-        $trial = (New-Item -Force -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
+        $trialPath = Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep)
+        $restore = $env:TELEMETRY_STUDY_PROFILE -and $saved -and !(Test-Path $trialPath)
+        if ($restore) {
+            $archive = "$trialPath.restore.tar.gz"
+            $staging = "$trialPath.restore"
+            if (Test-Path $staging) {Remove-Item -LiteralPath $staging -Recurse -Force}
+            [void][IO.Directory]::CreateDirectory($staging)
+            try {
+                Read-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key $saved.raw_key -File $archive -ErrorAction Stop | Out-Null
+                if ((Get-FileHash $archive).Hash -ne $saved.raw_sha256) {throw "Saved evidence checksum mismatch for $key"}
+                & tar.exe -xzf $archive -C $staging
+                if ($LASTEXITCODE) {throw "Could not restore evidence for $key"}
+                Move-Item -LiteralPath $staging -Destination $trialPath
+            } finally {
+                if (Test-Path $archive) {Remove-Item -LiteralPath $archive}
+                if (Test-Path $staging) {Remove-Item -LiteralPath $staging -Recurse -Force}
+            }
+        }
+        $trial = [IO.Directory]::CreateDirectory($trialPath).FullName
         $success = $false
         $unresolvedSlots = $false
         try {
@@ -62,6 +88,7 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
             Remove-Item -LiteralPath $archive
             if (!$unresolvedSlots) {throw "Repetition $rep failed; evidence at $key"}
             $incomplete++
+            if ($env:TELEMETRY_STUDY_PROFILE) {Remove-Item -LiteralPath $trial -Recurse -Force}
             continue
         }
         Remove-Item -LiteralPath $archive,$trial -Recurse -Force
