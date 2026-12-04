@@ -141,8 +141,11 @@ test.each([0, -1, 1.5, 21, NaN])('invalid fleet size %s is rejected', (hostPairs
 });
 
 
-test('bootstrap waits for the first-boot dpkg lock', () => {
-  expect(JSON.stringify(synth().toJSON())).toContain('DPkg::Lock::Timeout');
+test('Debian provisioning waits for complete package indexes and the first-boot dpkg lock', () => {
+  const template = JSON.stringify(synth().toJSON());
+  expect(template).toContain('DPkg::Lock::Timeout');
+  expect(template).toContain('APT::Update::Error-Mode=any');
+  expect(template.indexOf('APT::Update::Error-Mode=any')).toBeLessThan(template.indexOf('install -y curl'));
 });
 
 

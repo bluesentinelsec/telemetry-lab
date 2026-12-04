@@ -185,7 +185,11 @@ export class LabEnvironmentStack extends cdk.Stack {
       'export DEBIAN_FRONTEND=noninteractive',
       // First-boot package updates can hold dpkg while user data installs tools.
       `echo 'DPkg::Lock::Timeout "600";' > /etc/apt/apt.conf.d/99-telemetry-lab-lock`,
-      'apt-get update -y',
+      // A NAT gateway can report ready before its first connections succeed. apt-get
+      // ordinarily exits successfully for an empty or partially fetched index.
+      'for attempt in $(seq 1 12); do ' +
+        'apt-get -o APT::Update::Error-Mode=any update -y && break; ' +
+        '[ "$attempt" -lt 12 ] || exit 1; sleep 10; done',
       'apt-get -o DPkg::Lock::Timeout=600 install -y curl',
       `curl -fsSL -o /tmp/amazon-ssm-agent.deb "https://s3.${this.region}.amazonaws.com/amazon-ssm-${this.region}/latest/debian_amd64/amazon-ssm-agent.deb"`,
       'dpkg -i /tmp/amazon-ssm-agent.deb',
