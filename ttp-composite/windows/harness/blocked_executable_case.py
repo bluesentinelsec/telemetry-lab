@@ -67,9 +67,10 @@ def measure(builds, out):
         if runtime in seen or runtime not in RUNTIMES:
             raise ValueError(f"Unexpected runtime {runtime}")
         seen.add(runtime)
-        program, = data["programs"]
-        if program["case_id"] != CASE:
-            raise ValueError("Unexpected supplemental build roster")
+        matches = [program for program in data["programs"] if program["case_id"] == CASE]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one {CASE} program for {runtime}, found {len(matches)}")
+        program = matches[0]
         binary = manifest.with_name(CASE + ".exe")
         verify_file(binary, program["sha256"])
         for dll in data["dependent_dlls"]:

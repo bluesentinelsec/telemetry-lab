@@ -1,5 +1,7 @@
 import copy
 import csv
+import json
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -10,6 +12,39 @@ import blocked_executable_case as case
 
 
 class BlockedExecutableTest(unittest.TestCase):
+    def test_measure_selects_its_program_from_shared_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            system = root / "Windows" / "System32"
+            system.mkdir(parents=True)
+            (system / "hostname.exe").write_bytes(b"fixture")
+            build = root / "builds" / "c" / "supplemental"
+            build.mkdir(parents=True)
+            program = {"case_id": case.CASE, "sha256": case.digest(b"case")}
+            sibling = {"case_id": "local_image_query", "sha256": case.digest(b"sibling")}
+            (build / (case.CASE + ".exe")).write_bytes(b"case")
+            manifest = {"runtime": "ucrt", "dependent_dlls": [], "programs": [sibling, program]}
+            filename = build / "build-manifest.json"
+            with (patch.dict(os.environ, SystemRoot=str(system.parent)),
+                  patch.object(case, "ATTEMPTS", root / "attempts"),
+                  patch.object(case, "RUNTIMES", ("ucrt",)),
+                  patch.object(case.subprocess, "Popen") as launch):
+                proc = launch.return_value.__enter__.return_value
+                proc.pid, proc.returncode = 123, 0
+                proc.communicate.return_value = (b"", None)
+                filename.write_text(json.dumps(manifest))
+                case.measure(root / "builds", root)
+                rows = json.loads((root / "attempts.json").read_text())
+                self.assertEqual([r["mode"] for r in rows], ["control", "active"])
+                self.assertTrue(all(r["sha256"] == program["sha256"] for r in rows))
+                self.assertEqual(launch.call_count, 2)
+                for entries in ([sibling], [program, sibling, program]):
+                    manifest["programs"] = entries
+                    filename.write_text(json.dumps(manifest))
+                    with self.assertRaisesRegex(ValueError, "Expected one blocked_executable"):
+                        case.measure(root / "builds", root)
+                self.assertEqual(launch.call_count, 2)
+
     def test_policy_scope_and_cohort(self):
         root = Path(__file__).resolve().parents[3]
         policy = (root / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n")
