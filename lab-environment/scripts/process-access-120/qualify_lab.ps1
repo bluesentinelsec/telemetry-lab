@@ -1,21 +1,22 @@
-param([string]$Payload,[string]$Output,[switch]$DisposableStage,[string]$Runtime,[switch]$Resume)
+param([string]$Payload,[string]$Output,[switch]$DisposableStage,[string]$Runtime,[switch]$Resume,[string]$StudyTools)
 $ErrorActionPreference = 'Stop'
 if (!$DisposableStage) {throw 'Requires the disposable CDK qualification host'}
 $evidence = (New-Item -Type Directory "$Output/evidence" -Force).FullName
 foreach ($name in 'sysmon','python','detector') {
-    if (!$Resume) {Expand-Archive "$Payload/$name.zip" "$Output/$name"}
+    if (!$StudyTools -and !$Resume) {Expand-Archive "$Payload/$name.zip" "$Output/$name"}
 }
-$sensor = "$Output/sysmon/Sysmon64.exe"
-$python = "$Output/python/python.exe"
-$detector = "$Output/detector/hayabusa-4.1.0-win-x64.exe"
-$rule = "$Output/detector/rules/sigma/sysmon/emerging-threats/2025/Exploits/CVE-2025-33053/proc_access_win_exploit_cve_2025_33053.yml"
+$toolsRoot = if ($StudyTools) {$StudyTools} else {$Output}
+$sensor = if ($StudyTools) {'C:\lab\sysmon\Sysmon64.exe'} else {"$toolsRoot/sysmon/Sysmon64.exe"}
+$python = "$toolsRoot/python/python.exe"
+$detector = "$toolsRoot/detector/hayabusa-4.1.0-win-x64.exe"
+$rule = "$toolsRoot/detector/rules/sigma/sysmon/emerging-threats/2025/Exploits/CVE-2025-33053/proc_access_win_exploit_cve_2025_33053.yml"
 function Confirm-Digest($File, $Expected) {
     if ((Get-FileHash -LiteralPath $File).Hash -ne $Expected) {throw "Digest mismatch for $File"}
 }
 Confirm-Digest $sensor '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352'
 Confirm-Digest "$Payload/sysmon.xml" 'e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21'
 Confirm-Digest $rule '27ef6ad7813de45e4666a172933cc265529a55bbe46d66253086dccddd09bc94'
-if (!$Resume) {
+if (!$StudyTools -and !$Resume) {
 & $sensor -accepteula -i "$Payload/sysmon.xml"
 if ($LASTEXITCODE) {throw 'Sysmon install failed'}
 Start-Sleep 5
@@ -26,9 +27,9 @@ Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumbe
     ConvertTo-Json | Set-Content "$evidence/os.json" -Encoding UTF8
 $channel = 'Microsoft-Windows-Sysmon/Operational'
 $fixture = 'C:\lab\fixtures\access120'
-[void](New-Item -Force:$Resume -Type Directory -Path $fixture)
+[void](New-Item -Force:($Resume -or $StudyTools) -Type Directory -Path $fixture)
 foreach ($name in 'control','DavWWWRoot') {
-    [void](New-Item -Force:$Resume -Type Directory -Path "$fixture/$name")
+    [void](New-Item -Force:($Resume -or $StudyTools) -Type Directory -Path "$fixture/$name")
 }
 $spec = Get-Content "$Payload/trial.json" -Raw | ConvertFrom-Json
 $image = if ($spec.source_role -eq 'approved-transient') {
@@ -57,7 +58,7 @@ function Measure-Query($mode, $e, $hash, $buildDir) {
         Get-WinEvent -Path "$e/$mode.evtx" -Oldest | ForEach-Object { $_.ToXml() }
         '</records>'
     ) | Set-Content "$e/$mode.xml" -Encoding UTF8
-    Push-Location "$Output/detector"
+    Push-Location "$toolsRoot/detector"
     try {
         & $detector dfir-timeline -f "$e/$mode.evtx" -o "$e/$mode-alerts.csv" -m low -p all-field-info --no-wizard > "$e/$mode-detector.log"
         if ($LASTEXITCODE) {throw 'Hayabusa evaluation failed'}

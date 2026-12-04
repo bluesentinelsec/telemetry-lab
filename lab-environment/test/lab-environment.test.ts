@@ -131,25 +131,10 @@ test('Windows-only validation excludes the Debian host', () => {
 });
 
 
-test('fleet scaling preserves first pair outputs and isolates every host', () => {
-  const app = new cdk.App();
-  const stack = new LabEnvironmentStack(app, 'Fleet', {
-    env: { account: '123456789012', region: 'us-west-2' }, hostPairs: 3,
-  });
-  const template = Template.fromStack(stack);
-  template.resourceCountIs('AWS::EC2::Instance', 6);
-  template.resourceCountIs('AWS::EC2::VPC', 1);
-  template.hasOutput('DebianInstanceId', {});
-  template.hasOutput('WindowsInstanceId03', {});
-  for (const group of Object.values(template.findResources('AWS::EC2::SecurityGroup'))) {
-    expect(group.Properties?.SecurityGroupIngress ?? []).toHaveLength(0);
-  }
-});
-
 test.each([0, -1, 1.5, 21, NaN])('invalid fleet size %s is rejected', (hostPairs) => {
   expect(() => new LabEnvironmentStack(new cdk.App(), 'Invalid', {
     env: { account: '123456789012', region: 'us-west-2' }, hostPairs,
-  })).toThrow('hostPairs must be an integer');
+  })).toThrow('at most one Windows and one Linux');
 });
 
 
@@ -195,41 +180,12 @@ test('parallel disposable stacks have distinct launch-template names', () => {
   expect(new Set(names).size).toBe(4);
 });
 
-test('replication fleet shares infrastructure and isolates every host', () => {
-  const app = new cdk.App();
-  const stack = new LabEnvironmentStack(app, 'Replication', {
-    env: { account: '123456789012', region: 'us-west-2' }, hostPairs: 10,
-  });
-  const template = Template.fromStack(stack);
-  template.resourceCountIs('AWS::EC2::VPC', 1);
-  template.resourceCountIs('AWS::S3::Bucket', 1);
-  template.resourceCountIs('AWS::EC2::Instance', 20);
-  template.resourceCountIs('AWS::EC2::SecurityGroup', 20);
-  const names = Object.values(template.findResources('AWS::EC2::LaunchTemplate')).map(r => r.Properties.LaunchTemplateName);
-  expect(new Set(names).size).toBe(20);
-  template.hasOutput('WindowsInstanceIdPair10', {});
-  template.hasOutput('DebianInstanceIdPair10', {});
+test('replication requests cannot exceed the two-host cost limit', () => {
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'Fleet', {
+    env: {account: '123456789012', region: 'us-west-2'}, hostPairs: 2,
+  })).toThrow('at most one Windows and one Linux');
 });
 
-
-test('twenty Linux replication hosts use the frozen AMI and omit Windows', () => {
-  const app = new cdk.App();
-  const stack = new LabEnvironmentStack(app, 'LinuxTwenty', {
-    env: { account: '123456789012', region: 'us-west-2' }, hostPairs: 20,
-    linuxOnly: true, debianAmiId: 'ami-0123456789abcdef0', availabilityZones: ['us-west-2b','us-west-2c'],
-  });
-  const template = Template.fromStack(stack);
-  template.resourceCountIs('AWS::EC2::Instance', 20);
-  template.resourceCountIs('AWS::EC2::VPC', 1);
-  for (const r of Object.values(template.findResources('AWS::EC2::Instance'))) {
-    expect(r.Properties.ImageId).toBe('ami-0123456789abcdef0');
-  }
-  const subnets = Object.values(template.findResources('AWS::EC2::Instance')).map(r => JSON.stringify(r.Properties.SubnetId));
-  expect(new Set(subnets).size).toBe(2);
-  expect(subnets.filter(s => s === subnets[0])).toHaveLength(10);
-  template.hasOutput('DebianInstanceIdPair20', {});
-  expect(JSON.stringify(template.toJSON())).not.toContain('WindowsInstanceId');
-});
 
 test('the default Windows host installs the mock console child during boot', () => {
   const hosts = Object.values(synth().findResources('AWS::EC2::Instance'));
@@ -276,16 +232,23 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(data).not.toContain('Set-MpPreference');
 });
 
-test('runtime isolation assigns each manifest to one fresh qualification instance', () => {
-  const stack = new LabEnvironmentStack(new cdk.App(), 'IsolatedWindows', {
-    env: {account: '123456789012', region: 'us-west-2'},
-    windowsOnly: true, windowsQualificationOnly: true, windowsRuntimeIsolation: true,
-    windowsAmiId: 'ami-0123456789abcdef0',
-    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
-  });
-  const hosts = Object.values(Template.fromStack(stack).findResources('AWS::EC2::Instance'));
-  const assignments = hosts.map(host => JSON.stringify(host.Properties.UserData).match(/ -Runtime '([^']+)'/)?.[1]);
-  expect(assignments.sort()).toEqual(['go-cgo','go-static','libcxx','libstdcxx','msvcrt','rust-msvc-dynamic','rust-msvc-static','ucrt']);
+test('the serial study deploys one pair and keeps the version query in its own execution context', () => {
+  const options = {env: {account: '123456789012', region: 'us-west-2'}, windowsQualificationOnly: true,
+    singleHostCampaign: true, uncommonPortFixture: true, qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs')};
+  const stack = new LabEnvironmentStack(new cdk.App(), 'SerialStudy', options);
+  const template = Template.fromStack(stack);
+  template.resourceCountIs('AWS::EC2::Instance', 2);
+  template.hasOutput('WindowsInstanceId', {});
+  template.hasOutput('DebianInstanceId', {});
+  template.resourceCountIs('AWS::SSM::Parameter', 2);
+  for (const os of ['linux','windows']) {
+    template.hasResourceProperties('AWS::SSM::Parameter', {Name: '/telemetry-lab/measurement-host/' + os});
+  }
+  const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
+  expect(data).toContain('-Phase version');
+  expect(data).toContain('-Phase admin');
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'LegacyFleet', {...options, windowsRuntimeIsolation: true}))
+    .toThrow('at most one Windows and one Linux');
 });
 
 test('single-runtime qualification provisions one host with the selected manifest assignment', () => {
@@ -304,7 +267,7 @@ test('single-runtime qualification provisions one host with the selected manifes
   })).toThrow('must identify an existing Windows build');
   expect(() => new LabEnvironmentStack(new cdk.App(), 'ConflictingAssignments', {
     ...options, windowsRuntimeIsolation: true,
-  })).toThrow('requires one Windows qualification host');
+  })).toThrow('at most one Windows and one Linux');
 });
 
 test('the marker-only OS comparison stages its payload without the Server 2025 driver fixture', () => {
