@@ -13,7 +13,7 @@ from blocking_case import PROFILE_SHA256
 class BlockingCaseTest(unittest.TestCase):
     def test_profile_adds_only_the_exact_marker_filter(self):
         config = Path(__file__).resolve().parents[3] / "lab-environment/config"
-        original = ET.fromstring((config / "sysmon.xml").read_bytes())
+        original = ET.fromstring((config / "sysmon-pre-event29.xml").read_bytes())
         data = (config / "sysmon-blocking-marker.xml").read_bytes().replace(b"\r\n", b"\n")
         self.assertEqual(hashlib.sha256(data).hexdigest(), PROFILE_SHA256)
         candidate = ET.fromstring(data)

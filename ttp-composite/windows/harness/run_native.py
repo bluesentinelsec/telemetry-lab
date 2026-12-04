@@ -204,7 +204,9 @@ def main():
                         work = Path(tempfile.mkdtemp(prefix=case + "-" + mode + "-", dir=attempts_root))
                         receipt["attempt_workspace"] = str(work)
                     else:
-                        work = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+                        # PE destinations must be inside the monitored run directory in both modes.
+                        parent = directory if case in ("pe_file", "pe_directive") else None
+                        work = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=parent)))
                     if case in ACTOR_NAMES:
                         program = stage_actor(program, case, stack, work if args.disposable_stage else None,
                                               manifest["dependent_dlls"])

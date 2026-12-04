@@ -21,4 +21,4 @@ if __name__ == "__main__":
             archive.writestr(name, data, compress_type=ZIP_STORED)
         for f in [HERE / "qualify_lab.ps1", HERE / "evaluate.py", HARNESS / "check_sensor.py"]:
             archive.write(f, "harness/" + f.name)
-        archive.writestr("sysmon.xml", (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n"))
+        archive.writestr("sysmon.xml", (ROOT / "lab-environment/config/sysmon-pre-event29.xml").read_bytes().replace(b"\r\n", b"\n"))

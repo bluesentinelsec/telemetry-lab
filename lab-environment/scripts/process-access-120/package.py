@@ -74,7 +74,7 @@ def main():
         for path in (HERE / "qualify_lab.ps1", HERE / "evaluate.py", ROOT / "ttp-composite/windows/harness/check_sensor.py"):
             archive.write(path, "harness/" + path.name)
         archive.write(ROOT / "docs/windows-rule-selection/amendment-04/implementation-roster.csv", "roster.csv")
-        archive.writestr("sysmon.xml", (ROOT / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n"))
+        archive.writestr("sysmon.xml", (ROOT / "lab-environment/config/sysmon-pre-event29.xml").read_bytes().replace(b"\r\n", b"\n"))
         role = "approved-transient" if args.approved_source else "neutral-diagnostic"
         archive.writestr("trial.json", json.dumps(dict(source_role=role, runtimes=runtimes)))
 
