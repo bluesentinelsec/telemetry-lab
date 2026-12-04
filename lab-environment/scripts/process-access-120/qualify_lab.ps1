@@ -1,9 +1,9 @@
-param([string]$Payload,[string]$Output,[switch]$DisposableStage,[string]$Runtime)
+param([string]$Payload,[string]$Output,[switch]$DisposableStage,[string]$Runtime,[switch]$Resume)
 $ErrorActionPreference = 'Stop'
 if (!$DisposableStage) {throw 'Requires the disposable CDK qualification host'}
 $evidence = (New-Item -Type Directory "$Output/evidence" -Force).FullName
 foreach ($name in 'sysmon','python','detector') {
-    Expand-Archive "$Payload/$name.zip" "$Output/$name"
+    if (!$Resume) {Expand-Archive "$Payload/$name.zip" "$Output/$name"}
 }
 $sensor = "$Output/sysmon/Sysmon64.exe"
 $python = "$Output/python/python.exe"
@@ -15,18 +15,20 @@ function Confirm-Digest($File, $Expected) {
 Confirm-Digest $sensor '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352'
 Confirm-Digest "$Payload/sysmon.xml" 'e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21'
 Confirm-Digest $rule '27ef6ad7813de45e4666a172933cc265529a55bbe46d66253086dccddd09bc94'
+if (!$Resume) {
 & $sensor -accepteula -i "$Payload/sysmon.xml"
 if ($LASTEXITCODE) {throw 'Sysmon install failed'}
 Start-Sleep 5
+}
 & $python "$PSScriptRoot/check_sensor.py" $sensor "$Payload/sysmon.xml" "$evidence/sensor.txt"
 if ($LASTEXITCODE) {throw 'Live Sysmon policy mismatch'}
 Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber |
     ConvertTo-Json | Set-Content "$evidence/os.json" -Encoding UTF8
 $channel = 'Microsoft-Windows-Sysmon/Operational'
 $fixture = 'C:\lab\fixtures\access120'
-[void](New-Item -Type Directory -Path $fixture)
+[void](New-Item -Force:$Resume -Type Directory -Path $fixture)
 foreach ($name in 'control','DavWWWRoot') {
-    [void](New-Item -Type Directory -Path "$fixture/$name")
+    [void](New-Item -Force:$Resume -Type Directory -Path "$fixture/$name")
 }
 $spec = Get-Content "$Payload/trial.json" -Raw | ConvertFrom-Json
 $image = if ($spec.source_role -eq 'approved-transient') {

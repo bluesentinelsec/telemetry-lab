@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from engine import campaign, MeasurementError, IntegrityError
 from primitives import classify
@@ -19,6 +20,7 @@ class Adapter:
 class ContractTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.sleep = self.enterContext(patch('engine.time.sleep'))
         self.out=Path(self.temp.name)/'campaign'
         self.plan=[dict(cohort='composites',config='runtime',case='probe',mode='active',repetition=1)]
 
@@ -42,10 +44,31 @@ class ContractTests(unittest.TestCase):
         s,rows,a=self.run_campaign([dict(status='valid',target_fired=False),dict(status='valid',control_alert=True)])
         self.assertTrue(s['complete']);self.assertEqual(s['retries'],0);self.assertEqual(len(rows),2)
 
-    def test_default_exhaustion_is_four_attempts(self):
-        s,rows,a=self.run_campaign([MeasurementError('down')]*4)
-        self.assertFalse(s['complete']);self.assertEqual(s['total_attempts'],4);self.assertEqual(len(s['unresolved']),1)
+    def test_default_exhaustion_is_nine_attempts(self):
+        s,rows,a=self.run_campaign([MeasurementError('down')]*9)
+        self.assertFalse(s['complete']);self.assertEqual(s['total_attempts'],9);self.assertEqual(len(s['unresolved']),1)
         self.assertEqual(len(list((self.out/'accepted').iterdir())),0)
+
+    def test_ninth_attempt_accepts_valid_miss_and_waits_twice(self):
+        summary, rows, _ = self.run_campaign([MeasurementError('capture')] * 8
+                                             + [dict(status='valid', target_fired=False)])
+        self.assertTrue(summary['complete'])
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [0, 0, 60, 0, 0, 60, 0, 0])
+        accepted = json.loads((self.out/'accepted.jsonl').read_text())
+        self.assertEqual(accepted, rows[8])
+
+    def test_resume_retains_accepted_control_and_rebuilds_indexes(self):
+        self.plan.append(dict(self.plan[0], mode='control'))
+        summary, _, _ = self.run_campaign([MeasurementError('lost')] * 9 + [dict(status='valid')])
+        self.assertFalse(summary['complete'])
+        (self.out/'accepted.jsonl').write_text('')
+        result = campaign(self.out, self.plan, Adapter([dict(status='valid', target_fired=False)]),
+                          retry_delay=0, resume=True)
+        self.assertEqual((result['total_attempts'], result['accepted'], result['complete']), (11, 2, True))
+        rows = [json.loads(s) for s in (self.out/'accepted.jsonl').read_text().splitlines()]
+        self.assertEqual([(r['mode'], r['attempt_number']) for r in rows], [('control', 1), ('active', 10)])
+        with self.assertRaises(IntegrityError):
+            campaign(self.out, list(reversed(self.plan)), Adapter([]), retry_delay=0, resume=True)
 
     def test_disabled_retry(self):
         s,rows,a=self.run_campaign([MeasurementError('down')],max_retries=0)
@@ -60,8 +83,8 @@ class ContractTests(unittest.TestCase):
         self.assertTrue((self.out/rows[0]['evidence']/'raw.txt').exists())
 
     def test_persistent_behavior_failure_exhausts_default_limit(self):
-        s,rows,a=self.run_campaign([dict(status='behavior-failure',reason='native exit 1')]*4)
-        self.assertFalse(s['complete']);self.assertEqual((s['total_attempts'],s['suspect'],s['retries']),(4,4,3))
+        s,rows,a=self.run_campaign([dict(status='behavior-failure',reason='native exit 1')]*9)
+        self.assertFalse(s['complete']);self.assertEqual((s['total_attempts'],s['suspect'],s['retries']),(9,9,8))
         self.assertEqual(s['unresolved'][0]['status'],'behavior-failure')
 
     def test_behavior_failure_respects_no_retry(self):
@@ -86,7 +109,7 @@ class ContractTests(unittest.TestCase):
         class RecoveryFailure(Adapter):
             def prepare(self,*args,**kw):raise MeasurementError('recovery failed')
         s=campaign(self.out,self.plan,RecoveryFailure([]),retry_delay=0)
-        self.assertEqual(s['total_attempts'],4);self.assertFalse(s['complete'])
+        self.assertEqual(s['total_attempts'],9);self.assertFalse(s['complete'])
 
     def test_primitive_loss_corruption_and_behavior(self):
         raw=Path(self.temp.name)/'raw.jsonl'

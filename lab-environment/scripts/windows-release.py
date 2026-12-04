@@ -45,8 +45,8 @@ def standard_disk_plan(payload, repetitions):
                 sizes[build] = sizes.get(build, 0) + member.file_size
     if len(sizes) != 8 or not all(sizes.values()) or repetitions < 1:
         raise ValueError("Expected eight populated Windows builds and a positive repetition count")
-    # Invoke-RepeatedRuntime allows the initial capture plus three bounded replacements.
-    captures_per_repetition = 4
+    # Invoke-RepeatedRuntime allows the three rounds of three attempts.
+    captures_per_repetition = 9
     reserve_gib = 150
     largest_build = max(sizes, key=sizes.get)
     retained_bytes = sizes[largest_build] * repetitions * captures_per_repetition

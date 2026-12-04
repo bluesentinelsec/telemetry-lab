@@ -14,11 +14,17 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
     $first = if ($null -eq $trials.first) {1} else {$trials.first}
     if (($first -isnot [int] -and $first -isnot [long]) -or $first -lt 1) {throw 'Expected positive integer first repetition'}
     $partition = if ($Runtime) {$Runtime} else {'all'}
-    $scratch = New-Item -Type Directory -Path (Join-Path (Split-Path $Evidence) 'trials')
+    $scratch = New-Item -Force -Type Directory -Path (Join-Path (Split-Path $Evidence) 'trials')
     $incomplete = 0
     for ($rep = $first; $rep -lt $first + $trials.count; $rep++) {
-        $trial = (New-Item -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
         $key = "measurements/$partition/rep-$rep"
+        $receipt = Join-Path $scratch.FullName "rep-$rep.receipt.json"
+        if (Test-Path $receipt) {
+            $saved = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+            if ($saved.repetition -ne $rep -or $saved.partition -ne $partition) {throw "Unexpected receipt at $receipt"}
+            if ($saved.complete) {continue}
+        }
+        $trial = (New-Item -Force -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
         $success = $false
         $unresolvedSlots = $false
         try {
@@ -29,7 +35,8 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
             $_ | Out-String | Set-Content "$trial/error.txt"
         }
         $reports = @(Get-ChildItem -LiteralPath $trial -Recurse -File | Where-Object {
-            $_.Name -in 'accepted-rows.json','results.json','verdict.json'
+            $_.Name -in 'accepted-rows.json','results.json','verdict.json' -and
+                $_.FullName.Substring($trial.Length+1) -notmatch '(^|[\\/])capture-\d+[\\/]'
         } | ForEach-Object {
             @{path=$_.FullName.Substring($trial.Length+1); result=(Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json)}
         })
@@ -39,12 +46,14 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
         Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key "$key/raw.tar.gz" -File $archive -ErrorAction Stop | Out-Null
         $report = @{repetition=$rep; partition=$partition; complete=$success; results=$reports;
                     raw_sha256=(Get-FileHash $archive).Hash; raw_key="$key/raw.tar.gz"}
-        $receipt = "$trial.receipt.json"
-        $report | ConvertTo-Json -Depth 20 -Compress | Set-Content -Encoding UTF8 $receipt
-        Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key "$key/receipt.json" -File $receipt -ErrorAction Stop | Out-Null
+        $report | ConvertTo-Json -Depth 20 -Compress | Set-Content -Encoding UTF8 "$receipt.tmp"
+        Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key "$key/receipt.json" -File "$receipt.tmp" -ErrorAction Stop | Out-Null
+        Move-Item -Force -LiteralPath "$receipt.tmp" -Destination $receipt
         if (!$success) {
+            Remove-Item -LiteralPath $archive
             if (!$unresolvedSlots) {throw "Repetition $rep failed; evidence at $key"}
             $incomplete++
+            continue
         }
         Remove-Item -LiteralPath $archive,$trial -Recurse -Force
     }
@@ -56,32 +65,86 @@ function Invoke-RepeatedRuntime($Harness, $Programs, $Destination, $Detector, $C
     foreach ($case in $Cases) {
         foreach ($mode in 'active','control') { $expected["$case/$mode"] = @{case_id=$case; mode=$mode} }
     }
+    Invoke-MeasurementRounds $Destination @($expected.Values) $Runtime {
+        param($capture, $plan)
+        & "$Harness/run.ps1" -Programs $Programs -Output $capture -Hayabusa $Detector -PlanFile $plan -ReturnBehaviorFailures -DisposableStage:$DisposableStage | Out-Host
+        & python "$Harness/analyze.py" $capture | Out-Host
+        # The analyzer also exits nonzero for a valid miss or control alert.
+        $q = Get-Content -LiteralPath "$capture/qualification.json" -Raw -ErrorAction Stop | ConvertFrom-Json
+        return $q
+    }
+}
+
+function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock]$Score) {
+    $expected = @{}
+    foreach ($slot in $Slots) {
+        $key = "$($slot.case_id)/$($slot.mode)"
+        if ($expected.ContainsKey($key)) {throw "Duplicate planned measurement $key"}
+        $expected[$key] = $slot
+    }
+    [void][IO.Directory]::CreateDirectory($Destination)
+    $index = Join-Path $Destination 'accepted-rows.json'
     $accepted = @{}
-    $pending = @($expected.Values | Sort-Object { $_.case_id },{ $_.mode })
-    $null = New-Item -ItemType Directory -Path $Destination
-    for ($attempt = 0; $attempt -le 3 -and $pending.Count; $attempt++) {
-        $capture = Join-Path $Destination "capture-$attempt"
-        $plan = Join-Path $Destination "plan-$attempt.json"
+    if (Test-Path $index) {
+        $prior = Get-Content -LiteralPath $index -Raw | ConvertFrom-Json
+        foreach ($row in $prior.attempts) {
+            $key = "$($row.case_id)/$($row.mode)"
+            if (!$expected.ContainsKey($key) -or !$row.valid -or $accepted.ContainsKey($key)) {
+                throw "Invalid saved measurement $key"
+            }
+            $accepted[$key] = $row
+        }
+    }
+    $pending = @($expected.Values | Where-Object {!$accepted.ContainsKey("$($_.case_id)/$($_.mode)")} |
+        Sort-Object { $_.case_id },{ $_.mode })
+    # Continue numbering in the same diagnostic archive during an explicit resume.
+    $offset = @(Get-ChildItem -LiteralPath $Destination -File -Filter 'plan-*.json').Count
+    for ($attempt = 1; $attempt -le 9 -and $pending.Count; $attempt++) {
+        if ($attempt -in 4,7) {Start-Sleep -Seconds 60}
+        $number = $offset + $attempt
+        $captureName = "capture-$($number-1)"
+        $capture = Join-Path $Destination $captureName
+        $plan = Join-Path $Destination "plan-$($number-1).json"
+        $started = [DateTime]::UtcNow.ToString('o')
         ConvertTo-Json -InputObject $pending | Set-Content $plan -Encoding UTF8
-        & "$Harness/run.ps1" -Programs $Programs -Output $capture -Hayabusa $Detector -PlanFile $plan -ReturnBehaviorFailures -DisposableStage:$DisposableStage
-        & python "$Harness/analyze.py" $capture
-        if (!(Test-Path "$capture/qualification.json")) {throw "No scored capture at $capture"}
-        $q = Get-Content -Raw "$capture/qualification.json" | ConvertFrom-Json
-        if (!$q.complete -or $q.attempts.Count -ne $pending.Count) {throw 'Incomplete capture plan'}
-        foreach ($r in $q.attempts) {
-            $key = "$($r.case_id)/$($r.mode)"
-            if (!$expected.ContainsKey($key) -or $accepted.ContainsKey($key)) {throw "Unexpected or repeated accepted slot $key"}
-            if ($q.healthy -and $r.valid) {
-                $r | Add-Member NoteProperty capture "capture-$attempt"
-                $accepted[$key] = $r
+        $rows = @{}
+        $failure = $null
+        try {
+            $q = & $Score $capture $plan
+            if (!$q.complete -or !$q.healthy -or $q.attempts.Count -ne $pending.Count) {throw 'Incomplete or unhealthy capture'}
+            foreach ($row in $q.attempts) {
+                $key = "$($row.case_id)/$($row.mode)"
+                if (!$expected.ContainsKey($key) -or $accepted.ContainsKey($key) -or $rows.ContainsKey($key)) {
+                    throw "Unexpected or duplicate measurement $key"
+                }
+                $rows[$key] = $row
+            }
+        } catch {
+            $failure = $_.Exception.Message
+            $rows.Clear()
+        }
+        $ended = [DateTime]::UtcNow.ToString('o')
+        foreach ($slot in $pending) {
+            $key = "$($slot.case_id)/$($slot.mode)"
+            $row = $rows[$key]
+            $valid = $null -ne $row -and $row.valid
+            $reason = if ($failure) {$failure} else {$row.outcome}
+            @{case_id=$slot.case_id; mode=$slot.mode; runtime=$BuildName; repetition=$rep; attempt=$number;
+              started_utc=$started; ended_utc=$ended; valid=$valid; reason=$reason; capture=$captureName} |
+                ConvertTo-Json -Compress | Add-Content "$Destination/attempts.jsonl" -Encoding UTF8
+            if ($valid) {
+                $row | Add-Member NoteProperty capture $captureName
+                $accepted[$key] = $row
             }
         }
         $pending = @($pending | Where-Object {!$accepted.ContainsKey("$($_.case_id)/$($_.mode)")})
+        @{expected=$expected.Count; attempts=@($accepted.Values); unresolved=$pending} |
+            ConvertTo-Json -Depth 12 | Set-Content "$index.tmp" -Encoding UTF8
+        if ([IO.File]::Exists($index)) {[IO.File]::Replace("$index.tmp", $index, "$index.bak"); Remove-Item -LiteralPath "$index.bak"}
+        else {[IO.File]::Move("$index.tmp", $index)}
     }
-    @{expected=$expected.Count; attempts=@($accepted.Values); unresolved=$pending} |
-        ConvertTo-Json -Depth 12 | Set-Content "$Destination/accepted-rows.json" -Encoding UTF8
     if ($pending.Count) {
-        $errorRecord = [System.InvalidOperationException]::new("$($pending.Count) slots unresolved after bounded replacement")
+        $errorRecord = [System.InvalidOperationException]::new("$($pending.Count) slots unresolved after nine attempts")
         $errorRecord.Data.Add("unresolvedSlots", $true)
         throw $errorRecord
     }

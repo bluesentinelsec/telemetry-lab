@@ -1,6 +1,6 @@
 # Executed on the disposable host with its CDK-assigned instance role.
 param([Parameter(Mandatory)][string]$AssetBucket, [Parameter(Mandatory)][string]$AssetKey,
-      [Parameter(Mandatory)][string]$OutputBucket, [Parameter(Mandatory)][string]$Region, [string]$Runtime, [switch]$SystemVersionQuery)
+      [Parameter(Mandatory)][string]$OutputBucket, [Parameter(Mandatory)][string]$Region, [string]$Runtime, [switch]$SystemVersionQuery, [switch]$Resume)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = 'C:\lab\native-qualification'
@@ -18,8 +18,16 @@ try {
             Start-Sleep -Seconds 5
         }
     } while ($true)
-    Expand-Archive "$root/input.zip" "$root/input"
-    $argsForRun = @{Payload="$root/input"; Output="$root/run"; DisposableStage=$true}
+    $hash = (Get-FileHash "$root/input.zip").Hash
+    if ($Resume) {
+        if (!(Test-Path "$root/payload.sha256") -or (Get-Content "$root/payload.sha256") -ne $hash) {
+            throw 'Resume requires the original CDK payload'
+        }
+    } else {
+        Expand-Archive "$root/input.zip" "$root/input"
+        $hash | Set-Content "$root/payload.sha256"
+    }
+    $argsForRun = @{Payload="$root/input"; Output="$root/run"; DisposableStage=$true; Resume=$Resume}
     if ($Runtime) {$argsForRun.Runtime = $Runtime}
     if (Test-Path "$root/input/cases.json") {
         $cases = Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json
@@ -47,7 +55,7 @@ try {
         if (Test-Path $provenance) {Copy-Item $provenance "$evidence/$fixture-provenance.json"}
     }
     [IO.File]::WriteAllText("$evidence/status.txt", $status)
-    Compress-Archive "$evidence/*" "$root/evidence.zip"
+    Compress-Archive "$evidence/*" "$root/evidence.zip" -Force
     $key = if ($Runtime) {"native-qualification/$Runtime/evidence.zip"} else {'native-qualification/evidence.zip'}
     Write-S3Object -BucketName $OutputBucket -Key $key -File "$root/evidence.zip" -Region $Region | Out-Null
 }

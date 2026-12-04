@@ -10,7 +10,7 @@ import random
 import sys
 import tempfile
 from pathlib import Path
-from engine import IntegrityError, campaign, write_json
+from engine import DEFAULT_RETRIES, IntegrityError, campaign, write_json
 from primitives import Primitives
 from composites import LinuxComposites, WindowsComposites
 from batch_composites import LinuxBatch, WindowsBatch
@@ -53,9 +53,10 @@ def main():
     p.add_argument('--cohort',choices=('primitives','composites'),required=True)
     p.add_argument('--repetitions',type=int,default=200,help='Accepted measurements per test/configuration/mode (default: 200)')
     p.add_argument('--batch-size',type=int,default=1,help='Composite capture group size; programs still run serially (default: 1)')
-    p.add_argument('--max-retries',type=int,default=3,help='Replacements after the original attempt (default: 3)')
+    p.add_argument('--max-retries',type=int,default=DEFAULT_RETRIES,help='Replacements after the original attempt (default: 8)')
     p.add_argument('--no-retry',action='store_true',help='Disable replacement; retain suspect attempts')
-    p.add_argument('--retry-delay',type=float,default=1)
+    p.add_argument('--retry-delay',type=float,default=0,help='Delay within each three-attempt round')
+    p.add_argument('--resume',action='store_true',help='Retry only outstanding measurements in this output directory')
     p.add_argument('--seed',type=int,default=20260924)
     p.add_argument('--host-id',default=platform.node())
     p.add_argument('--case',action='append',dest='cases');p.add_argument('--config',action='append',dest='configs')
@@ -77,7 +78,7 @@ def main():
     if a.cdk_app or a.study_inputs:
         if not (a.cdk_app and a.study_inputs and os_name == 'windows' and a.cohort == 'composites'):
             p.error('--cdk-app and --study-inputs are used together for Windows composites')
-        if a.cases or a.configs or a.no_retry or a.max_retries != 3 or a.batch_size != 1:
+        if a.cases or a.configs or a.no_retry or a.max_retries != DEFAULT_RETRIES or a.batch_size != 1:
             p.error('The CDK Windows campaign uses all amended cases and builds, with its profile-specific collectors')
         import subprocess
         cmd = [sys.executable, str(a.cdk_app.resolve()/'scripts/windows-release.py'), str(a.bundle),
@@ -157,7 +158,7 @@ def main():
                    image_id=getattr(adapter,'image',None),image_binary_inventory=getattr(adapter,'binary_inventory',None),
                    falco=getattr(adapter,'expected',None))
         summary=campaign(a.output,plan,adapter,0 if a.no_retry else a.max_retries,a.retry_delay,
-                         provenance=provenance,inventory=inventory,batch_size=a.batch_size)
+                         provenance=provenance,inventory=inventory,batch_size=a.batch_size,resume=a.resume)
     print(json.dumps(summary,indent=2))
     return 0 if summary['complete'] else 1
 
