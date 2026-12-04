@@ -32,6 +32,13 @@ The standard profile provisions the shared private network first. The other four
 profiles reuse it. Pass `--network-stack NAME` to use the private subnets and NAT
 gateway of an existing CDK lab. Tear down the network owner last.
 
+Repeated standard-profile collection retains a fresh program directory for each
+capture on the disposable host. Its CDK root-volume size includes the existing
+150 GiB reserve plus up to four full program copies per requested repetition.
+The launcher uses the largest uncompressed runtime directory in the actual payload
+and records the build sizes and resulting volume size in `profiles.json`.
+The 200-repetition calibration filled a 150 GiB Go/cgo root volume at ordinal 108.
+
 For a single interrupted standard partition, the CDK context
 `windowsQualificationRuntime` selects one existing build on one fresh Windows
 qualification host. Supply the original standard payload with the remaining

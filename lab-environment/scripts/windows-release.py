@@ -34,6 +34,28 @@ def profiles(release):
     return {"standard": [name for name in names if name not in special], **SPECIAL}
 
 
+def standard_disk_plan(payload, repetitions):
+    """Budget for the full program copy retained on each standard capture."""
+    sizes = {}
+    with ZipFile(payload) as archive:
+        for member in archive.infolist():
+            parts = member.filename.split("/")
+            if len(parts) == 4 and parts[0] == "builds" and parts[2] == "coverage" and not member.is_dir():
+                build = parts[1]
+                sizes[build] = sizes.get(build, 0) + member.file_size
+    if len(sizes) != 8 or not all(sizes.values()) or repetitions < 1:
+        raise ValueError("Expected eight populated Windows builds and a positive repetition count")
+    # Invoke-RepeatedRuntime allows the initial capture plus three bounded replacements.
+    captures_per_repetition = 4
+    reserve_gib = 150
+    largest_build = max(sizes, key=sizes.get)
+    retained_bytes = sizes[largest_build] * repetitions * captures_per_repetition
+    gib = 1024 ** 3
+    return dict(reserve_gib=reserve_gib, stage_bytes_by_build=sizes, largest_build=largest_build,
+                captures_per_repetition=captures_per_repetition, repetitions=repetitions,
+                volume_gib=reserve_gib + (retained_bytes + gib - 1) // gib)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release", type=Path, help="extracted Windows release")
@@ -78,7 +100,12 @@ def main():
             context["windowsSystemVersionQuery"] = "true"
         with payload.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        plan.append(dict(profile=profile, cases=cases, context=context, payload_sha256=digest))
+        row = dict(profile=profile, cases=cases, context=context, payload_sha256=digest)
+        if profile == "standard" and args.repetitions > 1:
+            storage = standard_disk_plan(payload, args.repetitions)
+            context["diskGiB"] = str(storage["volume_gib"])
+            row["storage"] = storage
+        plan.append(row)
     (args.output / "profiles.json").write_text(json.dumps(plan, indent=2) + "\n")
     if args.deploy:
         app = ROOT / "lab-environment"
