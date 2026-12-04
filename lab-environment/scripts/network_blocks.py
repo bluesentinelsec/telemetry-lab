@@ -31,16 +31,20 @@ def blocks(total):
 
 
 def prepare(source, destination, first, last):
-    with ZipFile(source) as src, ZipFile(destination, "x", ZIP_DEFLATED) as dest:
-        if set(json.loads(src.read("cases.json"))) != CASES:
+    if first < 1 or not first <= last < first + 20:
+        raise ValueError("Block must contain one to twenty positive repetition IDs")
+    with ZipFile(source) as src:
+        if sorted(json.loads(src.read("cases.json"))) != sorted(CASES):
             raise ValueError("Expected the three local network qualifications")
-        for member in src.infolist():
-            if member.filename != "repetitions.json":
-                with src.open(member) as r, dest.open(member, "w") as w:
-                    shutil.copyfileobj(r, w)
-        dest.writestr(
-            "repetitions.json", json.dumps(dict(first=first, count=last - first + 1))
-        )
+        with ZipFile(destination, "x", ZIP_DEFLATED) as dest:
+            for member in src.infolist():
+                if member.filename != "repetitions.json":
+                    with src.open(member) as r, dest.open(member, "w") as w:
+                        shutil.copyfileobj(r, w)
+            dest.writestr(
+                "repetitions.json",
+                json.dumps(dict(first=first, count=last - first + 1)),
+            )
 
 
 def run_blocks(payload, output, total, prefix, network, region, ami=None):

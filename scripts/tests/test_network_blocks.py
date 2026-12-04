@@ -53,3 +53,4 @@ class NetworkBlocks(unittest.TestCase):
                 z.writestr("cases.json", '["different-case"]')
             with self.assertRaisesRegex(ValueError, "three local network"):
                 network.prepare(folder / "other.zip", folder / "block.zip", 1, 20)
+            self.assertFalse((folder / "block.zip").exists())
