@@ -14,13 +14,27 @@ python3 experiment/run.py /path/to/bundle /path/to/new-composite-evidence \
   --cohort composites --repetitions 200 --image lab-falco-coverage:local
 ```
 
-Windows uses the same Python CLI (`python` instead of `python3`). Composite
-collection requires the pinned Sysmon/Hayabusa installation, fixed helper.exe and
-fixture.node staged in `C:\lab\windows-coverage\fixtures`, and the existing RDP
-listener. TCP/DNS fixtures use the existing local-only fixture scripts, including
-exact-name temporary DNS policies. No third-party network services are added.
-The Windows composite scope contains 56 cases per configuration, including the
-working `dns_ip_lookup` case. The unsuccessful `.onion` case has been removed.
+For Windows primitives, run the same CLI on the Windows host. To launch all
+56 Windows composites from the release, use the CDK checkout matching the bundle.
+The case set is the amendment-04 implementation roster. The launcher partitions the
+56 IDs into 50 standard, three network, one SYSTEM version-query, one supplemental
+blocking, and one local process-query case. Each partition uses its qualified detector
+and fixtures. On the control machine run:
+
+```sh
+python3 experiment/run.py /path/to/extracted-windows-bundle /path/to/new-campaign \
+  --cohort composites --repetitions 200 --cdk-app /path/to/telemetry-lab/lab-environment \
+  --study-inputs /path/to/verified-tool-zips --region us-west-2 \
+  --windows-ami-id ami-00ce2b1e465187776 --stack-prefix WindowsStudy
+```
+
+The inputs directory contains `python.zip`, `detector.zip` and `sysmon.zip` with the
+study hashes. The output directory contains the case partition, payload hashes and
+stack outputs. Deployment starts collection. Within each bucket, a partition writes
+`measurements/<partition>/rep-<n>/receipt.json` after uploading its compressed raw
+capture. Check receipts and their expected slot counts to establish completion.
+The Event 27 case records both reference and supplemental detector outcomes.
+Single-host runs support explicit case subsets appropriate to that host's profile.
 
 `--case NAME` and `--config NAME` can be repeated to select a subset. Repetitions
 are per test/configuration and per active/control mode. Linux also includes one

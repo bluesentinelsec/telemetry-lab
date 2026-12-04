@@ -1,7 +1,6 @@
-param([string]$Payload, [string]$OutDir, [string]$Sensor, [string]$Detector)
+param([string]$Payload, [string]$Evidence, [string]$Sensor, [string]$Detector)
 $ErrorActionPreference = 'Stop'
 $channel = 'Microsoft-Windows-Sysmon/Operational'
-$evidence = (New-Item -ItemType Directory "$OutDir/evidence").FullName
 $helper = "$PSScriptRoot/blocked_executable_case.py"
 $catalog = Get-Content "$PSScriptRoot/selection.json" -Raw | ConvertFrom-Json
 if ((Get-FileHash $Detector).Hash -ne $catalog.provenance.executable_sha256) {throw 'Detector binary mismatch'}
@@ -23,6 +22,8 @@ if ($LASTEXITCODE) {throw 'Sysmon export failed'}
     Get-WinEvent -Path "$evidence/events.evtx" -Oldest | ForEach-Object { $_.ToXml() }
     '</records>'
 ) | Set-Content "$evidence/events.xml" -Encoding UTF8
+$exclusions = Join-Path (Split-Path $Detector) 'rules/config/exclude_rules.txt'
+$original = [IO.File]::ReadAllBytes($exclusions)
 Push-Location (Split-Path $Detector)
 try {
     foreach ($profile in 'reference','supplemental') {
@@ -33,6 +34,11 @@ try {
         & $Detector dfir-timeline -f "$evidence/events.evtx" -o "$evidence/$profile.csv" -m low -p all-field-info --no-wizard > "$evidence/$profile.log"
         if ($LASTEXITCODE) {throw "Detector evaluation failed for $profile"}
     }
-} finally { Pop-Location }
+} finally { [IO.File]::WriteAllBytes($exclusions, $original); Pop-Location }
 & python $helper qualify $evidence
 if ($LASTEXITCODE) {throw 'Event 27, alarm or same-binary control failed'}
+
+if (Test-Path "$Payload/repetitions.json") {
+    & python $helper cleanup $evidence
+    if ($LASTEXITCODE) {throw 'Owned blocking fixture cleanup failed'}
+}

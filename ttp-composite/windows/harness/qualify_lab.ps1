@@ -53,8 +53,13 @@ Add-Content -Encoding ascii $hostsFile "`n127.0.0.42 katz-panel.com.localhost _l
 Clear-DnsClientCache
 Start-Sleep -Seconds 5
 $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
+. "$PSScriptRoot/qualification-trials.ps1"
 if ($supplemental) {
-    & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -OutDir $out -Sensor $sys -Detector $hb
+    $results = New-Item -ItemType Directory "$out/evidence"
+    Invoke-QualificationTrials $payloadPath $results.FullName $Runtime {
+        param($folder)
+        & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -Evidence $folder -Sensor $sys -Detector $hb
+    }
     return
 }
 $builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
@@ -99,25 +104,32 @@ if ('component_image' -in $Cases -and (Test-Path "$payloadPath/fixtures/comsvcs.
         ConvertTo-Json | Set-Content "$out/evidence/component-image.json" -Encoding UTF8
     & "$PSScriptRoot/confirm-component-image.ps1" -Image $image -Evidence "$out/evidence/component-readiness.json"
 }
-$failures = @()
-foreach ($build in $builds) {
-    $destination = Join-Path $results.FullName $build.Name
-    try {
-        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases -DisposableStage:$DisposableStage
-    } catch {
-        $failures += "$($build.Name) $_"
-    }
-    # A staging cleanup error can occur after collection and detector evaluation.
-    # Preserve both the qualification rows and the original run failure.
-    if (Test-Path "$destination/detector-exit.txt") {
+Invoke-QualificationTrials $payloadPath $results.FullName $Runtime {
+    param($folder)
+    $failures = @()
+    foreach ($build in $builds) {
+        $destination = Join-Path $folder $build.Name
+        if (Test-Path "$payloadPath/repetitions.json") {
+            Invoke-RepeatedRuntime "$payloadPath/harness" "$($build.FullName)/coverage" $destination $hb $Cases $DisposableStage
+            continue
+        }
         try {
-            & python "$payloadPath/harness/check_results.py" $destination @Cases
-            if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
+            & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases -DisposableStage:$DisposableStage
         } catch {
             $failures += "$($build.Name) $_"
         }
-    } else {
-        $failures += "$($build.Name) missing detector output"
+        # A staging cleanup error can occur after collection and detector evaluation.
+        # Preserve both the qualification rows and the original run failure.
+        if (Test-Path "$destination/detector-exit.txt") {
+            try {
+                & python "$payloadPath/harness/check_results.py" $destination @Cases
+                if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
+            } catch {
+                $failures += "$($build.Name) $_"
+            }
+        } else {
+            $failures += "$($build.Name) missing detector output"
+        }
     }
+    if ($failures.Count) {throw ($failures -join "`n")}
 }
-if ($failures.Count) {throw ($failures -join "`n")}

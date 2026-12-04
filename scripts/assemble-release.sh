@@ -103,6 +103,9 @@ assemble() {
       if [ "$os" = linux ]; then cp "$COMP/composite-$cfg/falco_helper" "$cdst/"; fi
       if [ "$os" = windows ] && [ -d "$COMP/composite-$cfg/coverage" ]; then
         cp -R "$COMP/composite-$cfg/coverage" "$cdst/coverage"
+        if [ -d "$COMP/composite-$cfg/fixture" ]; then
+          cp -R "$COMP/composite-$cfg/fixture" "$cdst/fixture"
+        fi
       fi
       if [ "$os" = linux ]; then
         chmod +x "$cdst"/* 2>/dev/null || true

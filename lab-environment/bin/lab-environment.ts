@@ -20,6 +20,7 @@ const diskGiBContext = app.node.tryGetContext('diskGiB');
 
 new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironmentStack', {
   hostPairs: Number(app.node.tryGetContext('hostPairs') ?? 1),
+  networkStack: app.node.tryGetContext('networkStack'),
   natEgress: String(app.node.tryGetContext('natEgress')) === 'true',
   linuxNatEgress: String(app.node.tryGetContext('linuxNatEgress')) === 'true',
   linuxOnly: String(app.node.tryGetContext('linuxOnly')) === 'true',

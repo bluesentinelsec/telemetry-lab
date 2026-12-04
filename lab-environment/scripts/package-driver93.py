@@ -42,6 +42,7 @@ def component_bytes(local_copy=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--builds", type=Path, required=True, help="gh run download output directory")
+    parser.add_argument("--release-layout", action="store_true", help="read the 56-case release runtime directories")
     for name in PINS:
         parser.add_argument("--" + name, type=Path, required=True, metavar="ZIP")
     parser.add_argument("--output", type=Path, required=True)
@@ -60,7 +61,8 @@ def main():
     group = "supplemental" if supplemental else "coverage"
     files = {}
     seen = set()
-    for manifest in args.builds.glob(f"*/{group}/build-manifest.json"):
+    source_group = "coverage" if args.release_layout else group
+    for manifest in args.builds.glob(f"*/{source_group}/build-manifest.json"):
         build = json.loads(manifest.read_text())
         runtime = build["runtime"]
         if runtime in seen:
@@ -69,14 +71,15 @@ def main():
         programs = {p["case_id"]: p["sha256"] for p in build["programs"]}
         if set(cases) - programs.keys():
             parser.error(f"Requested case missing from {manifest}")
+        member = f"builds/{manifest.parent.parent.name}/{group}/"
         selected = [(case + ".exe", programs[case]) for case in cases]
         selected.extend((dll["name"], dll["sha256"]) for dll in build["dependent_dlls"])
         for name, expected in selected:
             path = manifest.with_name(name)
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 parser.error(f"Unexpected artifact SHA-256 for {path}")
-            files[path] = "builds/" + path.relative_to(args.builds).as_posix()
-        files[manifest] = "builds/" + manifest.relative_to(args.builds).as_posix()
+            files[path] = member + name
+        files[manifest] = member + manifest.name
     if seen != RUNTIMES:
         parser.error(f"Expected the eight runtime builds, found {sorted(seen)}")
     component = component_bytes(args.component_image) if "component_image" in cases else None
@@ -88,7 +91,8 @@ def main():
         for path, member in sorted(files.items()):
             archive.write(path, member)
         if "retained_marker" in cases:
-            template = args.builds / "composite-windows-c-ucrt/fixture/retained-template.exe"
+            config = "windows-c-ucrt" if args.release_layout else "composite-windows-c-ucrt"
+            template = args.builds / config / "fixture/retained-template.exe"
             if template.exists():
                 receipt = template.with_suffix(".json")
                 if hashlib.sha256(template.read_bytes()).hexdigest() != json.loads(receipt.read_text())["sha256"].lower():

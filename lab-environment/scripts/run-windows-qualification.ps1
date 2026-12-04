@@ -33,6 +33,8 @@ try {
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         if (!$identity.IsSystem) {throw 'EC2Launch did not supply LocalSystem for the version query'}
     }
+    $env:TELEMETRY_RESULTS_BUCKET = $OutputBucket
+    $env:TELEMETRY_RESULTS_REGION = $Region
     & "$root/input/harness/qualify_lab.ps1" @argsForRun
     $status = 'completed'
 } catch {

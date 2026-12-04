@@ -1,0 +1,101 @@
+"""Prepare the five CDK payloads for a complete amended Windows release campaign."""
+import argparse
+import csv
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+SCRIPTS = Path(__file__).resolve().parent
+ROOT = SCRIPTS.parents[1]
+SPECIAL = {
+    "network": ("uncommon_port", "office_network", "azure_hostname"),
+    "version": ("inherited_shell",),
+    "blocking": ("blocked_executable",),
+    "local": ("local_image_query",),
+}
+
+
+def profiles(release):
+    coverage = release / "ttp-composite/coverage"
+    with (coverage / "implementation-roster.csv").open(newline="", encoding="utf-8") as stream:
+        ids = [row["implementation_rule_id"] for row in csv.DictReader(stream)]
+    catalog = json.loads((coverage / "selection.json").read_text())["candidates"]
+    manifest = json.loads((release / "manifest.json").read_text())
+    names = [r["case_id"] for r in catalog]
+    special = [name for group in SPECIAL.values() for name in group]
+    if (manifest["os"] != "windows" or len(set(ids)) != 56 or len(set(names)) != 56
+            or sorted(ids) != sorted(r["rule_id"] for r in catalog)
+            or sorted(manifest["composites"]) != sorted(names)
+            or len(set(special)) != len(special) or not set(special) <= set(names)):
+        raise ValueError("Windows release does not contain the amended 56-case roster")
+    return {"standard": [name for name in names if name not in special], **SPECIAL}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("release", type=Path, help="extracted Windows release")
+    parser.add_argument("inputs", type=Path, help="directory containing the verified python, detector and Sysmon ZIPs")
+    parser.add_argument("output", type=Path, help="new directory for CDK inputs and membership manifest")
+    parser.add_argument("--component-image", type=Path)
+    parser.add_argument("--repetitions", type=int, default=1)
+    parser.add_argument("--deploy", action="store_true", help="deploy all five planned profiles via the CDK app")
+    parser.add_argument("--network-stack", help="share private NAT subnets from this deployed CDK lab")
+    parser.add_argument("--stack-prefix", default="WindowsStudy")
+    parser.add_argument("--region", default="us-west-2")
+    parser.add_argument("--windows-ami-id", help="regional AMI used for the study")
+    args = parser.parse_args()
+    if args.repetitions < 1:
+        parser.error("repetitions must be positive")
+    groups = profiles(args.release)
+    subprocess.run([sys.executable, str(ROOT / "scripts/validate-release.py"), str(args.release)], check=True)
+    args.output.mkdir(parents=True, exist_ok=False)
+    builds = args.release / "ttp-composite"
+    plan = []
+    for profile, cases in groups.items():
+        payload = (args.output / (profile + ".zip")).resolve()
+        if profile == "local":
+            cmd = [SCRIPTS / "process-access-120/package.py", args.inputs, payload, "--approved-source"]
+        else:
+            cmd = [SCRIPTS / "package-driver93.py", "--output", payload]
+            for tool in ("python", "sysmon", "detector"):
+                cmd.extend(["--" + tool, args.inputs / (tool + ".zip")])
+            if profile == "standard" and args.component_image:
+                cmd.extend(["--component-image", args.component_image])
+            for case in cases:
+                cmd.extend(["--case", case])
+        subprocess.run([sys.executable, *map(str, cmd), "--release-layout", "--builds", str(builds)], check=True)
+        with ZipFile(payload, "a") as archive:
+            archive.writestr("repetitions.json", json.dumps({"count": args.repetitions}))
+        context = {"windowsOnly": "true", "windowsQualificationOnly": "true", "qualificationPayload": str(payload)}
+        if profile != "blocking":
+            context["windowsRuntimeIsolation"] = "true"
+        if profile == "network":
+            context["uncommonPortFixture"] = "true"
+        elif profile == "version":
+            context["windowsSystemVersionQuery"] = "true"
+        with payload.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        plan.append(dict(profile=profile, cases=cases, context=context, payload_sha256=digest))
+    (args.output / "profiles.json").write_text(json.dumps(plan, indent=2) + "\n")
+    if args.deploy:
+        app = ROOT / "lab-environment"
+        for row in plan:
+            stack = args.stack_prefix + row["profile"].title()
+            ctx = dict(row["context"], stackName=stack, region=args.region)
+            if args.network_stack:
+                ctx.update(networkStack=args.network_stack, natEgress="true")
+            if args.windows_ami_id:
+                ctx["windowsAmiId"] = args.windows_ami_id
+            output = args.output.resolve() / (row["profile"] + "-outputs.json")
+            cdk = [str(app / "node_modules/.bin/cdk"), "deploy", stack,
+                   "--require-approval", "never", "--outputs-file", str(output)]
+            for key, value in ctx.items():
+                cdk.extend(["-c", f"{key}={value}"])
+            subprocess.run(cdk, cwd=app, check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -60,6 +60,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxNatEgress?: boolean;
   /** Place study hosts in private subnets with one outbound NAT gateway. */
   readonly natEgress?: boolean;
+  /** Existing CDK lab whose private NAT subnets can be shared by additional campaign hosts. */
+  readonly networkStack?: string;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsMarkerDiagnostic?: boolean;
@@ -152,7 +154,10 @@ export class LabEnvironmentStack extends cdk.Stack {
     // and S3; a NAT gateway would add ~$32/mo for no benefit here. The VPC is
     // created and destroyed with the stack, so `cdk destroy` leaves nothing
     // behind, and it never depends on the account's default VPC existing.
-    const vpc = new ec2.Vpc(this, 'LabVpc', {
+    if (props.networkStack && !useNat) throw new Error('networkStack requires private NAT egress');
+    const vpc = props.networkStack
+      ? ec2.Vpc.fromLookup(this, 'StudyNetwork', { vpcName: props.networkStack + '/LabVpc', tags: { Project: 'telemetry-lab' } })
+      : new ec2.Vpc(this, 'LabVpc', {
       ...(props.availabilityZones ? { availabilityZones: props.availabilityZones } : { maxAzs: 2 }),
       natGateways: useNat ? 1 : 0,
       subnetConfiguration: [
@@ -273,8 +278,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       'bash /opt/lab/inventory-self.sh || true',
     );
 
-    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || hostPairs !== 1)) {
-      throw new Error('uncommonPortFixture requires one Windows qualification host');
+    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
+      throw new Error('uncommonPortFixture requires a Windows qualification host per isolated trial');
     }
 
     if (props.qualificationPayload && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
@@ -287,7 +292,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
 
-    if (qualificationPayload) {
+    // Shared private subnets already have NAT access to S3. The owning stack owns its routes.
+    if (qualificationPayload && !props.networkStack) {
       const endpoint = vpc.addGatewayEndpoint('QualificationS3', {service: ec2.GatewayVpcEndpointAwsService.S3});
       if (props.windowsOfflineQualification && studyProbes) {
         endpoint.addToPolicy(new iam.PolicyStatement({
@@ -325,6 +331,7 @@ export class LabEnvironmentStack extends cdk.Stack {
         userData: debianUserData,
         requireImdsv2: true,
       });
+      if (useNat) debian.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(debian).add('Name', 'lab-debian-13');
 
       hosts.push(debian);
@@ -500,6 +507,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       });
       if (studyProbes) studyProbes.grantRead(windows.role);
       if (qualificationPayload) qualificationPayload.grantRead(windows.role);
+      if (useNat) windows.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);
       new cdk.CfnOutput(this, 'WindowsInstanceId' + suffix, { value: windows.instanceId });

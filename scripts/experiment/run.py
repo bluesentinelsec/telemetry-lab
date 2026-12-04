@@ -61,12 +61,38 @@ def main():
     p.add_argument('--case',action='append',dest='cases');p.add_argument('--config',action='append',dest='configs')
     p.add_argument('--image',default='lab-falco-coverage:local')
     p.add_argument('--inventory',type=Path,help='Host inventory copied alongside accepted evidence')
+    p.add_argument('--cdk-app', type=Path, help='telemetry-lab lab-environment directory for a full Windows composite campaign')
+    p.add_argument('--study-inputs', type=Path, help='pinned Windows detector, Python and Sysmon ZIP directory')
+    p.add_argument('--network-stack', help='existing CDK lab network with private NAT subnets')
+    p.add_argument('--stack-prefix', default='WindowsStudy')
+    p.add_argument('--region', default='us-west-2')
+    p.add_argument('--windows-ami-id')
+    p.add_argument('--component-image', type=Path)
     a=p.parse_args()
     if a.batch_size<1 or a.repetitions<1 or a.max_retries<0 or not (0<=a.retry_delay<=3600):p.error('Invalid repetition/retry limits')
     if a.batch_size>1 and a.cohort=='primitives':p.error('Batch collection is composite-only')
     a.bundle=a.bundle.resolve();a.output=a.output.resolve()
     m=json.loads((a.bundle/'manifest.json').read_text(encoding='utf-8-sig'))
     os_name=m['os']
+    if a.cdk_app or a.study_inputs:
+        if not (a.cdk_app and a.study_inputs and os_name == 'windows' and a.cohort == 'composites'):
+            p.error('--cdk-app and --study-inputs are used together for Windows composites')
+        if a.cases or a.configs or a.no_retry or a.max_retries != 3 or a.batch_size != 1:
+            p.error('The CDK Windows campaign uses all amended cases and builds, with its profile-specific collectors')
+        import subprocess
+        cmd = [sys.executable, str(a.cdk_app.resolve()/'scripts/windows-release.py'), str(a.bundle),
+               str(a.study_inputs.resolve()), str(a.output), '--repetitions', str(a.repetitions), '--deploy',
+               '--region', a.region, '--stack-prefix', a.stack_prefix]
+        if a.network_stack:
+            cmd.extend(['--network-stack', a.network_stack])
+        if a.windows_ami_id:
+            cmd.extend(['--windows-ami-id', a.windows_ami_id])
+        if a.component_image:
+            cmd.extend(['--component-image', str(a.component_image.resolve())])
+        return subprocess.run(cmd).returncode
+    if os_name == 'windows' and a.cohort == 'composites' and (
+            not a.cases or {'local_image_query', 'blocked_executable'}.intersection(a.cases)):
+        p.error('The amended cohort spans five CDK profiles. Supply --cdk-app and --study-inputs for the full campaign.')
     if os_name not in ('linux','windows') or platform.system().lower()!=os_name:
         p.error('Run the bundle on its matching operating system')
     coverage=a.bundle/'ttp-composite/coverage'
