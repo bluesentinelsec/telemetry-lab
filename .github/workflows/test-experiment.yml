@@ -39,3 +39,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: ./scripts/experiment/test_windows_cleanup.ps1
+      - name: Verify Windows measurement retry, resume and accepted corpus
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/experiment/test_windows_trials.ps1

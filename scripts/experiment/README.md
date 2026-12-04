@@ -50,7 +50,7 @@ The inputs directory contains `python.zip`, `detector.zip` and `sysmon.zip` with
 study hashes. The output directory contains the case partition, payload hashes and
 stack outputs. Deployment starts collection. Within each bucket, a partition writes
 `measurements/<partition>/rep-<n>/receipt.json` after uploading its compressed raw
-capture. Check receipts and their expected slot counts to establish completion.
+capture. The launcher waits for terminal accepted counts in each partition. After resolving a persistent error, repeat the original command with `--resume` to reuse the original hosts, payloads, and accepted slots.
 The Event 27 case records both reference and supplemental detector outcomes.
 Single-host runs support explicit case subsets appropriate to that host's profile.
 
@@ -62,7 +62,7 @@ host**, not 200 across a fleet. Blocks are shuffled using the recorded `--seed`.
 
 ## Acceptance and retry
 
-- Default: three replacement attempts after the initial attempt. Configure with
+- Default: nine total attempts in three rounds. A pending slot waits 60 seconds before attempts four and seven. Configure with
   `--max-retries N`; `--no-retry` (or `--max-retries 0`) disables replacement.
 - Collector failure, loss, malformed/truncated telemetry, failed attribution, or
   an identified infrastructure failure is eligible. Recovery and health checks
@@ -107,9 +107,7 @@ batches/<batch-id>/        shared original captures, health, fixture/cleanup log
 
 Each attempt records its logical run ID, unique attempt ID, replaced attempt ID,
 repetition, timestamps and rejection reason. Writes are flushed before evidence
-is moved out of `in-progress`. Never reuse an output directory. A hard interruption
-may leave an unfinished directory: it is not accepted and must be audited before
-starting a new campaign. No automatic resume silently guesses whether it ran.
+is moved out of `in-progress`. Use `--resume` with the original output directory and unchanged plan and inputs after a repair. The runner reconstructs the indexes from the recorded attempts, quarantines interrupted attempts without a verdict, and schedules outstanding slots. An explicit resume after exhaustion opens a new retry budget and continues the attempt numbers.
 
 For primitive analysis, point `tap` at `accepted/`, **not the campaign root**.
 Keep suspect data and the full ledger for operational failure reporting. Accepted

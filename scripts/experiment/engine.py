@@ -44,7 +44,17 @@ def restore(output, slots):
         for folder in (output/category).iterdir():
             if not folder.is_dir():
                 continue
-            record = json.loads((folder/'attempt.json').read_text())
+            receipt = folder/'attempt.json'
+            if category == 'in-progress' and not receipt.exists():
+                # No collector is invoked before its started record is durable.
+                run_id, _, ordinal = folder.name.rpartition('-attempt-')
+                previous = int(ordinal) - 1
+                record = dict(by_id[run_id], attempt_id=folder.name, attempt_number=previous + 1,
+                              replaces_attempt=f'{run_id}-attempt-{previous:02d}' if previous else None,
+                              started_utc=datetime.datetime.fromtimestamp(folder.stat().st_ctime, datetime.timezone.utc).isoformat(),
+                              state='running', measurement_invoked=False)
+            else:
+                record = json.loads(receipt.read_text())
             slot = by_id[record['run_id']]
             number = record['attempt_number']
             if (any(record[k] != v for k, v in slot.items()) or number < 1
@@ -119,7 +129,7 @@ def campaign(output, plan, adapter, max_retries=DEFAULT_RETRIES, retry_delay=0, 
             continue
         previous = latest.get(key)
         number = previous['attempt_number'] + 1 if previous else 1
-        last_allowed[key] = number + max_retries
+        last_allowed[key] = ((number - 1) // (max_retries + 1) + 1) * (max_retries + 1)
         pending.append((slot, number, previous['attempt_id'] if previous else None))
     try:
         while pending:

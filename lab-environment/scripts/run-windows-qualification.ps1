@@ -6,6 +6,9 @@ $ProgressPreference = 'SilentlyContinue'
 $root = 'C:\lab\native-qualification'
 [void][IO.Directory]::CreateDirectory($root)
 $evidence = "$root/run/evidence"
+$lock = [Threading.Mutex]::new($false, 'Global\TelemetryLabWindowsQualification')
+try {$owned = $lock.WaitOne(0)} catch [Threading.AbandonedMutexException] {$owned = $true}
+if (!$owned) {$lock.Dispose(); throw 'A qualification is already running on this host'}
 $status = 'failed'
 try {
     $deadline = (Get-Date).AddMinutes(4)
@@ -27,7 +30,8 @@ try {
         Expand-Archive "$root/input.zip" "$root/input"
         $hash | Set-Content "$root/payload.sha256"
     }
-    $argsForRun = @{Payload="$root/input"; Output="$root/run"; DisposableStage=$true; Resume=$Resume}
+    $argsForRun = @{Payload="$root/input"; Output="$root/run"; DisposableStage=$true}
+    if ($Resume) {$argsForRun.Resume=$true}
     if ($Runtime) {$argsForRun.Runtime = $Runtime}
     if (Test-Path "$root/input/cases.json") {
         $cases = Get-Content "$root/input/cases.json" -Raw | ConvertFrom-Json
@@ -59,4 +63,6 @@ try {
     $key = if ($Runtime) {"native-qualification/$Runtime/evidence.zip"} else {'native-qualification/evidence.zip'}
     Write-S3Object -BucketName $OutputBucket -Key $key -File "$root/evidence.zip" -Region $Region | Out-Null
 }
+$lock.ReleaseMutex()
+$lock.Dispose()
 if ($status -ne 'completed') {throw 'Windows qualification failed; inspect the private evidence archive'}

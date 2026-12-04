@@ -16,13 +16,14 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
     $partition = if ($Runtime) {$Runtime} else {'all'}
     $scratch = New-Item -Force -Type Directory -Path (Join-Path (Split-Path $Evidence) 'trials')
     $incomplete = 0
+    $acceptedTotal = 0
     for ($rep = $first; $rep -lt $first + $trials.count; $rep++) {
         $key = "measurements/$partition/rep-$rep"
         $receipt = Join-Path $scratch.FullName "rep-$rep.receipt.json"
         if (Test-Path $receipt) {
             $saved = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
             if ($saved.repetition -ne $rep -or $saved.partition -ne $partition) {throw "Unexpected receipt at $receipt"}
-            if ($saved.complete) {continue}
+            if ($saved.complete) {$acceptedTotal += $saved.accepted; continue}
         }
         $trial = (New-Item -Force -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
         $success = $false
@@ -40,12 +41,20 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
         } | ForEach-Object {
             @{path=$_.FullName.Substring($trial.Length+1); result=(Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json)}
         })
+        $validCount = 0
+        foreach ($result in $reports) {
+            if ($result.path -notlike '*accepted-rows.json') {continue}
+            if (@($result.result.attempts | Where-Object {!$_.valid}).Count) {throw 'Invalid observation in accepted index'}
+            $validCount += $result.result.attempts.Count
+        }
+        $acceptedTotal += $validCount
         $archive = "$trial.tar.gz"
         & tar.exe -czf $archive -C $trial .
         if ($LASTEXITCODE) {throw "Could not archive repetition $rep"}
-        Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key "$key/raw.tar.gz" -File $archive -ErrorAction Stop | Out-Null
-        $report = @{repetition=$rep; partition=$partition; complete=$success; results=$reports;
-                    raw_sha256=(Get-FileHash $archive).Hash; raw_key="$key/raw.tar.gz"}
+        $rawKey = if (Test-Path $receipt) {"$key/recovery-$((Get-FileHash $archive).Hash).tar.gz"} else {"$key/raw.tar.gz"}
+        Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key $rawKey -File $archive -ErrorAction Stop | Out-Null
+        $report = @{repetition=$rep; partition=$partition; complete=$success; accepted=$validCount; results=$reports;
+                    raw_sha256=(Get-FileHash $archive).Hash; raw_key=$rawKey}
         $report | ConvertTo-Json -Depth 20 -Compress | Set-Content -Encoding UTF8 "$receipt.tmp"
         Write-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key "$key/receipt.json" -File "$receipt.tmp" -ErrorAction Stop | Out-Null
         Move-Item -Force -LiteralPath "$receipt.tmp" -Destination $receipt
@@ -57,6 +66,7 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
         }
         Remove-Item -LiteralPath $archive,$trial -Recurse -Force
     }
+    $acceptedTotal | Set-Content "$Evidence/accepted-count.txt"
     if ($incomplete) {throw "$incomplete repetitions have unresolved slots; see the individual receipts"}
 }
 
@@ -89,7 +99,7 @@ function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock
         $prior = Get-Content -LiteralPath $index -Raw | ConvertFrom-Json
         foreach ($row in $prior.attempts) {
             $key = "$($row.case_id)/$($row.mode)"
-            if (!$expected.ContainsKey($key) -or !$row.valid -or $accepted.ContainsKey($key)) {
+            if (!$expected.ContainsKey($key) -or !$row.valid -or $accepted.ContainsKey($key) -or ($BuildName -and $row.runtime -ne $BuildName)) {
                 throw "Invalid saved measurement $key"
             }
             $accepted[$key] = $row
@@ -107,6 +117,8 @@ function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock
         $plan = Join-Path $Destination "plan-$($number-1).json"
         $started = [DateTime]::UtcNow.ToString('o')
         ConvertTo-Json -InputObject $pending | Set-Content $plan -Encoding UTF8
+        @{runtime=$BuildName; repetition=$rep; attempt=$number; started_utc=$started; slots=$pending; capture=$captureName} |
+            ConvertTo-Json -Depth 4 -Compress | Add-Content "$Destination/started.jsonl" -Encoding UTF8
         $rows = @{}
         $failure = $null
         try {
@@ -114,7 +126,7 @@ function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock
             if (!$q.complete -or !$q.healthy -or $q.attempts.Count -ne $pending.Count) {throw 'Incomplete or unhealthy capture'}
             foreach ($row in $q.attempts) {
                 $key = "$($row.case_id)/$($row.mode)"
-                if (!$expected.ContainsKey($key) -or $accepted.ContainsKey($key) -or $rows.ContainsKey($key)) {
+                if (!$expected.ContainsKey($key) -or $accepted.ContainsKey($key) -or $rows.ContainsKey($key) -or ($BuildName -and $row.runtime -ne $BuildName)) {
                     throw "Unexpected or duplicate measurement $key"
                 }
                 $rows[$key] = $row

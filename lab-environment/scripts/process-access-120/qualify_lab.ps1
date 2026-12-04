@@ -72,9 +72,7 @@ if ($Runtime) {
     throw 'Use CDK windowsRuntimeIsolation=true for eight-build qualification'
 }
 . "$PSScriptRoot/qualification-trials.ps1"
-Invoke-QualificationTrials $Payload $evidence $Runtime {
-    param($folder)
-    foreach ($buildRuntime in $assigned) {
+function Invoke-LocalCapture($folder, $buildRuntime, $modes) {
         $buildDir = "$Payload/builds/$buildRuntime"
         $manifest = Get-Content "$buildDir/build-manifest.json" -Raw | ConvertFrom-Json
         $entry = @($manifest.programs | Where-Object {$_.case_id -eq 'local_image_query'})
@@ -93,7 +91,7 @@ Invoke-QualificationTrials $Payload $evidence $Runtime {
                 $owned.Add($path)
             }
             $env:Path = "$buildDir;$originalPath"
-            foreach ($mode in 'control','active') {Measure-Query $mode $e $hash $buildDir}
+            foreach ($mode in $modes) {Measure-Query $mode $e $hash $buildDir}
         } finally {
             $env:Path = $originalPath
             foreach ($path in $owned) {
@@ -111,7 +109,40 @@ Invoke-QualificationTrials $Payload $evidence $Runtime {
           source_removed=$removed; cleanup_wait_ms=$timer.ElapsedMilliseconds} |
             ConvertTo-Json | Set-Content "$e/fixture.json" -Encoding UTF8
         if (!$removed) {throw 'Transient source still present after the cleanup wait'}
-        & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv"
+        if (@($modes).Count -eq 2) {
+            & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv"
+        } else {
+            & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv" $modes[0]
+        }
         if ($LASTEXITCODE) {throw 'Incomplete or inconsistent evidence. Inspect private run archive.'}
+}
+
+Invoke-QualificationTrials $Payload $evidence $Runtime {
+    param($folder)
+    foreach ($buildRuntime in $assigned) {
+        if (!(Test-Path "$Payload/repetitions.json")) {
+            Invoke-LocalCapture $folder $buildRuntime @('control','active')
+            continue
+        }
+        $slots = @('active','control' | ForEach-Object {@{case_id='local_image_query'; mode=$_}})
+        Invoke-MeasurementRounds "$folder/$buildRuntime" $slots $buildRuntime {
+            param($capture, $plan)
+            $rows = @(foreach ($slot in (Get-Content $plan -Raw | ConvertFrom-Json)) {
+                $mode = $slot.mode
+                $modeDir = "$capture/$mode"
+                [void][IO.Directory]::CreateDirectory($modeDir)
+                $valid = $false
+                try {
+                    Invoke-LocalCapture $modeDir $buildRuntime @($mode) | Out-Host
+                    $v = Get-Content "$modeDir/$buildRuntime/verdict.json" -Raw | ConvertFrom-Json
+                    $valid = $true
+                    $outcome = if ($mode -eq 'active') {if ($v.attributable_alerts.Count) {'alert'} else {'valid-miss'}}
+                               else {if ($v.cohort_alerts.Count) {'control-failed'} else {'control-pass'}}
+                } catch {$outcome = $_.Exception.Message}
+                [pscustomobject]@{runtime=$buildRuntime; case_id='local_image_query'; mode=$mode;
+                    rule_id='a326b83d-b560-be08-8200-0f2cd7ab7ac7'; valid=$valid; outcome=$outcome}
+            })
+            @{healthy=$true; complete=$true; attempts=$rows}
+        }
     }
 }

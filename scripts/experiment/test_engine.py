@@ -20,7 +20,9 @@ class Adapter:
 class ContractTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        self.sleep = self.enterContext(patch('engine.time.sleep'))
+        sleeper = patch('engine.time.sleep')
+        self.sleep = sleeper.start()
+        self.addCleanup(sleeper.stop)
         self.out=Path(self.temp.name)/'campaign'
         self.plan=[dict(cohort='composites',config='runtime',case='probe',mode='active',repetition=1)]
 

@@ -55,7 +55,7 @@ def enable_rule(detector):
             "supplemental_exclusions_sha256": digest(updated), "removed_line": matches[0].decode().strip()}
 
 
-def measure(builds, out):
+def measure(builds, out, planned=None):
     import os
     source = Path(os.environ["SystemRoot"]) / "System32" / "hostname.exe"
     source_sha = digest(source.read_bytes())
@@ -76,6 +76,8 @@ def measure(builds, out):
         for dll in data["dependent_dlls"]:
             verify_file(manifest.with_name(dll["name"]), dll["sha256"])
         for mode, name in NAMES.items():
+            if planned is not None and (runtime, mode) not in planned:
+                continue
             directory = Path(ATTEMPTS) / runtime / mode
             directory.mkdir(parents=True, exist_ok=False)
             target = directory / name
@@ -118,8 +120,8 @@ def has_sha256(event, expected):
     return ("SHA256=" + expected).upper() in event["Hashes"].upper().split(",")
 
 
-def evaluate(attempts, events, reference, supplemental):
-    slots = {(r, m) for r in RUNTIMES for m in NAMES}
+def evaluate(attempts, events, reference, supplemental, planned=None):
+    slots = {(r, m) for r in RUNTIMES for m in NAMES} if planned is None else planned
     if len(attempts) != len(slots) or {(a["runtime"], a["mode"]) for a in attempts} != slots:
         raise ValueError("Incomplete or duplicate attempts")
     results = []
@@ -145,18 +147,19 @@ def evaluate(attempts, events, reference, supplemental):
                             start_record=start.get("record"), event27_records=sorted(records),
                             selected_alert_records=sorted(records & supplemental),
                             copy_exit=attempt["copy_exit"], target_sha256=attempt["target_sha256"],
+                            valid=bool(start and postcondition),
                             passed=bool(start and postcondition and correct and not reference)))
     return results
 
 
-def qualify(out):
+def qualify(out, planned=None):
     attempts = json.loads((out / "attempts.json").read_text())
     reference = alerts(out / "reference.csv")
     supplemental = alerts(out / "supplemental.csv")
-    results = evaluate(attempts, read_events(out / "events.xml"), reference, supplemental)
+    results = evaluate(attempts, read_events(out / "events.xml"), reference, supplemental, planned)
     (out / "results.json").write_text(json.dumps(results, indent=2))
     attributable = {record for row in results for record in row["selected_alert_records"]}
-    if not all(row["passed"] for row in results) or attributable != supplemental:
+    if planned is None and (not all(row["passed"] for row in results) or attributable != supplemental):
         raise ValueError("Supplemental qualification failed. Inspect results.json and detector outputs.")
 
 
@@ -175,13 +178,21 @@ def cleanup(out):
 
 if __name__ == "__main__":
     action, *args = sys.argv[1:]
+    planned = None
+    if action in {"measure", "qualify"} and len(args) > (2 if action == "measure" else 1):
+        plan_path = Path(args.pop())
+        runtime = args.pop()
+        modes = [row["mode"] for row in json.loads(plan_path.read_text(encoding="utf-8-sig"))]
+        if runtime not in RUNTIMES or not modes or not set(modes) <= NAMES.keys() or len(set(modes)) != len(modes):
+            raise ValueError("Invalid planned runtime/mode")
+        planned = {(runtime, mode) for mode in modes}
     if action == "measure":
-        measure(*map(Path, args))
+        measure(*map(Path, args), planned=planned)
     elif action == "cleanup":
         cleanup(Path(args[0]))
     elif action == "enable":
         print(json.dumps(enable_rule(Path(args[0])), indent=2))
     elif action == "qualify":
-        qualify(Path(args[0]))
+        qualify(Path(args[0]), planned)
     else:
         raise SystemExit("Expected measure, enable or qualify")

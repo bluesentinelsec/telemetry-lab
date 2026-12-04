@@ -65,9 +65,15 @@ def evaluate(directory, mode, cohort):
                 attributable_alerts=sorted(owned & selected), cohort_alerts=cohort_alerts)
 
 
-def main(directory, roster):
+def main(directory, roster, mode=None):
     with roster.open(newline="") as stream:
         cohort = {r[col] for r in csv.DictReader(stream) for col in ("sampled_rule_id", "implementation_rule_id")}
+    if mode is not None:
+        if mode not in {'active', 'control'}:
+            raise ValueError('Unknown trial mode')
+        result = evaluate(directory, mode, cohort)
+        (directory / 'verdict.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+        return
     control, active = [evaluate(directory, m, cohort) for m in ("control", "active")]
     cohort_clean = not control["cohort_alerts"]
     if active["sha256"] != control["sha256"] or active["source"] != control["source"]:
@@ -78,4 +84,4 @@ def main(directory, roster):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:])

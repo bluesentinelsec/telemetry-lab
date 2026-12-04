@@ -47,7 +47,7 @@ def prepare(source, destination, first, last):
             )
 
 
-def run_blocks(payload, output, total, prefix, network, region, ami=None):
+def run_blocks(payload, output, total, prefix, network, region, ami=None, resume=False):
     output.mkdir(parents=True, exist_ok=True)
 
     def aws(*args):
@@ -74,13 +74,16 @@ def run_blocks(payload, output, total, prefix, network, region, ami=None):
     jobs = []
     for i, (first, last) in enumerate(blocks(total), 1):
         folder = output / f"block-{i:03}"
-        folder.mkdir()
+        folder.mkdir(exist_ok=resume)
         archive = folder / "input.zip"
-        prepare(payload, archive, first, last)
+        if not resume or not archive.exists():
+            prepare(payload, archive, first, last)
         jobs.append((folder, archive, f"{prefix}NetworkB{i:03}", first, last))
 
     def deploy(job):
         folder, archive, stack, first, last = job
+        if resume and (folder / "outputs.json").is_file():
+            return json.loads((folder / "outputs.json").read_text())[stack]
         context = dict(
             windowsOnly="true",
             windowsQualificationOnly="true",
@@ -140,7 +143,17 @@ def run_blocks(payload, output, total, prefix, network, region, ami=None):
     def collect(index):
         job = jobs[index]
         folder, archive, stack, first, last = job
+        summary = folder / "block.json"
+        if resume and summary.exists():
+            previous = json.loads(summary.read_text())
+            if not previous["missing"]:
+                return previous
+        from qualification_status import resume_partitions, wait_for_partitions
+        deployed_before = (folder / "outputs.json").exists()
         data = deploy(job) if index else primary
+        quotas = {rt: (last - first + 1) * len(CASES) * 2 for rt in RUNTIMES}
+        if resume and deployed_before:
+            resume_partitions(data, quotas, region)
         bucket = data["DataBucketName"]
         terminal = {f"native-qualification/{rt}/evidence.zip" for rt in RUNTIMES}
         deadline = time.monotonic() + 3 * 3600
@@ -148,6 +161,7 @@ def run_blocks(payload, output, total, prefix, network, region, ami=None):
             if time.monotonic() >= deadline:
                 raise TimeoutError(f"{stack} has incomplete host exports")
             time.sleep(30)
+        wait_for_partitions(bucket, region, quotas)
         ids = [
             data["WindowsInstanceId" + (f"{i:02}" if i > 1 else "")]
             for i in range(1, 9)

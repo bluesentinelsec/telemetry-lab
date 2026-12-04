@@ -84,6 +84,8 @@ def main():
         cmd = [sys.executable, str(a.cdk_app.resolve()/'scripts/windows-release.py'), str(a.bundle),
                str(a.study_inputs.resolve()), str(a.output), '--repetitions', str(a.repetitions), '--deploy',
                '--region', a.region, '--stack-prefix', a.stack_prefix]
+        if a.resume:
+            cmd.append('--resume')
         if a.network_stack:
             cmd.extend(['--network-stack', a.network_stack])
         if a.windows_ami_id:
