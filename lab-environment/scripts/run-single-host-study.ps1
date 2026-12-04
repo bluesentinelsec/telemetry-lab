@@ -35,7 +35,7 @@ if (Test-Path $terminal) {
 }
 # Only the first-boot Administrator registers its own passwordless task.
 # On later boots SYSTEM can start the same task without changing its principal.
-$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')
+$boot = (Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-General'; Id=12} -MaxEvents 1).RecordId
 $rebootFile = "$root/reboot-$generation.json"
 if ($Phase -eq 'version' -and !(Test-Path "$root/admin-$generation.json")) {return}
 if ($Phase -eq 'admin' -and !$RunAdminRequest) {
