@@ -28,6 +28,10 @@ python3 experiment/run.py /path/to/extracted-windows-bundle /path/to/new-campaig
   --windows-ami-id ami-00ce2b1e465187776 --stack-prefix WindowsStudy
 ```
 
+The standard profile provisions the shared private network first. The other four
+profiles reuse it. Pass `--network-stack NAME` to use the private subnets and NAT
+gateway of an existing CDK lab. Tear down the network owner last.
+
 The inputs directory contains `python.zip`, `detector.zip` and `sysmon.zip` with the
 study hashes. The output directory contains the case partition, payload hashes and
 stack outputs. Deployment starts collection. Within each bucket, a partition writes

@@ -82,11 +82,14 @@ def main():
     (args.output / "profiles.json").write_text(json.dumps(plan, indent=2) + "\n")
     if args.deploy:
         app = ROOT / "lab-environment"
+        owner = args.network_stack or args.stack_prefix + "Standard"
+        if args.network_stack in {args.stack_prefix + row["profile"].title() for row in plan}:
+            parser.error("The existing network stack must be distinct from the five new study stacks")
         for row in plan:
             stack = args.stack_prefix + row["profile"].title()
-            ctx = dict(row["context"], stackName=stack, region=args.region)
-            if args.network_stack:
-                ctx.update(networkStack=args.network_stack, natEgress="true")
+            ctx = dict(row["context"], stackName=stack, region=args.region, natEgress="true")
+            if stack != owner:
+                ctx["networkStack"] = owner
             if args.windows_ami_id:
                 ctx["windowsAmiId"] = args.windows_ami_id
             output = args.output.resolve() / (row["profile"] + "-outputs.json")
