@@ -79,7 +79,7 @@ if ($supplemental) {
                     param($capture, $plan)
                     [void][IO.Directory]::CreateDirectory($capture)
                     & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -Evidence $capture -Sensor $sys -Detector $hb -BuildName $buildName -Plan $plan | Out-Host
-                    $measured = @(Get-Content "$capture/results.json" -Raw | ConvertFrom-Json)
+                    $measured = Get-Content "$capture/results.json" -Raw | ConvertFrom-Json
                     $rows = @(foreach ($r in $measured) {
                         $fired = $r.selected_alert_records.Count -gt 0
                         $outcome = if ($r.mode -eq 'active') {if ($fired) {'alert'} else {'valid-miss'}}
