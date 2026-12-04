@@ -113,6 +113,8 @@ def main():
             if path.suffix in {".py", ".ps1", ".json", ".csv"}:
                 archive.write(path, "harness/" + path.name)
         profile_name = "sysmon-blocking-marker.xml" if blocking else "sysmon.xml"
+        if supplemental:
+            profile_name = "sysmon-pre-event29.xml"
         profile = (ROOT / "lab-environment/config" / profile_name).read_bytes().replace(b"\r\n", b"\n")
         if vendor is not None:
             archive.writestr("sdelete64.exe", vendor)

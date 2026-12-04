@@ -11,6 +11,9 @@
     <RawAccessRead onmatch="exclude"/>
     <ProcessAccess onmatch="exclude"/>
     <FileCreate onmatch="exclude"/>
+    <FileExecutableDetected onmatch="include">
+      <TargetFilename condition="begin with">C:\Temp\TelemetryLab-</TargetFilename>
+    </FileExecutableDetected>
     <RegistryEvent onmatch="exclude"/>
     <FileCreateStreamHash onmatch="exclude"/>
     <PipeEvent onmatch="exclude"/>

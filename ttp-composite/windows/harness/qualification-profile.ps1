@@ -11,5 +11,5 @@ function Get-QualificationProfile([string[]]$CaseIds) {
         }
         return @{name='blocking-marker'; sha256='e9844c4ba1991a1ea918a66c4a1ca44c1da3fe9cfcee3270fc7d91581e2aa700'}
     }
-    return @{name='frozen'; sha256='e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21'}
+    return @{name='workspace-event29'; sha256='d2248276a6b7f2259ed4ff0273eb9fc77bd76d4051a88a0103745139e612cf96'}
 }

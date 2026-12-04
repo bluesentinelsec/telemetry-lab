@@ -47,7 +47,7 @@ class BlockedExecutableTest(unittest.TestCase):
 
     def test_policy_scope_and_cohort(self):
         root = Path(__file__).resolve().parents[3]
-        policy = (root / "lab-environment/config/sysmon.xml").read_bytes().replace(b"\r\n", b"\n")
+        policy = (root / "lab-environment/config/sysmon-pre-event29.xml").read_bytes().replace(b"\r\n", b"\n")
         tree = ET.fromstring(case.sensor_profile(policy))
         group = tree.find(".//RuleGroup[@name='SupplementalExecutable']")
         self.assertEqual(group.get("groupRelation"), "or")
