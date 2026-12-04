@@ -147,7 +147,7 @@ def evaluate(attempts, events, reference, supplemental, planned=None):
                             start_record=start.get("record"), event27_records=sorted(records),
                             selected_alert_records=sorted(records & supplemental),
                             copy_exit=attempt["copy_exit"], target_sha256=attempt["target_sha256"],
-                            valid=bool(start and postcondition),
+                            valid=bool(start and postcondition and (records or not active)),
                             passed=bool(start and postcondition and correct and not reference)))
     return results
 
