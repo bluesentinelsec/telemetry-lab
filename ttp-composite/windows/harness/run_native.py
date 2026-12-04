@@ -142,14 +142,19 @@ def check_child(case, mode, program, work, receipt):
             raise ValueError("Child readback differs from the test-owned storage marker")
         return
     system32 = Path(os.environ["SystemRoot"]) / "System32"
-    source = work / "fixture.mof"
     if case == "mof_syntax":
-        source.write_text("class TelemetryLabSyntaxFixture { string Label; };", encoding="ascii")
+        # Exercise the stock rule's command-line path predicate with the measured
+        # program as the direct parent. Syntax-checking leaves WMI unchanged.
+        with tempfile.TemporaryDirectory(prefix="TelemetryLab-mof-", dir=Path(os.environ["SystemRoot"]) / "Temp") as folder:
+            source = Path(folder) / "fixture.mof"
+            source.write_text("class TelemetryLabSyntaxFixture { string Label; };", encoding="ascii")
+            receipt["fixture_path"] = str(source)
+            execute(program, mode, case, source, "unused", work, receipt)
     else:
         if not program.is_relative_to(Path(r"C:\Temp")):
             raise ValueError("The identity rule requires the parent image in C:\\Temp")
         expected = subprocess.check_output([str(system32 / "whoami.exe")], cwd=work)
-    execute(program, mode, case, source, "unused", work, receipt)
+        execute(program, mode, case, work / "fixture.mof", "unused", work, receipt)
     stdout = receipt["stdout"].strip().casefold()
     if mode == "control":
         valid = not stdout
