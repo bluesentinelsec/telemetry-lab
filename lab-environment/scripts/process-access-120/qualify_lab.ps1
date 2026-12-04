@@ -31,10 +31,10 @@ $fixture = 'C:\lab\fixtures\access120'
 foreach ($name in 'control','DavWWWRoot') {
     [void](New-Item -Force:($Resume -or $StudyTools) -Type Directory -Path "$fixture/$name")
 }
-$spec = Get-Content "$Payload/trial.json" -Raw | ConvertFrom-Json
-$image = if ($spec.source_role -eq 'approved-transient') {
+$localTrial = Get-Content "$Payload/trial.json" -Raw | ConvertFrom-Json
+$image = if ($localTrial.source_role -eq 'approved-transient') {
     'C:\Windows\System32\CustomShellHost.exe'
-} elseif ($spec.source_role -eq 'neutral-diagnostic') {
+} elseif ($localTrial.source_role -eq 'neutral-diagnostic') {
     "$fixture\LocalQuery.exe"
 } else {throw 'Unknown source role'}
 
@@ -65,7 +65,7 @@ function Measure-Query($mode, $e, $hash, $buildDir) {
     } finally { Pop-Location }
 }
 
-$assigned = @($spec.runtimes)
+$assigned = @($localTrial.runtimes)
 if ($Runtime) {
     if ($Runtime -notin $assigned) {throw 'Host runtime does not belong to the supplied builds'}
     $assigned = @($Runtime)
@@ -106,7 +106,7 @@ function Invoke-LocalCapture($folder, $buildRuntime, $modes) {
             Start-Sleep -Milliseconds 200
         }
         $removed = !(Test-Path -LiteralPath $image)
-        @{source_role=$spec.source_role; image=$image; sha256=$hash; target_origin='local disk';
+        @{source_role=$localTrial.source_role; image=$image; sha256=$hash; target_origin='local disk';
           source_removed=$removed; cleanup_wait_ms=$timer.ElapsedMilliseconds} |
             ConvertTo-Json | Set-Content "$e/fixture.json" -Encoding UTF8
         if (!$removed) {throw 'Transient source still present after the cleanup wait'}

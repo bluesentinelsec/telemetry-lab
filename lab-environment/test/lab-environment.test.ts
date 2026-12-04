@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as cdk from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { LabEnvironmentStack } from '../lib/lab-environment-stack';
 
 function synth() {
@@ -240,6 +240,7 @@ test('the serial study deploys one pair and keeps the version query in its own e
   template.resourceCountIs('AWS::EC2::Instance', 2);
   template.hasOutput('WindowsInstanceId', {});
   template.hasOutput('DebianInstanceId', {});
+  template.hasOutput('WindowsStudyId', {Value: Match.stringLikeRegexp('^[a-f0-9]{24}$')});
   template.resourceCountIs('AWS::SSM::Parameter', 2);
   for (const os of ['linux','windows']) {
     template.hasResourceProperties('AWS::SSM::Parameter', {Name: '/telemetry-lab/measurement-host/' + os});

@@ -6,6 +6,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import * as fs from 'fs';
+import { createHash } from 'crypto';
 import * as path from 'path';
 import { gzipSync } from 'zlib';
 
@@ -133,7 +134,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (props.windowsRuntimeIsolation || (props.hostPairs ?? 1) !== 1) {
       throw new Error('The lab supports at most one Windows and one Linux measurement host');
     }
-    if (props.singleHostCampaign && (!props.windowsQualificationOnly || !props.qualificationPayload || props.linuxOnly ||
+    if (props.singleHostCampaign && (!props.windowsQualificationOnly || !props.qualificationPayload || !props.uncommonPortFixture || props.linuxOnly ||
         props.windowsQualificationRuntime || props.windowsSystemVersionQuery)) {
       throw new Error('The single-host campaign requires its qualification payload and owns all runtime assignments');
     }
@@ -426,11 +427,14 @@ export class LabEnvironmentStack extends cdk.Stack {
         }
         if (qualificationPayload) {
           if (serialRunner) {
-            windowsCommands.push(`Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File 'C:\\lab\\run-single-host-study.ps1' -ErrorAction Stop | Out-Null`);
-            const runner = `& 'C:\\lab\\run-single-host-study.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${dataBucket.bucketName}' -Region '${this.region}'`;
-            serialAdmin = runner + " -Phase admin";
-            windowsCommands.push("Start-Service AmazonSSMAgent");
-            systemVersionQuery = runner + " -Phase version";
+            const studyId = createHash('sha256').update(qualificationPayload.assetHash + serialRunner.assetHash).digest('hex').slice(0, 24);
+            new cdk.CfnOutput(this, 'WindowsStudyId', {value: studyId});
+            const controller = 'C:\\lab\\run-single-host-study.ps1';
+            const refresh = `Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${controller}' -ErrorAction Stop | Out-Null`;
+            const runner = `& '${controller}' -StudyId '${studyId}' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${dataBucket.bucketName}' -Region '${this.region}'`;
+            serialAdmin = ["$ErrorActionPreference = 'Stop'", refresh, "Start-Service AmazonSSMAgent -ErrorAction Continue",
+              "& 'C:\\lab\\install-local-address.ps1'", runner + ' -Phase admin'].join('\n');
+            systemVersionQuery = runner + ' -Phase version';
           } else {
             const runtime = assignedRuntime;
             const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';

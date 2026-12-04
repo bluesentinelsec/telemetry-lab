@@ -2,17 +2,19 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$AssetBucket, [Parameter(Mandatory)][string]$AssetKey,
       [Parameter(Mandatory)][string]$Bucket, [Parameter(Mandatory)][string]$Region,
+      [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{24}$')][string]$StudyId,
       [ValidateSet('admin','version')][string]$Phase)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$root = 'C:\lab\serial-study'
+$root = "C:\lab\s-$StudyId"
+$prefix = "studies/$StudyId"
 [void][IO.Directory]::CreateDirectory($root)
 $epochPath = "$root/generation.txt"
 if (!(Test-Path $epochPath)) {'1' | Set-Content $epochPath}
 $generation = [int](Get-Content $epochPath)
 $terminal = "$root/$Phase-$generation.json"
 $publish = @{BucketName=$Bucket; Region=$Region; ErrorAction='Stop'}
-$key = "campaign/status/$generation/$Phase.json"
+$key = "$prefix/campaign/status/$generation/$Phase.json"
 if (Test-Path $terminal) {
     Write-S3Object @publish -Key $key -File $terminal | Out-Null
     return
@@ -54,6 +56,7 @@ try {
     }
     if ((Get-Content "$root/inputs.ready") -ne $AssetKey) {throw 'Existing study uses a different CDK payload'}
     $manifest = Get-Content "$root/input/campaign.json" -Raw | ConvertFrom-Json
+    $env:TELEMETRY_STUDY_PREFIX = $prefix
     $env:TELEMETRY_RESULTS_BUCKET = $Bucket
     $env:TELEMETRY_RESULTS_REGION = $Region
     $tools = "$root/tools"
@@ -66,12 +69,6 @@ try {
         $sensor = 'C:\lab\sysmon\Sysmon64.exe'
         if ((Get-FileHash $sensor).Hash -ne '83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352') {throw 'Unexpected Sysmon binary'}
         Copy-Item $policy 'C:\lab\sysmon\config.xml' -Force
-        if (Get-Service Sysmon64 -ErrorAction SilentlyContinue) {& $sensor -c 'C:\lab\sysmon\config.xml' | Out-Host}
-        else {& $sensor -accepteula -i 'C:\lab\sysmon\config.xml' | Out-Host}
-        if ($LASTEXITCODE) {throw "Could not activate $name sensor policy"}
-        Start-Sleep -Seconds 5
-        & "$tools/python/python.exe" "$inputDir/harness/check_sensor.py" $sensor $policy "$root/$name-sensor.txt"
-        if ($LASTEXITCODE) {throw "Unverified active policy for $name"}
         $env:TELEMETRY_STUDY_PROFILE = $name
         $runs = @($manifest.runtimes)
         if ($name -eq 'blocking') {$runs = @('all')}
@@ -97,12 +94,23 @@ try {
                 if ($name -ne 'local') {$params.Cases = @($profile.cases)}
                 if ($runtime -ne 'all') {$params.Runtime=$runtime}
                 try {
+                    # Reused paths can carry a previous build's cached Sysmon image hash.
+                    # Reset between blocks, after the previous raw capture has closed.
+                    if (Get-Service Sysmon64 -ErrorAction SilentlyContinue) {
+                        & $sensor -u | Out-Host
+                        if ($LASTEXITCODE) {throw "Could not stop the prior sensor for $name/$runtime"}
+                    }
+                    & $sensor -accepteula -i 'C:\lab\sysmon\config.xml' | Out-Host
+                    if ($LASTEXITCODE) {throw "Could not install the sensor for $name/$runtime"}
+                    Start-Sleep -Seconds 5
+                    & "$tools/python/python.exe" "$inputDir/harness/check_sensor.py" $sensor $policy "$root/$name-$runtime-sensor.txt"
+                    if ($LASTEXITCODE) {throw "Unverified active policy for $name/$runtime"}
                     & "$inputDir/harness/qualify_lab.ps1" @params
                     $n = [int](Get-Content "$work/evidence/accepted-count.txt")
                     if ($n -ne $perRep * $count) {throw "Expected $($perRep*$count) accepted, found $n"}
                     $row = @{profile=$name; runtime=$runtime; first=$first; repetitions=$count; accepted=$n; instance=$instance}
                     $row | ConvertTo-Json | Set-Content "$checkpoint.tmp" -Encoding UTF8
-                    Write-S3Object @publish -Key "campaign/blocks/$name/$runtime/$first.json" -File "$checkpoint.tmp" | Out-Null
+                    Write-S3Object @publish -Key "$prefix/campaign/blocks/$name/$runtime/$first.json" -File "$checkpoint.tmp" | Out-Null
                     Move-Item -LiteralPath "$checkpoint.tmp" -Destination $checkpoint
                     $accepted += $n
                 } catch {

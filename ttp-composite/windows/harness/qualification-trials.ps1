@@ -25,7 +25,7 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
     $acceptedTotal = 0
     for ($rep = $first; $rep -lt $first + $trials.count; $rep++) {
         $key = "measurements/$partition/rep-$rep"
-        if ($env:TELEMETRY_STUDY_PROFILE) {$key = "profiles/$env:TELEMETRY_STUDY_PROFILE/$key"}
+        if ($env:TELEMETRY_STUDY_PROFILE) {$key = "$env:TELEMETRY_STUDY_PREFIX/profiles/$env:TELEMETRY_STUDY_PROFILE/$key"}
         $receipt = Join-Path $scratch.FullName "rep-$rep.receipt.json"
         $saved = $null
         if (Test-Path $receipt) {
@@ -35,15 +35,23 @@ function Invoke-QualificationTrials($Payload, $Evidence, $Runtime, [scriptblock]
         }
         $trialPath = Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep)
         $restore = $env:TELEMETRY_STUDY_PROFILE -and $saved -and !(Test-Path $trialPath)
-        $trial = (New-Item -Force -Type Directory -Path (Join-Path $scratch.FullName ("rep-{0:D4}" -f $rep))).FullName
         if ($restore) {
-            $archive = "$trial.restore.tar.gz"
-            Read-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key $saved.raw_key -File $archive -ErrorAction Stop | Out-Null
-            if ((Get-FileHash $archive).Hash -ne $saved.raw_sha256) {throw "Saved evidence checksum mismatch for $key"}
-            & tar.exe -xzf $archive -C $trial
-            if ($LASTEXITCODE) {throw "Could not restore evidence for $key"}
-            Remove-Item -LiteralPath $archive
+            $archive = "$trialPath.restore.tar.gz"
+            $staging = "$trialPath.restore"
+            if (Test-Path $staging) {Remove-Item -LiteralPath $staging -Recurse -Force}
+            [void][IO.Directory]::CreateDirectory($staging)
+            try {
+                Read-S3Object -BucketName $env:TELEMETRY_RESULTS_BUCKET -Region $env:TELEMETRY_RESULTS_REGION -Key $saved.raw_key -File $archive -ErrorAction Stop | Out-Null
+                if ((Get-FileHash $archive).Hash -ne $saved.raw_sha256) {throw "Saved evidence checksum mismatch for $key"}
+                & tar.exe -xzf $archive -C $staging
+                if ($LASTEXITCODE) {throw "Could not restore evidence for $key"}
+                Move-Item -LiteralPath $staging -Destination $trialPath
+            } finally {
+                if (Test-Path $archive) {Remove-Item -LiteralPath $archive}
+                if (Test-Path $staging) {Remove-Item -LiteralPath $staging -Recurse -Force}
+            }
         }
+        $trial = [IO.Directory]::CreateDirectory($trialPath).FullName
         $success = $false
         $unresolvedSlots = $false
         try {

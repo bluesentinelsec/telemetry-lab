@@ -41,8 +41,10 @@ Each stack reserves its measurement hosts in regional SSM parameters under
 `/telemetry-lab/measurement-host/`. Destroy the stack to release its reservations.
 The `outputs.json` file identifies both instances and the private S3 bucket.
 Raw evidence and accepted indexes are scoped by profile, build and repetition
-under `profiles/<profile>/measurements/`. The two terminal receipts under
-`campaign/status/<generation>/` must both meet their quota on the recorded
+under `studies/<WindowsStudyId>/profiles/<profile>/measurements/`. CDK derives the study ID from the payload and controller. Changing either starts a separate evidence series on the same instance. Each build block starts with a fresh installation of the same Sysmon binary and verified policy, before capture begins. This prevents a reused fixture path from retaining the previous build’s recorded image hash. For all three network cases the local listener waits three seconds after validating the challenge and before replying. This gives Sysmon a fixed observation window while the client is alive. The receipt records the actual interval.
+
+The two terminal receipts under
+`studies/<WindowsStudyId>/campaign/status/<generation>/` must both meet their quota on the recorded
 Windows instance. After repairing an incomplete collection, rerun the original
 command with `--resume`. The launcher requests a fresh generation and reboots
 the same Windows VM. Completed blocks and accepted trials are reused.

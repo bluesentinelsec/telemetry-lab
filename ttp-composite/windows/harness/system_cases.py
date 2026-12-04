@@ -17,6 +17,9 @@ from storage_case import check_storage
 from retained_marker_case import check_marker
 from wmi_log_case import MARKERS, check_log
 
+# Every network build gets the same interval, independent of sensor output.
+ECHO_HOLD_SECONDS = 3
+
 DNS = {"dns_indicator": "katz-panel.com.localhost", "dns_directory": "_ldap.fixture.localhost"}
 PIPES = {"pipe_service": r"\\.\pipe\PSEXESVC", "pipe_indicator": r"\\.\pipe\REDSUN"}
 REGISTRY = {
@@ -108,6 +111,9 @@ def check_system(case, mode, program, stack, work, receipt, execute):
                     data = stream.read(24)
                 if data != nonce.encode("ascii"):
                     raise ValueError("Listener received a different challenge")
+                start = time.monotonic()
+                time.sleep(ECHO_HOLD_SECONDS)
+                receipt["listener_hold_seconds"] = time.monotonic() - start
                 client.sendall(data)
                 if client.recv(1):
                     raise ValueError("Unexpected data after TCP challenge")
