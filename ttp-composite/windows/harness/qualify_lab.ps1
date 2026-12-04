@@ -13,7 +13,7 @@ if ($fullDraw) {
     $hash = [Security.Cryptography.SHA256]::Create()
     try { $digest = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() }
     finally { $hash.Dispose() }
-    if ($ids.Count -ne 56 -or $digest -ne 'c6099f49cec10db058200163624864aa917a3804b6911054973aa42ce04256c3') {
+    if ($ids.Count -ne 56 -or $digest -ne '63bb606e1da3b35dc118b0da5a00058f6d77b73484e848cf52afcab5c56f2ccc') {
         throw "Full run requires the 56 amended rule IDs. The implementation catalog has $($ids.Count). Supply an explicit case list for a partial run."
     }
     $Cases = @($catalog.candidates.case_id)
@@ -28,14 +28,6 @@ if (!$supplemental -and (@($Cases | Select-Object -Unique).Count -ne $Cases.Coun
 . "$PSScriptRoot/qualification-profile.ps1"
 $profile = Get-QualificationProfile $Cases
 if ((Get-FileHash "$payloadPath/config.xml").Hash -ne $profile.sha256) {throw 'Unexpected qualification profile'}
-if ($profile.name -eq 'blocking-marker') {
-    $vendor = "$payloadPath/sdelete64.exe"
-    if ((Get-FileHash $vendor).Hash -ne 'a371980f5893f4ecf3b06b6cde388dc9c6ac2d311b7b5708d61eafa84c5c0b41') {throw 'Vendor hash mismatch'}
-    $signature = Get-AuthenticodeSignature $vendor
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {throw 'Vendor signature or publisher mismatch'}
-    $fixture = New-Item -ItemType Directory 'C:\lab\blocking-probe'
-    Copy-Item -LiteralPath $vendor -Destination $fixture.FullName
-}
 $out = (New-Item -ItemType Directory -Path $Output).FullName
 if ((Get-FileHash "$payloadPath/detector.zip").Hash -ne '4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8') {throw 'Hayabusa archive mismatch'}
 Expand-Archive "$payloadPath/detector.zip" "$out/detector"
@@ -61,8 +53,13 @@ Add-Content -Encoding ascii $hostsFile "`n127.0.0.42 katz-panel.com.localhost _l
 Clear-DnsClientCache
 Start-Sleep -Seconds 5
 $hb = "$out/detector/hayabusa-4.1.0-win-x64.exe"
+. "$PSScriptRoot/qualification-trials.ps1"
 if ($supplemental) {
-    & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -OutDir $out -Sensor $sys -Detector $hb
+    $results = New-Item -ItemType Directory "$out/evidence"
+    Invoke-QualificationTrials $payloadPath $results.FullName $Runtime {
+        param($folder)
+        & "$PSScriptRoot/qualify-blocked-executable.ps1" -Payload $payloadPath -Evidence $folder -Sensor $sys -Detector $hb
+    }
     return
 }
 $builds = @(Get-ChildItem "$payloadPath/builds" -Directory)
@@ -107,25 +104,32 @@ if ('component_image' -in $Cases -and (Test-Path "$payloadPath/fixtures/comsvcs.
         ConvertTo-Json | Set-Content "$out/evidence/component-image.json" -Encoding UTF8
     & "$PSScriptRoot/confirm-component-image.ps1" -Image $image -Evidence "$out/evidence/component-readiness.json"
 }
-$failures = @()
-foreach ($build in $builds) {
-    $destination = Join-Path $results.FullName $build.Name
-    try {
-        & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases -DisposableStage:$DisposableStage
-    } catch {
-        $failures += "$($build.Name) $_"
-    }
-    # A staging cleanup error can occur after collection and detector evaluation.
-    # Preserve both the qualification rows and the original run failure.
-    if (Test-Path "$destination/detector-exit.txt") {
+Invoke-QualificationTrials $payloadPath $results.FullName $Runtime {
+    param($folder)
+    $failures = @()
+    foreach ($build in $builds) {
+        $destination = Join-Path $folder $build.Name
+        if (Test-Path "$payloadPath/repetitions.json") {
+            Invoke-RepeatedRuntime "$payloadPath/harness" "$($build.FullName)/coverage" $destination $hb $Cases $DisposableStage
+            continue
+        }
         try {
-            & python "$payloadPath/harness/check_results.py" $destination @Cases
-            if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
+            & "$payloadPath/harness/run.ps1" -Programs "$($build.FullName)/coverage" -Output $destination -Hayabusa $hb -Cases $Cases -DisposableStage:$DisposableStage
         } catch {
             $failures += "$($build.Name) $_"
         }
-    } else {
-        $failures += "$($build.Name) missing detector output"
+        # A staging cleanup error can occur after collection and detector evaluation.
+        # Preserve both the qualification rows and the original run failure.
+        if (Test-Path "$destination/detector-exit.txt") {
+            try {
+                & python "$payloadPath/harness/check_results.py" $destination @Cases
+                if ($LASTEXITCODE) {throw 'Invalid qualification observations'}
+            } catch {
+                $failures += "$($build.Name) $_"
+            }
+        } else {
+            $failures += "$($build.Name) missing detector output"
+        }
     }
+    if ($failures.Count) {throw ($failures -join "`n")}
 }
-if ($failures.Count) {throw ($failures -join "`n")}

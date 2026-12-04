@@ -349,3 +349,19 @@ test('offline qualification has an isolated subnet and only project S3 object pa
   expect(statements[0].Resource).toHaveLength(2);
   expect(JSON.stringify(statements[1].Resource)).toContain('native-qualification/*');
 });
+
+test('additional private study hosts can reuse a CDK lab network', () => {
+  const env = { account: '123456789012', region: 'us-west-2' };
+  const stack = new LabEnvironmentStack(new cdk.App(), 'StudyHosts', {
+    env, linuxOnly: true, natEgress: true, networkStack: 'StudyNetwork',
+    debianAmiId: 'ami-0123456789abcdef0',
+  });
+  const template = Template.fromStack(stack);
+  template.resourceCountIs('AWS::EC2::Instance', 1);
+  for (const type of ['VPC', 'InternetGateway', 'NatGateway', 'VPCEndpoint', 'SecurityGroupIngress']) {
+    template.resourceCountIs('AWS::EC2::' + type, 0);
+  }
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'InvalidStudy', {
+    env, networkStack: 'StudyNetwork',
+  })).toThrow('networkStack requires private NAT egress');
+});

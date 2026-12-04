@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Reject incomplete release bundles and write a verifiable file inventory."""
 import argparse
+import csv
+import subprocess
+import sys
 import hashlib
 import json
 from pathlib import Path
@@ -15,9 +18,20 @@ def validate(root):
         required += [f'ttp-primitives/{config}/{name}{suffix}' for name in manifest['primitives']]
     coverage = root / 'ttp-composite/coverage'
     if windows:
+        candidates = json.loads((coverage / 'selection.json').read_text())['candidates']
+        cases = [c['case_id'] for c in candidates]
         if manifest['composite_configs']:
-            required.append('ttp-composite/coverage/run-batch.ps1')
-        cases = [c['case_id'] for c in json.loads((coverage / 'selection.json').read_text())['candidates']]
+            with (coverage / 'implementation-roster.csv').open(encoding='utf-8', newline='') as stream:
+                roster = [r['implementation_rule_id'] for r in csv.DictReader(stream)]
+            if (len(roster) != 56 or len(set(roster)) != 56 or len(set(cases)) != 56
+                    or sorted(c['rule_id'] for c in candidates) != sorted(roster)
+                    or sorted(manifest['composites']) != sorted(cases)):
+                raise ValueError('Windows release differs from the approved 56-case implementation roster')
+            required.extend('ttp-composite/coverage/' + file for file in
+                            ('run-batch.ps1', 'run.ps1', 'qualification-profile.ps1', 'check_sensor.py'))
+            subprocess.run([sys.executable, '-IB', '-c',
+                            "import sys; sys.path.insert(0, sys.argv[1]); import run_native, analyze",
+                            str(coverage.resolve())], check=True)
     else:
         cases = [c['id'] for c in json.loads((coverage / 'manifest.json').read_text())['cases']]
         cases += ['negative', 'fixture_prepare']
@@ -31,6 +45,9 @@ def validate(root):
         if windows:
             required.append(f'{prefix}/coverage/build-manifest.json')
             build = json.loads((root / required[-1]).read_text())
+            on_disk = {p.stem for p in (root / prefix / 'coverage').glob('*.exe')}
+            if sorted(p['case_id'] for p in build['programs']) != sorted(cases) or on_disk != set(cases):
+                raise ValueError(f'{config}: executable or build manifest roster differs from the release')
             for program in build['programs']:
                 # Program entries name standalone case executables.
                 path = root / prefix / 'coverage' / (program['case_id'] + '.exe')

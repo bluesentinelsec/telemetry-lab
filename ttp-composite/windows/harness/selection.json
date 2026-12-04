@@ -607,16 +607,28 @@
       "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/create_remote_thread/create_remote_thread_win_susp_uncommon_target_image.yml"
     },
     {
-      "case_id": "blocked_marker",
-      "rule_id": "68f30671-6137-9dd2-97aa-cc8958cbd7cc",
-      "title": "Sysmon Blocked File Shredding",
+      "case_id": "blocked_executable",
+      "rule_id": "5dd9120c-635f-ace4-6acf-d10a14229f19",
+      "title": "Sysmon Blocked Executable",
       "family": "Blocking",
-      "behavior": "Use the separately pinned marker-blocking Sysmon profile. The measured program starts the pinned vendor utility against one disposable file or requests usage in the control. Join Event 28 by child identity and fixed target.",
-      "path": "sigma/sysmon/sysmon/sysmon_file_block_shredding.yml",
-      "sha256": "2f3980369d75769871be80206f633b70239a1007f9ee20237884cb0d5d77f9ca",
-      "authors": "frack113",
-      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/sysmon/sysmon_file_block_shredding.yml",
-      "profile": "blocking-marker"
+      "behavior": "Copy the inbox PE to the disposable blocked or allowed filename. Evaluate the original Event 27 against the reference and supplemental detectors.",
+      "path": "sigma/sysmon/sysmon/sysmon_file_block_executable.yml",
+      "sha256": "f4413b20d615031d9c217c2159f52e140fac9fd2bfc65104501faef1eef67d36",
+      "authors": "Nasreddine Bencherchali (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/sysmon/sysmon_file_block_executable.yml",
+      "profile": "blocking-executable"
+    },
+    {
+      "case_id": "local_image_query",
+      "rule_id": "a326b83d-b560-be08-8200-0f2cd7ab7ac7",
+      "title": "Potential Exploitation of RCE Vulnerability CVE-2025-33053 - Process Access",
+      "family": "Process access",
+      "behavior": "Query an owned local child using the approved transient mock source and qualify the recorded local path predicate.",
+      "path": "sigma/sysmon/emerging-threats/2025/Exploits/CVE-2025-33053/proc_access_win_exploit_cve_2025_33053.yml",
+      "sha256": "27ef6ad7813de45e4666a172933cc265529a55bbe46d66253086dccddd09bc94",
+      "authors": "Swachchhanda Shrawan Poudel (Nextron Systems)",
+      "source_url": "https://github.com/Yamato-Security/hayabusa-rules/blob/fffbdd179c8c8c7554368c443f9ba2917877f108/sigma/sysmon/emerging-threats/2025/Exploits/CVE-2025-33053/proc_access_win_exploit_cve_2025_33053.yml",
+      "profile": "local-query"
     }
   ]
 }

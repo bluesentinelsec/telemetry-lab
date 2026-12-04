@@ -69,43 +69,47 @@ if ($Runtime) {
 } elseif ($assigned.Count -ne 1) {
     throw 'Use CDK windowsRuntimeIsolation=true for eight-build qualification'
 }
-foreach ($buildRuntime in $assigned) {
-    $buildDir = "$Payload/builds/$buildRuntime"
-    $manifest = Get-Content "$buildDir/build-manifest.json" -Raw | ConvertFrom-Json
-    $entry = @($manifest.programs | Where-Object {$_.case_id -eq 'local_image_query'})
-    if ($manifest.runtime -ne $buildRuntime -or $entry.Count -ne 1) {throw 'Unexpected build manifest'}
-    $hash = $entry[0].sha256
-    $binary = "$buildDir/local_image_query.exe"
-    Confirm-Digest $binary $hash
-    foreach ($dll in $manifest.dependent_dlls) {Confirm-Digest "$buildDir/$($dll.name)" $dll.sha256}
-    $e = (New-Item -Type Directory -Path "$evidence/$buildRuntime").FullName
-    Copy-Item "$buildDir/build-manifest.json" "$e/build-manifest.json"
-    $owned = [System.Collections.Generic.List[string]]::new()
-    $originalPath = $env:Path
-    try {
-        foreach ($path in @("$fixture\control\route.exe","$fixture\DavWWWRoot\route.exe",$image)) {
-            [IO.File]::Copy($binary, $path, $false)
-            $owned.Add($path)
+. "$PSScriptRoot/qualification-trials.ps1"
+Invoke-QualificationTrials $Payload $evidence $Runtime {
+    param($folder)
+    foreach ($buildRuntime in $assigned) {
+        $buildDir = "$Payload/builds/$buildRuntime"
+        $manifest = Get-Content "$buildDir/build-manifest.json" -Raw | ConvertFrom-Json
+        $entry = @($manifest.programs | Where-Object {$_.case_id -eq 'local_image_query'})
+        if ($manifest.runtime -ne $buildRuntime -or $entry.Count -ne 1) {throw 'Unexpected build manifest'}
+        $hash = $entry[0].sha256
+        $binary = "$buildDir/local_image_query.exe"
+        Confirm-Digest $binary $hash
+        foreach ($dll in $manifest.dependent_dlls) {Confirm-Digest "$buildDir/$($dll.name)" $dll.sha256}
+        $e = (New-Item -Type Directory -Path "$folder/$buildRuntime").FullName
+        Copy-Item "$buildDir/build-manifest.json" "$e/build-manifest.json"
+        $owned = [System.Collections.Generic.List[string]]::new()
+        $originalPath = $env:Path
+        try {
+            foreach ($path in @("$fixture\control\route.exe","$fixture\DavWWWRoot\route.exe",$image)) {
+                [IO.File]::Copy($binary, $path, $false)
+                $owned.Add($path)
+            }
+            $env:Path = "$buildDir;$originalPath"
+            foreach ($mode in 'control','active') {Measure-Query $mode $e $hash $buildDir}
+        } finally {
+            $env:Path = $originalPath
+            foreach ($path in $owned) {
+                Confirm-Digest $path $hash
+                Remove-Item -LiteralPath $path -ErrorAction Stop
+            }
         }
-        $env:Path = "$buildDir;$originalPath"
-        foreach ($mode in 'control','active') {Measure-Query $mode $e $hash $buildDir}
-    } finally {
-        $env:Path = $originalPath
-        foreach ($path in $owned) {
-            Confirm-Digest $path $hash
-            Remove-Item -LiteralPath $path -ErrorAction Stop
+        # Windows can finish deleting an image after Remove-Item returns.
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ((Test-Path -LiteralPath $image) -and $timer.Elapsed.TotalSeconds -lt 30) {
+            Start-Sleep -Milliseconds 200
         }
+        $removed = !(Test-Path -LiteralPath $image)
+        @{source_role=$spec.source_role; image=$image; sha256=$hash; target_origin='local disk';
+          source_removed=$removed; cleanup_wait_ms=$timer.ElapsedMilliseconds} |
+            ConvertTo-Json | Set-Content "$e/fixture.json" -Encoding UTF8
+        if (!$removed) {throw 'Transient source still present after the cleanup wait'}
+        & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv"
+        if ($LASTEXITCODE) {throw 'Incomplete or inconsistent evidence. Inspect private run archive.'}
     }
-    # Windows can finish deleting an image after Remove-Item returns.
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    while ((Test-Path -LiteralPath $image) -and $timer.Elapsed.TotalSeconds -lt 30) {
-        Start-Sleep -Milliseconds 200
-    }
-    $removed = !(Test-Path -LiteralPath $image)
-    @{source_role=$spec.source_role; image=$image; sha256=$hash; target_origin='local disk';
-      source_removed=$removed; cleanup_wait_ms=$timer.ElapsedMilliseconds} |
-        ConvertTo-Json | Set-Content "$e/fixture.json" -Encoding UTF8
-    if (!$removed) {throw 'Transient source still present after the cleanup wait'}
-    & $python "$PSScriptRoot/evaluate.py" $e "$Payload/roster.csv"
-    if ($LASTEXITCODE) {throw 'Incomplete or inconsistent evidence. Inspect private run archive.'}
 }

@@ -42,29 +42,16 @@ def component_bytes(local_copy=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--builds", type=Path, required=True, help="gh run download output directory")
+    parser.add_argument("--release-layout", action="store_true", help="read the 56-case release runtime directories")
     for name in PINS:
         parser.add_argument("--" + name, type=Path, required=True, metavar="ZIP")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", action="append", help="selected case ID (repeatable, defaults to driver_temp)")
-    parser.add_argument("--sdelete-archive", type=Path, help="pinned Microsoft ZIP, only for blocked_marker")
     parser.add_argument("--component-image", type=Path, help="offline copy of the qualified Microsoft DLL")
     args = parser.parse_args()
     cases = args.case or ["driver_temp"]
     if len(set(cases)) != len(cases):
         parser.error("Duplicate case ID")
-    blocking = "blocked_marker" in cases
-    if blocking and cases != ["blocked_marker"]:
-        parser.error("The supplemental blocking case requires a dedicated qualification")
-    if blocking != bool(args.sdelete_archive):
-        parser.error("Supply --sdelete-archive only for the dedicated blocking case")
-    vendor = None
-    if blocking:
-        if hashlib.sha256(args.sdelete_archive.read_bytes()).hexdigest() != "c6b2518d217c8619f11543d59ed014d57c0afacafef453af56db9daf287edede":
-            parser.error("Unexpected SDelete archive SHA-256")
-        with ZipFile(args.sdelete_archive) as source:
-            vendor = source.read("sdelete64.exe")
-        if hashlib.sha256(vendor).hexdigest() != "a371980f5893f4ecf3b06b6cde388dc9c6ac2d311b7b5708d61eafa84c5c0b41":
-            parser.error("Unexpected vendor executable SHA-256")
     for name, expected in PINS.items():
         if hashlib.sha256(getattr(args, name).read_bytes()).hexdigest() != expected:
             parser.error(f"Unexpected {name} archive SHA-256")
@@ -74,7 +61,8 @@ def main():
     group = "supplemental" if supplemental else "coverage"
     files = {}
     seen = set()
-    for manifest in args.builds.glob(f"*/{group}/build-manifest.json"):
+    source_group = "coverage" if args.release_layout else group
+    for manifest in args.builds.glob(f"*/{source_group}/build-manifest.json"):
         build = json.loads(manifest.read_text())
         runtime = build["runtime"]
         if runtime in seen:
@@ -83,14 +71,15 @@ def main():
         programs = {p["case_id"]: p["sha256"] for p in build["programs"]}
         if set(cases) - programs.keys():
             parser.error(f"Requested case missing from {manifest}")
+        member = f"builds/{manifest.parent.parent.name}/{group}/"
         selected = [(case + ".exe", programs[case]) for case in cases]
         selected.extend((dll["name"], dll["sha256"]) for dll in build["dependent_dlls"])
         for name, expected in selected:
             path = manifest.with_name(name)
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 parser.error(f"Unexpected artifact SHA-256 for {path}")
-            files[path] = "builds/" + path.relative_to(args.builds).as_posix()
-        files[manifest] = "builds/" + manifest.relative_to(args.builds).as_posix()
+            files[path] = member + name
+        files[manifest] = member + manifest.name
     if seen != RUNTIMES:
         parser.error(f"Expected the eight runtime builds, found {sorted(seen)}")
     component = component_bytes(args.component_image) if "component_image" in cases else None
@@ -102,7 +91,8 @@ def main():
         for path, member in sorted(files.items()):
             archive.write(path, member)
         if "retained_marker" in cases:
-            template = args.builds / "composite-windows-c-ucrt/fixture/retained-template.exe"
+            config = "windows-c-ucrt" if args.release_layout else "composite-windows-c-ucrt"
+            template = args.builds / config / "fixture/retained-template.exe"
             if template.exists():
                 receipt = template.with_suffix(".json")
                 if hashlib.sha256(template.read_bytes()).hexdigest() != json.loads(receipt.read_text())["sha256"].lower():
@@ -112,12 +102,8 @@ def main():
         for path in sorted(HARNESS.iterdir()):
             if path.suffix in {".py", ".ps1", ".json", ".csv"}:
                 archive.write(path, "harness/" + path.name)
-        profile_name = "sysmon-blocking-marker.xml" if blocking else "sysmon.xml"
-        if supplemental:
-            profile_name = "sysmon-pre-event29.xml"
+        profile_name = "sysmon-pre-event29.xml" if supplemental else "sysmon.xml"
         profile = (ROOT / "lab-environment/config" / profile_name).read_bytes().replace(b"\r\n", b"\n")
-        if vendor is not None:
-            archive.writestr("sdelete64.exe", vendor)
         archive.writestr("config.xml", executable.sensor_profile(profile) if supplemental else profile)
         archive.writestr("cases.json", json.dumps(cases) + "\n")
 

@@ -160,10 +160,25 @@ def qualify(out):
         raise ValueError("Supplemental qualification failed. Inspect results.json and detector outputs.")
 
 
+def cleanup(out):
+    """Remove only directories created by the completed and verified blocking pair."""
+    for row in json.loads((out / "attempts.json").read_text()):
+        directory = Path(ATTEMPTS) / row["runtime"] / row["mode"]
+        target = directory / NAMES[row["mode"]]
+        if row["runtime"] not in RUNTIMES or str(target) != row["target"]:
+            raise ValueError("Unexpected cleanup path")
+        if target.exists():
+            verify_file(target, row["source_sha256"])
+            target.unlink()
+        directory.rmdir()
+
+
 if __name__ == "__main__":
     action, *args = sys.argv[1:]
     if action == "measure":
         measure(*map(Path, args))
+    elif action == "cleanup":
+        cleanup(Path(args[0]))
     elif action == "enable":
         print(json.dumps(enable_rule(Path(args[0])), indent=2))
     elif action == "qualify":

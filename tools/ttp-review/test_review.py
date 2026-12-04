@@ -26,7 +26,7 @@ class ReviewTest(unittest.TestCase):
     def test_actual_amended_roster_and_source_order(self):
         cases = self.catalog.cases
         self.assertEqual(56, len(cases))
-        self.assertEqual(41, sum(bool(c.sources) for c in cases))
+        self.assertEqual(56, sum(bool(c.sources) for c in cases))
         self.assertIn("97ba1a2d-776f-ce9c-7573-ca9ae9d0dcb5", [c.id for c in cases])
         for case in cases:
             if case.sources:
@@ -36,7 +36,7 @@ class ReviewTest(unittest.TestCase):
             else:
                 self.assertTrue(case.reason)
 
-    def test_list_offline_and_resume_at_unimplemented_rule(self):
+    def test_list_offline_and_resume_at_final_rule(self):
         with patch.object(review.windows, "Catalog", return_value=self.catalog), \
              patch.object(self.catalog, "prepare_rules") as prepare, \
              patch.object(review, "walk", return_value=0) as editor, \
@@ -44,9 +44,9 @@ class ReviewTest(unittest.TestCase):
             self.assertEqual(0, review.main(["--list"]))
             prepare.assert_not_called()
             editor.assert_not_called()
-            self.assertIn("56 selected, 41 implemented", output.getvalue())
+            self.assertIn("56 selected, 56 implemented", output.getvalue())
             last = self.catalog.cases[-1]
-            self.assertFalse(last.sources)
+            self.assertTrue(last.sources)
             self.assertEqual(0, review.main(["--all", "--from-rule", last.id]))
             editor.assert_called_once_with([last], "vim")
 

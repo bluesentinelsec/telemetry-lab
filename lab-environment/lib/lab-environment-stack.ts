@@ -60,6 +60,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxNatEgress?: boolean;
   /** Place study hosts in private subnets with one outbound NAT gateway. */
   readonly natEgress?: boolean;
+  /** Existing CDK lab whose private NAT subnets can be shared by additional campaign hosts. */
+  readonly networkStack?: string;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsMarkerDiagnostic?: boolean;
@@ -152,7 +154,10 @@ export class LabEnvironmentStack extends cdk.Stack {
     // and S3; a NAT gateway would add ~$32/mo for no benefit here. The VPC is
     // created and destroyed with the stack, so `cdk destroy` leaves nothing
     // behind, and it never depends on the account's default VPC existing.
-    const vpc = new ec2.Vpc(this, 'LabVpc', {
+    if (props.networkStack && !useNat) throw new Error('networkStack requires private NAT egress');
+    const vpc = props.networkStack
+      ? ec2.Vpc.fromLookup(this, 'StudyNetwork', { vpcName: props.networkStack + '/LabVpc', tags: { Project: 'telemetry-lab' } })
+      : new ec2.Vpc(this, 'LabVpc', {
       ...(props.availabilityZones ? { availabilityZones: props.availabilityZones } : { maxAzs: 2 }),
       natGateways: useNat ? 1 : 0,
       subnetConfiguration: [
@@ -195,7 +200,7 @@ export class LabEnvironmentStack extends cdk.Stack {
         'apt-get -o APT::Update::Error-Mode=any update -y && break; ' +
         '[ "$attempt" -lt 12 ] || exit 1; sleep 10; done',
       'apt-get -o DPkg::Lock::Timeout=600 install -y curl',
-      `curl -fsSL -o /tmp/amazon-ssm-agent.deb "https://s3.${this.region}.amazonaws.com/amazon-ssm-${this.region}/latest/debian_amd64/amazon-ssm-agent.deb"`,
+      `curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /tmp/amazon-ssm-agent.deb "https://s3.${this.region}.amazonaws.com/amazon-ssm-${this.region}/latest/debian_amd64/amazon-ssm-agent.deb"`,
       'dpkg -i /tmp/amazon-ssm-agent.deb',
       'systemctl enable --now amazon-ssm-agent',
       // Provision the substrate runtimes the primitives dynamically link, so
@@ -216,8 +221,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       // `gnupg` is required to dearmor the repo key and is absent on the minimal
       // Debian AMI. The modern eBPF driver needs no kernel module (kernel BTF).
       'apt-get -o DPkg::Lock::Timeout=600 install -y gnupg',
-      'curl -fsSL https://falco.org/repo/falcosecurity-packages.asc ' +
-        '| gpg --dearmor -o /usr/share/keyrings/falco-archive-keyring.gpg',
+      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://falco.org/repo/falcosecurity-packages.asc -o /tmp/falco-key.asc',
+      'gpg --dearmor -o /usr/share/keyrings/falco-archive-keyring.gpg /tmp/falco-key.asc',
       'echo "deb [signed-by=/usr/share/keyrings/falco-archive-keyring.gpg] ' +
         'https://download.falco.org/packages/deb stable main" ' +
         '> /etc/apt/sources.list.d/falcosecurity.list',
@@ -248,9 +253,9 @@ export class LabEnvironmentStack extends cdk.Stack {
       // experiment-ready. The tarball is kept for hashing; inventory.sh derives the
       // version from the extracted directory name and records path + SHA-256.
       'mkdir -p /opt/lab',
-      'curl -fsSL https://api.github.com/repos/bluesentinelsec/telemetry-lab/releases/latest -o /opt/lab/release.json',
+      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://api.github.com/repos/bluesentinelsec/telemetry-lab/releases/latest -o /opt/lab/release.json',
       'TL_URL=$(grep browser_download_url /opt/lab/release.json | grep linux.tar.gz | cut -d\'"\' -f4)',
-      'curl -fsSL -o /opt/lab/telemetry-lab.tar.gz "$TL_URL"',
+      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /opt/lab/telemetry-lab.tar.gz "$TL_URL"',
       'tar -xzf /opt/lab/telemetry-lab.tar.gz -C /opt/lab',
       // --- Container detonation runtime: Docker + constant substrate base image ---
       // ttp_composites detonate in a container (Falco's native deployment). The
@@ -273,8 +278,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       'bash /opt/lab/inventory-self.sh || true',
     );
 
-    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || hostPairs !== 1)) {
-      throw new Error('uncommonPortFixture requires one Windows qualification host');
+    if (props.uncommonPortFixture && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
+      throw new Error('uncommonPortFixture requires a Windows qualification host per isolated trial');
     }
 
     if (props.qualificationPayload && (!props.windowsQualificationOnly || (hostPairs !== 1 && !props.windowsRuntimeIsolation))) {
@@ -287,7 +292,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
 
-    if (qualificationPayload) {
+    // Shared private subnets already have NAT access to S3. The owning stack owns its routes.
+    if (qualificationPayload && !props.networkStack) {
       const endpoint = vpc.addGatewayEndpoint('QualificationS3', {service: ec2.GatewayVpcEndpointAwsService.S3});
       if (props.windowsOfflineQualification && studyProbes) {
         endpoint.addToPolicy(new iam.PolicyStatement({
@@ -325,6 +331,7 @@ export class LabEnvironmentStack extends cdk.Stack {
         userData: debianUserData,
         requireImdsv2: true,
       });
+      if (useNat) debian.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(debian).add('Name', 'lab-debian-13');
 
       hosts.push(debian);
@@ -500,6 +507,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       });
       if (studyProbes) studyProbes.grantRead(windows.role);
       if (qualificationPayload) qualificationPayload.grantRead(windows.role);
+      if (useNat) windows.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
       cdk.Tags.of(windows).add('Name', 'lab-windows-2025');
       hosts.push(windows);
       new cdk.CfnOutput(this, 'WindowsInstanceId' + suffix, { value: windows.instanceId });

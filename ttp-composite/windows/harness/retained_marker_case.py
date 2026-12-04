@@ -8,6 +8,21 @@ from pathlib import Path
 ROOT = Path(r"C:\lab\study-probes")
 
 
+def archive_fixture_link(source, destination, identity):
+    if not os.path.samestat(identity, source.stat()):
+        raise ValueError("Unexpected retained fixture identity")
+    for retry in range(51):
+        try:
+            source.rename(destination)
+            break
+        except PermissionError as error:
+            if retry == 50 or getattr(error, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(0.1)
+    if source.exists() or not os.path.samestat(identity, destination.stat()):
+        raise ValueError("Fixture archive postcondition failed")
+
+
 def check_marker(mode, program, work, receipt, execute):
     backing = ROOT / "RetainedMarker.exe"
     marker = ROOT / "DailyMarker.exe"
@@ -41,18 +56,11 @@ def check_marker(mode, program, work, receipt, execute):
                 or hashlib.sha256(backing.read_bytes()).hexdigest() != digest):
             raise ValueError("Marker release or retained identity mismatch")
     finally:
-        if created_link and marker.exists() and marker.samefile(backing):
-            marker.unlink()
-        if not os.path.samestat(before, backing.stat()):
-            raise ValueError("Unexpected backing file at release")
-        # Preserve the exact inode even when the sensor acquired an archive link.
-        for retry in range(51):
-            try:
-                backing.rename(saved)
-                break
-            except PermissionError as error:
-                if retry == 50 or getattr(error, "winerror", None) not in (5, 32):
-                    raise
-                time.sleep(0.1)
-        if not os.path.samestat(before, saved.stat()) or hashlib.sha256(saved.read_bytes()).hexdigest() != digest:
-            raise ValueError("Archived backing identity mismatch")
+        # A failed control can leave both names alive even after a successful
+        # unlink request to the storage filter. Retire both owned names by
+        # identity while preserving the failed attempt and its original result.
+        if created_link and marker.exists():
+            archive_fixture_link(marker, saved.with_suffix(".alias"), before)
+        archive_fixture_link(backing, saved, before)
+        if hashlib.sha256(saved.read_bytes()).hexdigest() != digest:
+            raise ValueError("Archived backing digest mismatch")
