@@ -288,6 +288,25 @@ test('runtime isolation assigns each manifest to one fresh qualification instanc
   expect(assignments.sort()).toEqual(['go-cgo','go-static','libcxx','libstdcxx','msvcrt','rust-msvc-dynamic','rust-msvc-static','ucrt']);
 });
 
+test('single-runtime qualification provisions one host with the selected manifest assignment', () => {
+  const options = {
+    env: {account: '123456789012', region: 'us-west-2'},
+    windowsOnly: true, windowsQualificationOnly: true, windowsQualificationRuntime: 'go-cgo',
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'),
+  };
+  const stack = new LabEnvironmentStack(new cdk.App(), 'SingleWindowsBuild', options);
+  const template = Template.fromStack(stack);
+  template.resourceCountIs('AWS::EC2::Instance', 1);
+  const [host] = Object.values(template.findResources('AWS::EC2::Instance'));
+  expect(JSON.stringify(host.Properties.UserData)).toContain(" -Runtime 'go-cgo'");
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'UnknownBuild', {
+    ...options, windowsQualificationRuntime: 'unknown',
+  })).toThrow('must identify an existing Windows build');
+  expect(() => new LabEnvironmentStack(new cdk.App(), 'ConflictingAssignments', {
+    ...options, windowsRuntimeIsolation: true,
+  })).toThrow('requires one Windows qualification host');
+});
+
 test('the marker-only OS comparison stages its payload without the Server 2025 driver fixture', () => {
   const stack = new LabEnvironmentStack(new cdk.App(), 'MarkerComparison', {
     env: {account: '123456789012', region: 'us-west-2'},

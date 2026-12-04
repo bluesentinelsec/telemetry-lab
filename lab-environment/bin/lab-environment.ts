@@ -31,6 +31,7 @@ new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironm
   windowsSystemVersionQuery: String(app.node.tryGetContext('windowsSystemVersionQuery')) === 'true',
   windowsOfflineQualification: String(app.node.tryGetContext('windowsOfflineQualification')) === 'true',
   windowsRuntimeIsolation: String(app.node.tryGetContext('windowsRuntimeIsolation')) === 'true',
+  windowsQualificationRuntime: app.node.tryGetContext('windowsQualificationRuntime'),
   windowsMarkerDiagnostic: String(app.node.tryGetContext('windowsMarkerDiagnostic')) === 'true',
   windowsQualificationOnly: String(app.node.tryGetContext('windowsQualificationOnly')) === 'true',
   // A concrete env is required because the Debian AMI is resolved with a

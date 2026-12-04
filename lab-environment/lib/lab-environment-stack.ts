@@ -68,6 +68,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly windowsQualificationOnly?: boolean;
   readonly windowsOfflineQualification?: boolean;
   readonly windowsRuntimeIsolation?: boolean;
+  /** Assign a single existing manifest runtime to a qualification host. */
+  readonly windowsQualificationRuntime?: string;
   readonly windowsSystemVersionQuery?: boolean;
   readonly uncommonPortFixture?: boolean;
   readonly qualificationPayload?: string;
@@ -127,6 +129,16 @@ export class LabEnvironmentStack extends cdk.Stack {
     const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
     if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
       throw new Error('windowsRuntimeIsolation requires one qualification payload and derives the host count from the eight runtimes');
+    }
+    const assignedRuntime = props.windowsQualificationRuntime;
+    if (assignedRuntime !== undefined) {
+      if (!isolatedRuntimes.includes(assignedRuntime)) {
+        throw new Error('windowsQualificationRuntime must identify an existing Windows build');
+      }
+      if (props.windowsRuntimeIsolation || !props.windowsOnly || !props.windowsQualificationOnly ||
+          !props.qualificationPayload || (props.hostPairs ?? 1) !== 1) {
+        throw new Error('windowsQualificationRuntime requires one Windows qualification host and a payload');
+      }
     }
     const hostPairs = props.windowsRuntimeIsolation ? isolatedRuntimes.length : (props.hostPairs ?? 1);
     if (!Number.isInteger(hostPairs) || hostPairs < 1 || hostPairs > 20) throw new Error('hostPairs must be an integer from 1 to 20');
@@ -402,7 +414,8 @@ export class LabEnvironmentStack extends cdk.Stack {
           );
         }
         if (qualificationPayload) {
-          const runtimeArgument = props.windowsRuntimeIsolation ? ` -Runtime '${isolatedRuntimes[index - 1]}'` : '';
+          const runtime = props.windowsRuntimeIsolation ? isolatedRuntimes[index - 1] : assignedRuntime;
+          const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';
           stageScript('run-windows-qualification.ps1');
           const qualify = `& 'C:\\lab\\run-windows-qualification.ps1' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -OutputBucket '${dataBucket.bucketName}' -Region '${this.region}'${runtimeArgument}`;
           if (props.windowsSystemVersionQuery) {
