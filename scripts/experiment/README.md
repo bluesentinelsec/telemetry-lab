@@ -32,6 +32,13 @@ The standard profile provisions the shared private network first. The other four
 profiles reuse it. Pass `--network-stack NAME` to use the private subnets and NAT
 gateway of an existing CDK lab. Tear down the network owner last.
 
+For a single interrupted standard partition, the CDK context
+`windowsQualificationRuntime` selects one existing build on one fresh Windows
+qualification host. Supply the original standard payload with the remaining
+repetition range in `repetitions.json` (`first` and `count`). Use a new stack
+and output bucket. Record the host change and reconcile repetition IDs before
+combining receipts from the two hosts.
+
 The inputs directory contains `python.zip`, `detector.zip` and `sysmon.zip` with the
 study hashes. The output directory contains the case partition, payload hashes and
 stack outputs. Deployment starts collection. Within each bucket, a partition writes
