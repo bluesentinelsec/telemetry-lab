@@ -58,6 +58,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   readonly linuxOnly?: boolean;
   /** Provide a private Debian subnet with outbound-only IPv4 through one NAT gateway. */
   readonly linuxNatEgress?: boolean;
+  /** Place study hosts in private subnets with one outbound NAT gateway. */
+  readonly natEgress?: boolean;
   /** Skip Debian when qualifying Windows-only changes. */
   readonly windowsOnly?: boolean;
   readonly windowsMarkerDiagnostic?: boolean;
@@ -116,8 +118,10 @@ export class LabEnvironmentStack extends cdk.Stack {
       throw new Error('windowsOfflineQualification requires a Windows qualification payload');
     }
     if (props.linuxNatEgress && !props.linuxOnly) throw new Error('linuxNatEgress requires linuxOnly');
-    const debianSubnet = props.linuxNatEgress ? ec2.SubnetType.PRIVATE_WITH_EGRESS : ec2.SubnetType.PUBLIC;
-    const windowsSubnet = props.windowsOfflineQualification ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC;
+    const useNat = props.natEgress || props.linuxNatEgress;
+    if (useNat && props.windowsOfflineQualification) throw new Error('Offline qualification is incompatible with NAT egress');
+    const defaultSubnet = props.windowsOfflineQualification ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC;
+    const hostSubnet = useNat ? ec2.SubnetType.PRIVATE_WITH_EGRESS : defaultSubnet;
     const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
     if (props.windowsRuntimeIsolation && (!props.windowsQualificationOnly || !props.qualificationPayload || (props.hostPairs ?? 1) !== 1)) {
       throw new Error('windowsRuntimeIsolation requires one qualification payload and derives the host count from the eight runtimes');
@@ -150,10 +154,10 @@ export class LabEnvironmentStack extends cdk.Stack {
     // behind, and it never depends on the account's default VPC existing.
     const vpc = new ec2.Vpc(this, 'LabVpc', {
       ...(props.availabilityZones ? { availabilityZones: props.availabilityZones } : { maxAzs: 2 }),
-      natGateways: props.linuxNatEgress ? 1 : 0,
+      natGateways: useNat ? 1 : 0,
       subnetConfiguration: [
-        { name: props.windowsOfflineQualification ? 'offline' : 'public', subnetType: windowsSubnet, cidrMask: 24 },
-        ...(props.linuxNatEgress ? [{ name: 'debian', subnetType: debianSubnet, cidrMask: 24 }] : []),
+        { name: props.windowsOfflineQualification ? 'offline' : 'public', subnetType: defaultSubnet, cidrMask: 24 },
+        ...(useNat ? [{ name: props.linuxNatEgress ? 'debian' : 'study', subnetType: hostSubnet, cidrMask: 24 }] : []),
       ],
     });
 
@@ -304,7 +308,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (!props.windowsOnly) {
       const debian = new ec2.Instance(this, 'DebianHost' + suffix, {
         vpc,
-        vpcSubnets: { subnetType: debianSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
+        vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
         instanceType: new ec2.InstanceType(instanceType),
         machineImage: props.debianAmiId ? ec2.MachineImage.genericLinux({ [this.region]: props.debianAmiId }) : ec2.MachineImage.lookup({
           name: 'debian-13-amd64-*',
@@ -483,7 +487,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       })) : defaultUserData;
       const windows = new ec2.Instance(this, 'WindowsHost' + suffix, {
         vpc,
-        vpcSubnets: { subnetType: windowsSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
+        vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[(index - 1) % vpc.availabilityZones.length]] },
         instanceType: new ec2.InstanceType(instanceType),
         machineImage: props.windowsAmiId
           ? ec2.MachineImage.genericWindows({ [this.region]: props.windowsAmiId })
