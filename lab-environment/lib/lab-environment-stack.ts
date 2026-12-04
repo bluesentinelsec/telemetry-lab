@@ -200,7 +200,7 @@ export class LabEnvironmentStack extends cdk.Stack {
         'apt-get -o APT::Update::Error-Mode=any update -y && break; ' +
         '[ "$attempt" -lt 12 ] || exit 1; sleep 10; done',
       'apt-get -o DPkg::Lock::Timeout=600 install -y curl',
-      `curl -fsSL -o /tmp/amazon-ssm-agent.deb "https://s3.${this.region}.amazonaws.com/amazon-ssm-${this.region}/latest/debian_amd64/amazon-ssm-agent.deb"`,
+      `curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /tmp/amazon-ssm-agent.deb "https://s3.${this.region}.amazonaws.com/amazon-ssm-${this.region}/latest/debian_amd64/amazon-ssm-agent.deb"`,
       'dpkg -i /tmp/amazon-ssm-agent.deb',
       'systemctl enable --now amazon-ssm-agent',
       // Provision the substrate runtimes the primitives dynamically link, so
@@ -221,8 +221,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       // `gnupg` is required to dearmor the repo key and is absent on the minimal
       // Debian AMI. The modern eBPF driver needs no kernel module (kernel BTF).
       'apt-get -o DPkg::Lock::Timeout=600 install -y gnupg',
-      'curl -fsSL https://falco.org/repo/falcosecurity-packages.asc ' +
-        '| gpg --dearmor -o /usr/share/keyrings/falco-archive-keyring.gpg',
+      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://falco.org/repo/falcosecurity-packages.asc -o /tmp/falco-key.asc',
+      'gpg --dearmor -o /usr/share/keyrings/falco-archive-keyring.gpg /tmp/falco-key.asc',
       'echo "deb [signed-by=/usr/share/keyrings/falco-archive-keyring.gpg] ' +
         'https://download.falco.org/packages/deb stable main" ' +
         '> /etc/apt/sources.list.d/falcosecurity.list',
@@ -253,9 +253,9 @@ export class LabEnvironmentStack extends cdk.Stack {
       // experiment-ready. The tarball is kept for hashing; inventory.sh derives the
       // version from the extracted directory name and records path + SHA-256.
       'mkdir -p /opt/lab',
-      'curl -fsSL https://api.github.com/repos/bluesentinelsec/telemetry-lab/releases/latest -o /opt/lab/release.json',
+      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://api.github.com/repos/bluesentinelsec/telemetry-lab/releases/latest -o /opt/lab/release.json',
       'TL_URL=$(grep browser_download_url /opt/lab/release.json | grep linux.tar.gz | cut -d\'"\' -f4)',
-      'curl -fsSL -o /opt/lab/telemetry-lab.tar.gz "$TL_URL"',
+      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /opt/lab/telemetry-lab.tar.gz "$TL_URL"',
       'tar -xzf /opt/lab/telemetry-lab.tar.gz -C /opt/lab',
       // --- Container detonation runtime: Docker + constant substrate base image ---
       // ttp_composites detonate in a container (Falco's native deployment). The
