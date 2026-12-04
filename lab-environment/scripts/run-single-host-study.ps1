@@ -1,11 +1,25 @@
 # Invoked by EC2Launch in the account assigned to this phase by CDK.
-[CmdletBinding()]
-param([Parameter(Mandatory)][string]$AssetBucket, [Parameter(Mandatory)][string]$AssetKey,
-      [Parameter(Mandatory)][string]$Bucket, [Parameter(Mandatory)][string]$Region,
-      [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{24}$')][string]$StudyId,
-      [ValidateSet('admin','version')][string]$Phase)
+[CmdletBinding(DefaultParameterSetName='Campaign')]
+param([Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetBucket,
+      [Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetKey,
+      [Parameter(Mandatory,ParameterSetName='Campaign')][string]$Bucket,
+      [Parameter(Mandatory,ParameterSetName='Campaign')][string]$Region,
+      [Parameter(Mandatory,ParameterSetName='Campaign')][ValidatePattern('^[a-f0-9]{24}$')][string]$StudyId,
+      [Parameter(Mandatory,ParameterSetName='Campaign')][ValidateSet('admin','version')][string]$Phase,
+      [Parameter(Mandatory,ParameterSetName='Scheduled')][switch]$RunAdminRequest)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Both the controller and the request are in an administrator-writable directory.
+$requestPath = Join-Path $PSScriptRoot 'admin-request.json'
+if ($RunAdminRequest) {
+    $request = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
+    $AssetBucket = $request.AssetBucket
+    $AssetKey = $request.AssetKey
+    $Bucket = $request.Bucket
+    $Region = $request.Region
+    $StudyId = $request.StudyId
+    $Phase = 'admin'
+}
 $root = "C:\lab\s-$StudyId"
 $prefix = "studies/$StudyId"
 [void][IO.Directory]::CreateDirectory($root)
@@ -19,32 +33,52 @@ if (Test-Path $terminal) {
     Write-S3Object @publish -Key $key -File $terminal | Out-Null
     return
 }
-# EC2Launch can run "admin" user data as SYSTEM after the first boot. Use the
-# built-in local administrator's passwordless batch logon in that case.
-if ($Phase -eq 'admin' -and [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
+# Only the first-boot Administrator registers its own passwordless task.
+# On later boots SYSTEM can start the same task without changing its principal.
+$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')
+$rebootFile = "$root/reboot-$generation.json"
+if ($Phase -eq 'version' -and !(Test-Path "$root/admin-$generation.json")) {return}
+if ($Phase -eq 'admin' -and !$RunAdminRequest) {
+    $task = 'TelemetryLab-AdministratorStudy'
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     try {
         $admin = Get-LocalUser | Where-Object {$_.SID.Value -match '-500$'}
         if (@($admin).Count -ne 1 -or !$admin.Enabled) {throw 'Enabled local administrator not found'}
-        $task = "TelemetryLab-Admin-$StudyId"
-        $principal = New-ScheduledTaskPrincipal -UserId $admin.SID.Value -LogonType S4U -RunLevel Highest
-        $arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -AssetBucket $AssetBucket -AssetKey $AssetKey -Bucket $Bucket -Region $Region -StudyId $StudyId -Phase admin"
-        $action = New-ScheduledTaskAction -Execute "$PSHOME/powershell.exe" -Argument $arguments
-        $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
-        Register-ScheduledTask -TaskName $task -Principal $principal -Action $action -Settings $settings -Force | Out-Null
-        try {
-            Start-ScheduledTask -TaskName $task
-            do {
-                Start-Sleep -Seconds 3
-                $state = (Get-ScheduledTask -TaskName $task).State
-            } while ($state -in 'Running','Queued')
-            if (!(Test-Path $terminal)) {
-                $code = (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
-                throw "Administrator task stopped without a terminal receipt (result $code)"
-            }
-        } finally {Unregister-ScheduledTask -TaskName $task -Confirm:$false}
+        $exe = Join-Path $PSHOME 'powershell.exe'
+        $arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -RunAdminRequest"
+        $registered = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+        if (!$registered) {
+            if ($identity.User.Value -ne $admin.SID.Value) {throw 'First boot must register the task under the local administrator'}
+            $localName = "$env:COMPUTERNAME\$($admin.Name)"
+            $principal = New-ScheduledTaskPrincipal -UserId $localName -LogonType S4U -RunLevel Highest
+            $action = New-ScheduledTaskAction -Execute $exe -Argument $arguments
+            $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)
+            $registered = Register-ScheduledTask -TaskName $task -Principal $principal -Action $action -Settings $settings
+        }
+        $ids = @($admin.SID.Value, $admin.Name, "$env:COMPUTERNAME\$($admin.Name)")
+        if ($registered.Principal.UserId -notin $ids -or $registered.Principal.LogonType -ne 'S4U' -or
+            @($registered.Actions).Count -ne 1 -or $registered.Actions[0].Execute -ne $exe -or
+            $registered.Actions[0].Arguments -ne $arguments) {throw 'Unexpected administrator task definition'}
+        if ($registered.State -in 'Running','Queued') {throw 'The administrator task is already running'}
+        @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId} |
+            ConvertTo-Json | Set-Content "$requestPath.tmp" -Encoding UTF8
+        Move-Item -Force -LiteralPath "$requestPath.tmp" -Destination $requestPath
+        Start-ScheduledTask -TaskName $task
+        do {
+            Start-Sleep -Seconds 3
+            $state = (Get-ScheduledTask -TaskName $task).State
+        } while ($state -in 'Running','Queued')
+        if ((Test-Path $rebootFile) -and (Get-Content $rebootFile -Raw | ConvertFrom-Json).boot -eq $boot) {
+            Restart-Computer -Force
+            return
+        }
+        if (!(Test-Path $terminal)) {
+            $code = (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
+            throw "Administrator task stopped without a terminal receipt (result $code)"
+        }
     } catch {
         $problem = @{phase=$Phase; generation=$generation; planned=0; accepted=0; complete=$false;
-                     account_sid='S-1-5-18'; error=$_.Exception.Message}
+                     account_sid=$identity.User.Value; error=$_.Exception.Message; operation=$_.InvocationInfo.Line}
         $problem | ConvertTo-Json | Set-Content "$terminal.tmp" -Encoding UTF8
         Move-Item -LiteralPath "$terminal.tmp" -Destination $terminal
         Write-S3Object @publish -Key $key -File $terminal | Out-Null
@@ -60,6 +94,7 @@ $planned = 0
 $errText = $null
 $failed = @()
 $initialPath = $env:Path
+$needsReboot = $false
 try {
     $token = Invoke-RestMethod -Method Put -Uri 'http://169.254.169.254/latest/api/token' -Headers @{'X-aws-ec2-metadata-token-ttl-seconds'='60'}
     $instance = Invoke-RestMethod -Uri 'http://169.254.169.254/latest/meta-data/instance-id' -Headers @{'X-aws-ec2-metadata-token'=$token}
@@ -95,7 +130,7 @@ try {
     $env:TELEMETRY_RESULTS_REGION = $Region
     $tools = "$root/tools"
     $env:Path = "$tools/python;$initialPath"
-    foreach ($profile in $manifest.profiles) {
+    :campaign foreach ($profile in $manifest.profiles) {
         $name = $profile.name
         if (($name -eq 'version') -ne ($Phase -eq 'version')) {continue}
         $inputDir = "$root/input/$name"
@@ -124,18 +159,35 @@ try {
                     $accepted += $prior.accepted
                     continue
                 }
+                $failure = "$work/block-$first.failed-$generation.json"
+                if (Test-Path $failure) {
+                    $failed += Get-Content $failure -Raw | ConvertFrom-Json
+                    continue
+                }
                 $params = @{Payload=$inputDir; Output=$work; StudyTools=$tools; DisposableStage=$true; Resume=(Test-Path $work)}
                 if ($name -ne 'local') {$params.Cases = @($profile.cases)}
                 if ($runtime -ne 'all') {$params.Runtime=$runtime}
                 try {
-                    # Reused paths can carry a previous build's cached Sysmon image hash.
-                    # Reset between blocks, after the previous raw capture has closed.
-                    if (Get-Service Sysmon64 -ErrorAction SilentlyContinue) {
-                        & $sensor -u | Out-Host
-                        if ($LASTEXITCODE) {throw "Could not stop the prior sensor for $name/$runtime"}
+                    if ($name -eq 'local') {
+                        # Sysmon can retain an earlier build's hash at this rule's fixed image path.
+                        # A normal reboot separates different builds using that path on this same VM.
+                        $lastPath = "$root/local-build.json"
+                        if (Test-Path $lastPath) {
+                            $last = Get-Content $lastPath -Raw | ConvertFrom-Json
+                            if ($last.runtime -ne $runtime -and $last.boot -eq $boot) {
+                                @{boot=$boot; next_runtime=$runtime} | ConvertTo-Json | Set-Content $rebootFile
+                                $needsReboot = $true
+                                break campaign
+                            }
+                        }
+                        @{boot=$boot; runtime=$runtime} | ConvertTo-Json | Set-Content $lastPath
                     }
-                    & $sensor -accepteula -i 'C:\lab\sysmon\config.xml' | Out-Host
-                    if ($LASTEXITCODE) {throw "Could not install the sensor for $name/$runtime"}
+                    if (Get-Service Sysmon64 -ErrorAction SilentlyContinue) {
+                        & $sensor -c 'C:\lab\sysmon\config.xml' | Out-Host
+                    } else {
+                        & $sensor -accepteula -i 'C:\lab\sysmon\config.xml' | Out-Host
+                    }
+                    if ($LASTEXITCODE) {throw "Could not activate sensor policy for $name/$runtime"}
                     Start-Sleep -Seconds 5
                     & "$tools/python/python.exe" "$inputDir/harness/check_sensor.py" $sensor $policy "$root/$name-$runtime-sensor.txt"
                     if ($LASTEXITCODE) {throw "Unverified active policy for $name/$runtime"}
@@ -148,7 +200,11 @@ try {
                     Move-Item -LiteralPath "$checkpoint.tmp" -Destination $checkpoint
                     $accepted += $n
                 } catch {
-                    $failed += @{profile=$name; runtime=$runtime; first=$first; error=$_.Exception.Message}
+                    $reason = @{profile=$name; runtime=$runtime; first=$first; error=$_.Exception.Message}
+                    $failed += $reason
+                    [void][IO.Directory]::CreateDirectory($work)
+                    $reason | ConvertTo-Json | Set-Content "$failure.tmp"
+                    Move-Item -LiteralPath "$failure.tmp" -Destination $failure
                 }
             }
         }
@@ -159,6 +215,7 @@ finally {
     $mutex.ReleaseMutex()
     $mutex.Dispose()
 }
+if ($needsReboot) {return}
 $complete = !$errText -and $failed.Count -eq 0 -and $planned -gt 0 -and $accepted -eq $planned
 @{phase=$Phase; account_sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; generation=$generation; instance=$instance; complete=$complete; accepted=$accepted;
   planned=$planned; error=$errText; failed=$failed} | ConvertTo-Json -Depth 6 | Set-Content "$terminal.tmp" -Encoding UTF8

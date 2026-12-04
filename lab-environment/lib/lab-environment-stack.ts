@@ -429,10 +429,11 @@ export class LabEnvironmentStack extends cdk.Stack {
           if (serialRunner) {
             const studyId = createHash('sha256').update(qualificationPayload.assetHash + serialRunner.assetHash).digest('hex').slice(0, 24);
             new cdk.CfnOutput(this, 'WindowsStudyId', {value: studyId});
-            const controller = 'C:\\lab\\run-single-host-study.ps1';
+            const controller = 'C:\\Program Files\\TelemetryLabStudy\\run-single-host-study.ps1';
             const refresh = `Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${controller}' -ErrorAction Stop | Out-Null`;
             const runner = `& '${controller}' -StudyId '${studyId}' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${dataBucket.bucketName}' -Region '${this.region}'`;
-            serialAdmin = ["$ErrorActionPreference = 'Stop'", refresh, "Start-Service AmazonSSMAgent -ErrorAction Continue",
+            serialAdmin = ["$ErrorActionPreference = 'Stop'",
+              "New-Item -Force -ItemType Directory 'C:\\Program Files\\TelemetryLabStudy' | Out-Null", refresh, "Start-Service AmazonSSMAgent -ErrorAction Continue",
               "& 'C:\\lab\\install-local-address.ps1'", runner + ' -Phase admin'].join('\n');
             systemVersionQuery = runner + ' -Phase version';
           } else {
