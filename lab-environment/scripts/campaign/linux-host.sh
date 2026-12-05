@@ -169,10 +169,13 @@ run_cohort composites --batch-size 16
 publish done
 cp status.json done.json
 upload_verified done.json done.json
-upload_verified logs/queue.log queue.log
 log "Campaign queue finished: complete=$(summary_field done.json complete)"
+stop=false
 if [ "$STOP_WHEN_DONE" = true ] && [ ! -f state/stopped-once ]; then
   touch state/stopped-once
   log 'Stopping this instance; the stack and its volumes remain until you destroy them'
-  systemctl --no-block poweroff
+  stop=true
 fi
+# Upload the queue log last so the archived copy is complete.
+upload_verified logs/queue.log queue.log
+if [ "$stop" = true ]; then systemctl --no-block poweroff; fi
