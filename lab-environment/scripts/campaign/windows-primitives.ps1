@@ -104,13 +104,15 @@ try {
     Publish-Status done
     Copy-Item "$root\status.json" "$root\done-$generation.json" -Force
     Upload "$root\done-$generation.json" 'done.json'
-    Upload "$root\logs\queue.log" 'queue.log'
     Log "Campaign queue finished for generation $generation"
-    if ($c.stop_when_done -and !(Test-Path "state\stopped-$generation")) {
+    $stop = $c.stop_when_done -and !(Test-Path "state\stopped-$generation")
+    if ($stop) {
         New-Item -ItemType File "state\stopped-$generation" | Out-Null
         Log 'Stopping this instance; the stack and its volumes remain until you destroy them'
-        Stop-Computer -Force
     }
+    # Upload the queue log last so the archived copy is complete.
+    Upload "$root\logs\queue.log" 'queue.log'
+    if ($stop) {Stop-Computer -Force}
 } catch {
     $_.Exception.Message | Set-Content 'state\error'
     Log "ERROR: $($_.Exception.Message)"
