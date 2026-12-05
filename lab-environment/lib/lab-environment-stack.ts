@@ -6,6 +6,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import * as fs from 'fs';
+import * as os from 'os';
 import { createHash } from 'crypto';
 import * as path from 'path';
 import { gzipSync } from 'zlib';
@@ -51,6 +52,41 @@ const DEBIAN_AMI_OWNER = '136693071363';
 const WINDOWS_2025_SSM_PARAM =
   '/aws/service/ami-windows-latest/Windows_Server-2025-English-Full-Base';
 
+/**
+ * A hands-off campaign, written by scripts/campaign.py. Both hosts read it at boot and
+ * run their queues to completion without an operator: Debian runs primitives then
+ * composites under systemd; Windows runs the five composite profiles (single-host
+ * controller) then primitives. Evidence is written to `bucket` under `prefix`, a
+ * permanent archive that outlives this disposable stack.
+ */
+export interface CampaignSpec {
+  readonly id: string;
+  readonly bucket: string;
+  readonly prefix: string;
+  readonly region: string;
+  readonly repetitions: number;
+  readonly seed: number;
+  readonly stop_when_done: boolean;
+  readonly linux: { readonly key: string; readonly sha256: string };
+  readonly windows: { readonly key: string; readonly sha256: string };
+}
+
+export function readCampaign(file: string): CampaignSpec {
+  const spec = JSON.parse(fs.readFileSync(file, 'utf8')) as CampaignSpec;
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(spec.id ?? '')) throw new Error('Campaign id must be 8-64 letters, digits or hyphens');
+  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(spec.bucket ?? '')) throw new Error('Campaign archive bucket name is invalid');
+  if (spec.prefix !== `campaigns/${spec.id}`) throw new Error('Campaign prefix must be campaigns/<id>');
+  if (!Number.isInteger(spec.repetitions) || spec.repetitions < 1) throw new Error('Campaign repetitions must be a positive integer');
+  if (!Number.isInteger(spec.seed)) throw new Error('Campaign seed must be an integer');
+  for (const os of ['linux', 'windows'] as const) {
+    const bundle = spec[os];
+    if (!bundle || !bundle.key?.startsWith(spec.prefix + '/inputs/') || !/^[a-f0-9]{64}$/.test(bundle.sha256 ?? '')) {
+      throw new Error(`Campaign ${os} bundle must live under ${spec.prefix}/inputs/ with a SHA-256`);
+    }
+  }
+  return spec;
+}
+
 export interface LabEnvironmentStackProps extends cdk.StackProps {
   /** EC2 instance type for both hosts. Default: c7i.xlarge (4 vCPU / 8 GiB). */
   readonly instanceType?: string;
@@ -85,6 +121,8 @@ export interface LabEnvironmentStackProps extends cdk.StackProps {
   /** Regional Windows AMI for repeating a qualified driver and OS combination. */
   readonly windowsAmiId?: string;
   readonly availabilityZones?: string[];
+  /** Hands-off campaign (see CampaignSpec); requires the single-host Windows campaign. */
+  readonly campaign?: CampaignSpec;
 }
 
 /**
@@ -113,6 +151,9 @@ export class LabEnvironmentStack extends cdk.Stack {
     // IMDSv2 templates are added during synthesis; use CDK's stack-unique names.
     this.node.setContext('@aws-cdk/aws-ec2:uniqueImdsv2TemplateName', true);
 
+    if (props.campaign && (!props.singleHostCampaign || props.linuxOnly || props.windowsOnly)) {
+      throw new Error('A campaign runs on one Debian host and the single-host Windows campaign');
+    }
     if (props.keepassTargetFixture && !props.windowsQualificationOnly) throw new Error('keepassTargetFixture requires windowsQualificationOnly');
     if (props.windowsMarkerDiagnostic && !(props.windowsQualificationOnly && props.qualificationPayload)) {
       throw new Error('windowsMarkerDiagnostic requires a Windows qualification payload');
@@ -148,8 +189,11 @@ export class LabEnvironmentStack extends cdk.Stack {
         throw new Error('windowsQualificationRuntime requires one Windows qualification host and a payload');
       }
     }
+    const campaign = props.campaign;
     const instanceType = props.instanceType ?? 'c7i.xlarge';
-    const diskGiB = props.diskGiB ?? 150;
+    // A campaign keeps one block of disposable Windows program stages and every Linux
+    // attempt until it is archived; 300 GiB leaves ample room for 200 repetitions.
+    const diskGiB = props.diskGiB ?? (campaign ? 300 : 150);
 
     cdk.Tags.of(this).add('Project', 'telemetry-lab');
     cdk.Tags.of(this).add('Component', 'lab-environment');
@@ -270,11 +314,14 @@ export class LabEnvironmentStack extends cdk.Stack {
       // fetched at its latest tag and extracted under /opt/lab so a fresh host is
       // experiment-ready. The tarball is kept for hashing; inventory.sh derives the
       // version from the extracted directory name and records path + SHA-256.
+      // A campaign stages its own frozen bundle instead of the latest published release.
       'mkdir -p /opt/lab',
-      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://api.github.com/repos/bluesentinelsec/telemetry-lab/releases/latest -o /opt/lab/release.json',
-      'TL_URL=$(grep browser_download_url /opt/lab/release.json | grep linux.tar.gz | cut -d\'"\' -f4)',
-      'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /opt/lab/telemetry-lab.tar.gz "$TL_URL"',
-      'tar -xzf /opt/lab/telemetry-lab.tar.gz -C /opt/lab',
+      ...(campaign ? [] : [
+        'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://api.github.com/repos/bluesentinelsec/telemetry-lab/releases/latest -o /opt/lab/release.json',
+        'TL_URL=$(grep browser_download_url /opt/lab/release.json | grep linux.tar.gz | cut -d\'"\' -f4)',
+        'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /opt/lab/telemetry-lab.tar.gz "$TL_URL"',
+        'tar -xzf /opt/lab/telemetry-lab.tar.gz -C /opt/lab',
+      ]),
       // --- Container detonation runtime: Docker + constant substrate base image ---
       // ttp_composites detonate in a container (Falco's native deployment). The
       // daemon is standard/rootful (representative; rootless slirp4netns would
@@ -312,6 +359,37 @@ export class LabEnvironmentStack extends cdk.Stack {
     const qualificationPayload = props.qualificationPayload
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
+    // Host-side queue scripts and the archive the campaign writes to.
+    // One kit per campaign: the queue scripts, the Windows inventory script and the
+    // campaign description, so each host's user data only downloads and starts it.
+    let campaignKit: assets.Asset | undefined;
+    if (campaign) {
+      const kitDir = fs.mkdtempSync(path.join(os.tmpdir(), 'telemetry-lab-campaign-'));
+      const source = path.join(__dirname, '../scripts/campaign');
+      for (const name of fs.readdirSync(source).filter(n => !n.startsWith('.') && n !== '__pycache__' && !n.endsWith('.pyc'))) {
+        fs.copyFileSync(path.join(source, name), path.join(kitDir, name));
+      }
+      fs.copyFileSync(path.join(__dirname, '../scripts/inventory-windows.ps1'), path.join(kitDir, 'inventory-windows.ps1'));
+      fs.writeFileSync(path.join(kitDir, 'campaign.json'), JSON.stringify(campaign, null, 2) + '\n');
+      campaignKit = new assets.Asset(this, 'CampaignKit', {path: kitDir});
+    }
+    const archive = campaign ? s3.Bucket.fromBucketName(this, 'CampaignArchive', campaign.bucket) : undefined;
+    if (campaign && campaignKit) {
+      // Install and start the queue as the last provisioning step. The unit orders itself
+      // after cloud-final, so it begins once this user data has finished.
+      const kit = '/usr/local/lib/telemetry-lab-campaign';
+      debianUserData.addCommands(
+        `mkdir -p /etc/telemetry-lab ${kit}`,
+        `aws s3 cp --region ${this.region} s3://${campaignKit.s3BucketName}/${campaignKit.s3ObjectKey} /tmp/campaign-kit.zip --only-show-errors`,
+        `python3 -m zipfile -e /tmp/campaign-kit.zip ${kit}`,
+        `install -m 0644 ${kit}/campaign.json /etc/telemetry-lab/campaign.json`,
+        `chmod 0755 ${kit}/linux-host.sh`,
+        `install -m 0644 ${kit}/telemetry-lab-campaign.service /etc/systemd/system/telemetry-lab-campaign.service`,
+        'systemctl daemon-reload',
+        'systemctl enable telemetry-lab-campaign.service',
+        'systemctl start --no-block telemetry-lab-campaign.service',
+      );
+    }
 
     // Shared private subnets already have NAT access to S3. The owning stack owns its routes.
     if (qualificationPayload && !props.networkStack) {
@@ -377,6 +455,7 @@ export class LabEnvironmentStack extends cdk.Stack {
       const windowsCommands: string[] = [];
       let systemVersionQuery: string | undefined;
       let serialAdmin: string | undefined;
+      let campaignPrimitives: string | undefined;
       const stageScript = (relativePath: string) => {
         const name = path.basename(relativePath);
         const content = gzipSync(fs.readFileSync(path.join(__dirname, '../scripts', relativePath))).toString('base64');
@@ -431,11 +510,22 @@ export class LabEnvironmentStack extends cdk.Stack {
             new cdk.CfnOutput(this, 'WindowsStudyId', {value: studyId});
             const controller = 'C:\\Program Files\\TelemetryLabStudy\\run-single-host-study.ps1';
             const refresh = `Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${controller}' -ErrorAction Stop | Out-Null`;
-            const runner = `& '${controller}' -StudyId '${studyId}' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${dataBucket.bucketName}' -Region '${this.region}'`;
+            // A campaign writes composite evidence straight into its permanent archive.
+            const resultsBucket = campaign ? campaign.bucket : dataBucket.bucketName;
+            const keyPrefix = campaign ? ` -KeyPrefix '${campaign.prefix}/windows/composites/'` : '';
+            const runner = `& '${controller}' -StudyId '${studyId}' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${resultsBucket}' -Region '${this.region}'${keyPrefix}`;
             serialAdmin = ["$ErrorActionPreference = 'Stop'",
               "New-Item -Force -ItemType Directory 'C:\\Program Files\\TelemetryLabStudy' | Out-Null", refresh, "Start-Service AmazonSSMAgent -ErrorAction Continue",
               "& 'C:\\lab\\install-local-address.ps1'", runner + ' -Phase admin'].join('\n');
             systemVersionQuery = runner + ' -Phase version';
+            if (campaign && campaignKit) {
+              const kit = 'C:\\Program Files\\TelemetryLabStudy\\campaign';
+              campaignPrimitives = ["$ErrorActionPreference = 'Stop'",
+                `New-Item -Force -ItemType Directory '${kit}' | Out-Null`,
+                `Read-S3Object -BucketName '${campaignKit.s3BucketName}' -Key '${campaignKit.s3ObjectKey}' -Region '${this.region}' -File '${kit}\\kit.zip' | Out-Null`,
+                `Expand-Archive -Force '${kit}\\kit.zip' '${kit}'`,
+                `& '${kit}\\windows-primitives.ps1' -Config '${kit}\\campaign.json' -StudyId '${studyId}'`].join('\n');
+            }
           } else {
             const runtime = assignedRuntime;
             const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';
@@ -528,6 +618,8 @@ export class LabEnvironmentStack extends cdk.Stack {
           {frequency: 'once', type: 'powershell', runAs: 'admin', content: windowsCommands.join('\n')},
           ...(serialAdmin ? [{frequency: 'always', type: 'powershell', runAs: 'admin', content: serialAdmin}] : []),
           {frequency: serialAdmin ? 'always' : 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery},
+          // The campaign tail waits for both composite phases, then runs the primitives.
+          ...(campaignPrimitives ? [{frequency: 'always', type: 'powershell', runAs: 'localSystem', content: campaignPrimitives}] : []),
         ]}],
       })) : defaultUserData;
       const windows = new ec2.Instance(this, 'WindowsHost', {
@@ -563,9 +655,16 @@ export class LabEnvironmentStack extends cdk.Stack {
       );
       // Both hosts move release bundles and telemetry through the data bucket.
       dataBucket.grantReadWrite(host.role);
+      // Campaign hosts read their frozen inputs and write evidence only under the campaign prefix.
+      if (archive && campaign) archive.grantReadWrite(host.role, `${campaign.prefix}/*`);
+      if (campaignKit) campaignKit.grantRead(host.role);
     }
 
     new cdk.CfnOutput(this, 'Region', { value: this.region });
     new cdk.CfnOutput(this, 'DataBucketName', { value: dataBucket.bucketName });
+    if (campaign) {
+      new cdk.CfnOutput(this, 'CampaignId', { value: campaign.id });
+      new cdk.CfnOutput(this, 'CampaignArchiveUri', { value: `s3://${campaign.bucket}/${campaign.prefix}/` });
+    }
   }
 }

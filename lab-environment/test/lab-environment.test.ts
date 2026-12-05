@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { LabEnvironmentStack } from '../lib/lab-environment-stack';
+import * as os from 'os';
+import { CampaignSpec, LabEnvironmentStack, readCampaign } from '../lib/lab-environment-stack';
 
 function synth() {
   const app = new cdk.App();
@@ -353,4 +354,65 @@ test('additional private study hosts can reuse a CDK lab network', () => {
   expect(() => new LabEnvironmentStack(new cdk.App(), 'InvalidStudy', {
     env, networkStack: 'StudyNetwork',
   })).toThrow('networkStack requires private NAT egress');
+});
+
+describe('hands-off campaign', () => {
+  const spec: CampaignSpec = {
+    id: '20261205T120000Z-abc12345', bucket: 'telemetry-lab-archive-123456789012-us-west-2',
+    prefix: 'campaigns/20261205T120000Z-abc12345', region: 'us-west-2', repetitions: 200, seed: 20261205,
+    stop_when_done: true,
+    linux: {key: 'campaigns/20261205T120000Z-abc12345/inputs/linux.tar.gz', sha256: 'a'.repeat(64)},
+    windows: {key: 'campaigns/20261205T120000Z-abc12345/inputs/windows.zip', sha256: 'b'.repeat(64)},
+  };
+  const options = {env: {account: '123456789012', region: 'us-west-2'}, windowsQualificationOnly: true,
+    singleHostCampaign: true, uncommonPortFixture: true, natEgress: true,
+    qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'), campaign: spec};
+  const userData = (template: Template, name: string) => {
+    const [host] = Object.entries(template.findResources('AWS::EC2::Instance')).filter(([id]) => id.startsWith(name)).map(([, r]) => r);
+    return JSON.stringify(host.Properties.UserData);
+  };
+
+  test('both hosts queue the whole matrix without an operator and archive under the campaign prefix', () => {
+    const template = Template.fromStack(new LabEnvironmentStack(new cdk.App(), 'Campaign', options));
+    const linux = userData(template, 'DebianHost');
+    expect(linux).toContain('telemetry-lab-campaign.service');
+    expect(linux).toContain('systemctl start --no-block telemetry-lab-campaign.service');
+    expect(linux).toContain('/etc/telemetry-lab/campaign.json');
+    // A campaign measures its frozen bundle, never whatever release is latest at boot.
+    expect(linux).not.toContain('releases/latest');
+    const windows = userData(template, 'WindowsHost');
+    expect(windows).toContain(`-KeyPrefix '${spec.prefix}/windows/composites/'`);
+    expect(windows).toContain(`-Bucket '${spec.bucket}'`);
+    expect(windows).toContain('windows-primitives.ps1');
+    const ec2Launch = JSON.parse(JSON.parse(windows)['Fn::Base64']);
+    const inputs = ec2Launch.tasks[0].inputs;
+    expect(inputs.map((i: {runAs: string}) => i.runAs)).toEqual(['admin', 'admin', 'localSystem', 'localSystem']);
+    expect(inputs[3].frequency).toBe('always');
+    expect(inputs[3].content).toContain('windows-primitives.ps1');
+    template.hasOutput('CampaignId', {Value: spec.id});
+    const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+    expect(policies).toContain(`:s3:::${spec.bucket}/${spec.prefix}/*`);
+    for (const instance of Object.values(template.findResources('AWS::EC2::Instance'))) {
+      expect(instance.Properties.BlockDeviceMappings[0].Ebs.VolumeSize).toBe(300);
+      const data = instance.Properties.UserData['Fn::Base64'];
+      const body = typeof data === 'string' ? data :
+        data['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
+      expect(Buffer.byteLength(body)).toBeLessThanOrEqual(16384);
+    }
+  });
+
+  test('the campaign requires the paired single-host study and a well-formed description', () => {
+    expect(() => new LabEnvironmentStack(new cdk.App(), 'NoSerial', {...options, singleHostCampaign: false}))
+      .toThrow('single-host Windows campaign');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'campaign-'));
+    const write = (value: object) => {
+      const file = path.join(dir, 'campaign.json');
+      fs.writeFileSync(file, JSON.stringify(value));
+      return file;
+    };
+    expect(readCampaign(write(spec)).id).toBe(spec.id);
+    expect(() => readCampaign(write({...spec, prefix: 'elsewhere'}))).toThrow('campaigns/<id>');
+    expect(() => readCampaign(write({...spec, repetitions: 0}))).toThrow('positive integer');
+    expect(() => readCampaign(write({...spec, linux: {key: 'other/linux.tar.gz', sha256: 'a'.repeat(64)}}))).toThrow('linux bundle');
+  });
 });

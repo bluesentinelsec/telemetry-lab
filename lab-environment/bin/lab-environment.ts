@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import 'source-map-support/register';
 import * as cdk from 'aws-cdk-lib';
-import { LabEnvironmentStack } from '../lib/lab-environment-stack';
+import { LabEnvironmentStack, readCampaign } from '../lib/lab-environment-stack';
 
 const app = new cdk.App();
 
@@ -17,6 +17,8 @@ const account = process.env.CDK_DEFAULT_ACCOUNT;
 
 const instanceType = app.node.tryGetContext('instanceType');
 const diskGiBContext = app.node.tryGetContext('diskGiB');
+// Hands-off campaign description written by scripts/campaign.py.
+const campaignFile = app.node.tryGetContext('campaignFile');
 
 new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironmentStack', {
   singleHostCampaign: String(app.node.tryGetContext('singleHostCampaign')) === 'true',
@@ -43,5 +45,6 @@ new LabEnvironmentStack(app, app.node.tryGetContext('stackName') ?? 'LabEnvironm
   windowsAmiId: app.node.tryGetContext('windowsAmiId'),
   availabilityZones: app.node.tryGetContext('availabilityZones')?.split(','),
   diskGiB: diskGiBContext !== undefined ? Number(diskGiBContext) : undefined,
+  campaign: campaignFile ? readCampaign(campaignFile) : undefined,
   description: 'Telemetry lab: Debian 13 + Windows Server 2025 hosts (disposable)',
 });

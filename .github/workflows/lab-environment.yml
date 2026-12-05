@@ -46,3 +46,19 @@ jobs:
 
       - name: Check local Process Access pilot attribution
         run: python3 -m unittest discover -s scripts/process-access-120
+
+      - name: Check the hands-off campaign controller and host queues
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_campaign.py' -v
+          bash -n scripts/campaign/linux-host.sh
+
+      - name: Parse the Windows campaign scripts
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in 'scripts/campaign/windows-primitives.ps1', 'scripts/run-single-host-study.ps1') {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors)
+            if ($errors) { $errors; $bad = 1 } else { "$f parses" }
+          }
+          exit $bad

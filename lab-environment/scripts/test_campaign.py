@@ -1,0 +1,131 @@
+"""Unit tests for the hands-off campaign controller and the host status helper."""
+import json
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / 'campaign'))
+import campaign  # noqa: E402
+import campaign_status  # noqa: E402
+
+
+def write_cohort(root, cohort, planned, attempts, accepted, summary=None, done=False):
+    out = root / 'evidence' / cohort
+    out.mkdir(parents=True)
+    plan = dict(max_retries=8, retry_delay=0, round_delay=60, attempts_per_round=3, planned_runs=planned,
+                batch_size=1, slots=[dict(run_id=f'run-{i:07d}') for i in range(1, planned + 1)])
+    (out / 'plan.json').write_text(json.dumps(plan, indent=2))
+    (out / 'attempts.jsonl').write_text(''.join('{}\n' for _ in range(attempts)))
+    (out / 'accepted.jsonl').write_text(''.join('{}\n' for _ in range(accepted)))
+    if summary:
+        (out / 'summary.json').write_text(json.dumps(summary))
+    (root / 'state').mkdir(exist_ok=True)
+    if done:
+        (root / 'state' / f'{cohort}.done').touch()
+
+
+class PlanningTests(unittest.TestCase):
+    def test_campaign_id_matches_the_cdk_contract(self):
+        cid = campaign.campaign_id('v0.4.0')
+        self.assertRegex(cid, r'^\d{8}T\d{6}Z-v0-4-0$')
+        self.assertRegex(cid, r'^[A-Za-z0-9-]{8,64}$')
+        self.assertRegex(campaign.campaign_id('/tmp/some dir/' + 'x' * 80), r'^[A-Za-z0-9-]{8,64}$')
+
+    def test_expected_counts_cover_every_case_build_mode_and_repetition(self):
+        linux = dict(primitives=['p'] * 13, configs=['c'] * 8, composites=['k'] * 67, composite_configs=['c'] * 8)
+        windows = dict(primitives=['p'] * 12, configs=['c'] * 6)
+        profiles = [dict(profile='standard', cases=['s'] * 50), dict(profile='network', cases=['n'] * 3),
+                    dict(profile='version', cases=['v']), dict(profile='blocking', cases=['b']),
+                    dict(profile='local', cases=['l'])]
+        counts = campaign.expected_counts(linux, windows, profiles, 200)
+        # Linux composites: 67 cases x active/control + one negative control, per build.
+        self.assertEqual(counts['linux'], {'primitives': 13 * 8 * 200, 'composites': (67 * 2 + 1) * 8 * 200})
+        self.assertEqual(counts['windows'], {'composites': 56 * 2 * 8 * 200, 'primitives': 12 * 6 * 200})
+        one = campaign.expected_counts(linux, windows, profiles, 1)
+        self.assertEqual(sum(one['linux'].values()) + sum(one['windows'].values()), 104 + 1080 + 896 + 72)
+
+    def test_deploy_context_selects_the_paired_single_host_campaign(self):
+        context = campaign.cdk_context('Stack', 'us-west-2', Path('/x/campaign.json'), Path('/x/single-host.zip'), 'ami-1')
+        self.assertEqual(context['campaignFile'], '/x/campaign.json')
+        self.assertEqual(context['qualificationPayload'], '/x/single-host.zip')
+        for key in ('singleHostCampaign', 'windowsQualificationOnly', 'uncommonPortFixture', 'natEgress'):
+            self.assertEqual(context[key], 'true')
+        self.assertEqual(context['windowsAmiId'], 'ami-1')
+        self.assertNotIn('debianAmiId', context)
+        self.assertNotIn('diskGiB', context)
+
+
+class StatusTests(unittest.TestCase):
+    def test_running_cohort_counts_ledgers_without_loading_the_plan(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_cohort(root, 'primitives', 104, attempts=60, accepted=57)
+            report = campaign_status.build('linux', root, 'primitives', ['primitives', 'composites'])
+            row = report['cohorts']['primitives']
+            self.assertEqual((row['state'], row['planned'], row['accepted'], row['suspect']), ('running', 104, 57, 3))
+            self.assertEqual(report['cohorts']['composites']['state'], 'pending')
+            self.assertFalse(report['complete'])
+
+    def test_finished_cohorts_report_the_runner_summary(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            complete = dict(accepted=104, total_attempts=106, suspect=2, unresolved=[], complete=True, aborted=None, retries=2)
+            partial = dict(accepted=1079, total_attempts=1100, suspect=21, unresolved=[{}], complete=False, aborted=None, retries=20)
+            write_cohort(root, 'primitives', 104, 106, 104, complete, done=True)
+            write_cohort(root, 'composites', 1080, 1100, 1079, partial, done=True)
+            report = campaign_status.build('linux', root, 'done', ['primitives', 'composites'])
+            self.assertEqual(report['cohorts']['primitives']['state'], 'complete')
+            self.assertEqual(report['cohorts']['composites']['state'], 'incomplete')
+            self.assertEqual(report['cohorts']['composites']['unresolved'], 1)
+            self.assertFalse(report['complete'])
+
+    def test_windows_composite_receipts_gate_completion(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            summary = dict(accepted=72, total_attempts=72, suspect=0, unresolved=[], complete=True, aborted=None, retries=0)
+            write_cohort(root, 'primitives', 72, 72, 72, summary, done=True)
+            extra = root / 'extra.json'
+            extra.write_text('﻿' + json.dumps({'extra_complete': False, 'composites': {'generation': 1}}), encoding='utf-8')
+            report = campaign_status.build('windows', root, 'done', ['primitives'], extra)
+            self.assertTrue(report['cohorts']['primitives']['complete'])
+            self.assertFalse(report['complete'])
+            extra.write_text(json.dumps({'extra_complete': True}))
+            self.assertTrue(campaign_status.build('windows', root, 'done', ['primitives'], extra)['complete'])
+
+    def test_controller_table_reads_both_hosts(self):
+        report = dict(expected={'linux': {'primitives': 104, 'composites': 1080}, 'windows': {'composites': 896, 'primitives': 72}},
+                      hosts={'linux': {'status': {'cohorts': {'primitives': {'state': 'complete', 'accepted': 104}}}},
+                             'windows': {'status': None, 'composites': {'accepted': 100, 'by_profile': {'standard': 100},
+                                                                        'receipts': {}}}})
+        rows = campaign.cohort_rows(report)
+        self.assertEqual([(r[0], r[1]) for r in rows], [('linux', 'primitives'), ('linux', 'composites'),
+                                                       ('windows', 'composites'), ('windows', 'primitives')])
+        self.assertEqual(rows[0][2:4], (104, 104))
+        self.assertIn('standard 100', rows[2][4])
+
+
+class HostScriptTests(unittest.TestCase):
+    def test_linux_queue_is_valid_bash_and_never_skips_the_archive(self):
+        script = HERE / 'campaign' / 'linux-host.sh'
+        subprocess.run(['bash', '-n', str(script)], check=True)
+        text = script.read_text()
+        # Primitives run before the composite collector replaces the boot-time Falco service.
+        self.assertLess(text.index('run_cohort primitives'), text.index('setup_detector\n'))
+        self.assertLess(text.index('setup_detector\n'), text.index('run_cohort composites'))
+        self.assertIn('--resume', text)
+        self.assertIn('upload_verified "$cohort.tgz"', text)
+
+    def test_windows_controller_routes_every_object_through_the_key_prefix(self):
+        text = (HERE / 'run-single-host-study.ps1').read_text()
+        self.assertIn('$prefix = "${KeyPrefix}studies/$StudyId"', text)
+        self.assertIn('KeyPrefix=$KeyPrefix', text)
+        self.assertEqual(len(re.findall(r'Clear-CompletedStages "\$root/stage-cleanup.jsonl"', text)), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

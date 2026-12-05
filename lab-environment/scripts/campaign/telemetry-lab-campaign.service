@@ -1,0 +1,20 @@
+[Unit]
+Description=telemetry-lab hands-off campaign queue
+# Wait for first-boot provisioning (Falco, Docker, tools) before staging.
+After=cloud-final.service docker.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# Toolchains used by the collector build expect a home directory.
+Environment=HOME=/root
+ExecStart=/usr/local/lib/telemetry-lab-campaign/linux-host.sh
+Restart=on-failure
+RestartSec=120
+TimeoutStopSec=300
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

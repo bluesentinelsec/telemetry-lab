@@ -6,6 +6,8 @@ param([Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetBucket,
       [Parameter(Mandatory,ParameterSetName='Campaign')][string]$Region,
       [Parameter(Mandatory,ParameterSetName='Campaign')][ValidatePattern('^[a-f0-9]{24}$')][string]$StudyId,
       [Parameter(Mandatory,ParameterSetName='Campaign')][ValidateSet('admin','version')][string]$Phase,
+      # Optional key prefix (for example a campaign archive folder ending in '/') for all study objects.
+      [Parameter(ParameterSetName='Campaign')][ValidatePattern('^$|^[A-Za-z0-9._/-]+/$')][string]$KeyPrefix = '',
       [Parameter(Mandatory,ParameterSetName='Scheduled')][switch]$RunAdminRequest)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -18,10 +20,11 @@ if ($RunAdminRequest) {
     $Bucket = $request.Bucket
     $Region = $request.Region
     $StudyId = $request.StudyId
+    $KeyPrefix = [string]$request.KeyPrefix
     $Phase = 'admin'
 }
 $root = "C:\lab\s-$StudyId"
-$prefix = "studies/$StudyId"
+$prefix = "${KeyPrefix}studies/$StudyId"
 [void][IO.Directory]::CreateDirectory($root)
 $epochPath = "$root/generation.txt"
 if (!(Test-Path $epochPath)) {'1' | Set-Content $epochPath}
@@ -60,7 +63,7 @@ if ($Phase -eq 'admin' -and !$RunAdminRequest) {
             @($registered.Actions).Count -ne 1 -or $registered.Actions[0].Execute -ne $exe -or
             $registered.Actions[0].Arguments -ne $arguments) {throw 'Unexpected administrator task definition'}
         if ($registered.State -in 'Running','Queued') {throw 'The administrator task is already running'}
-        @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId} |
+        @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId; KeyPrefix=$KeyPrefix} |
             ConvertTo-Json | Set-Content "$requestPath.tmp" -Encoding UTF8
         Move-Item -Force -LiteralPath "$requestPath.tmp" -Destination $requestPath
         Start-ScheduledTask -TaskName $task
@@ -84,6 +87,18 @@ if ($Phase -eq 'admin' -and !$RunAdminRequest) {
         Write-S3Object @publish -Key $key -File $terminal | Out-Null
     }
     return
+}
+# Each capture copies its build into a disposable C:\Temp\TelemetryLab-* stage that outlives the
+# capture for asynchronous Sysmon processing. Once a block has exported and checkpointed (or
+# recorded its failure), no measurement uses those stages; remove them so 200 repetitions of
+# all eight builds fit on one volume. Undeletable files are logged and retried after the next block.
+function Clear-CompletedStages([string]$Log) {
+    foreach ($dir in @(Get-ChildItem -LiteralPath 'C:\Temp' -Directory -Filter 'TelemetryLab-*' -ErrorAction SilentlyContinue)) {
+        $row = @{path=$dir.FullName; time=(Get-Date).ToUniversalTime().ToString('o'); removed=$true; error=$null}
+        try {Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction Stop}
+        catch {$row.removed = $false; $row.error = $_.Exception.Message}
+        Add-Content -LiteralPath $Log -Value ($row | ConvertTo-Json -Compress) -Encoding UTF8
+    }
 }
 $mutex = [Threading.Mutex]::new($false, 'Global\TelemetryLabExperiment')
 try {$owned = $mutex.WaitOne(0)} catch [Threading.AbandonedMutexException] {$owned = $true}
@@ -199,12 +214,14 @@ try {
                     Write-S3Object @publish -Key "$prefix/campaign/blocks/$name/$runtime/$first.json" -File "$checkpoint.tmp" | Out-Null
                     Move-Item -LiteralPath "$checkpoint.tmp" -Destination $checkpoint
                     $accepted += $n
+                    Clear-CompletedStages "$root/stage-cleanup.jsonl"
                 } catch {
                     $reason = @{profile=$name; runtime=$runtime; first=$first; error=$_.Exception.Message}
                     $failed += $reason
                     [void][IO.Directory]::CreateDirectory($work)
                     $reason | ConvertTo-Json | Set-Content "$failure.tmp"
                     Move-Item -LiteralPath "$failure.tmp" -Destination $failure
+                    Clear-CompletedStages "$root/stage-cleanup.jsonl"
                 }
             }
         }
