@@ -8,8 +8,6 @@ name: Build Composites
 # an artifact named composite-<config>, consumed by the release workflow.
 
 on:
-  # Rebuild on demand (on main) when release inputs have aged out of artifact retention.
-  workflow_dispatch:
   push:
     branches: [main]
     paths:
