@@ -1,0 +1,11 @@
+# Lab configuration: site-policy values that the stock ruleset leaves empty and expects
+# each deployment to set. Loaded after the stock rules and the enablement profile. Rule
+# conditions are unchanged; only these documented site lists are given values.
+
+# Network Connection outside Local Subnet: namespaces whose pods may reach only the
+# local subnet. The namespace_external_connect case runs in a container labelled
+# io.kubernetes.pod.namespace=telemetry-lab, as a Kubernetes runtime labels a pod.
+- list: namespace_scope_network_only_subnet
+  items: [telemetry-lab]
+  override:
+    items: replace

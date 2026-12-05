@@ -112,3 +112,31 @@ Analyze victim-application cases as emulation of that application's role.
 `java_class_download` matches only when the runtime receives with `recvfrom`; a
 runtime whose socket reads use `read` emits no matching event. As with the Go
 `reverse_shell`, such a miss is a measured outcome.
+
+## Census phase 2: lab configuration
+
+Four rules presume site configuration that a test container does not have by default.
+The lab supplies it; the measured program only performs the behavior. Rule conditions
+are unchanged.
+
+- **Site lists** live in [lab-configuration.yaml](lab-configuration.yaml), loaded after
+  the stock rules and the enablement profile. They give values only to lists the stock
+  ruleset leaves empty for each deployment to set.
+- **Kernel objects** are made on the host by `host_fixture` in `run.py` before the
+  container exists, and undone after the journal is read. Each is recorded in the
+  execution's `host-fixture.json`.
+
+| Case | Operation and fixed inputs | Lab configuration | Required outcome |
+| --- | --- | --- | --- |
+| kernel_module_load | Read `/opt/lab-kmod/ts_kmp.ko` into memory; load it with libc `init_module` | `CAP_SYS_MODULE`; the running kernel's in-tree module, decompressed, mounted read-only; unloaded after capture | `/sys/module/ts_kmp` exists |
+| block_device_read | Open `/dev/vdb` for reading | Read-only loop device over a 1 MiB fixture image, passed as `/dev/vdb` | Exact payload at offset 0 |
+| k8s_api_contact | Connect to `$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT` | Pod service environment `198.18.0.6:443`; the detector host resolves `kubernetes.default.svc.cluster.local` to that dedicated address | Exact payload received |
+| namespace_external_connect | Connect to `198.18.0.1:4445` | Container labelled `io.kubernetes.pod.namespace=telemetry-lab`; that namespace is listed in `namespace_scope_network_only_subnet` | Exact payload received |
+
+`init_module` is the libc function: glibc and musl export it without a header
+declaration, so the C, C++ and Rust programs declare it themselves. Go uses
+`x/sys/unix.InitModule`. None of them issues the system call directly.
+
+**Fixture peers.** Network peers run in a separate container joined to the measured
+container's network namespace, so their events are not attributed to the measured
+program. They are kept in `peer-alerts.json`.

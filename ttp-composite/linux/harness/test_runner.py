@@ -118,7 +118,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertLessEqual(peers,{c['id'] for c in validate()['cases']})
 
     def test_snapshot_and_mapping_integrity(self):
-        self.assertEqual(len(validate()['cases']),80)
+        self.assertEqual(len(validate()['cases']),84)
 
 
 if __name__=='__main__':

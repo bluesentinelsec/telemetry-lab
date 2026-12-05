@@ -25,6 +25,7 @@ systemd-run --unit=falco-coverage --collect "$FALCO_BIN" \
   -r "$HERE/rules/falco-incubating_rules.yaml" \
   -r "$HERE/rules/falco-sandbox_rules.yaml" \
   -r "$HERE/enablement.yaml" \
+  -r "$HERE/lab-configuration.yaml" \
   -o engine.kind=modern_ebpf -o rule_matching=all -o json_output=true \
   -o priority=debug -o buffered_outputs=false -o watch_config_files=false \
   -o stdout_output.enabled=true -o syslog_output.enabled=false \

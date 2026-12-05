@@ -10,7 +10,7 @@ SHELL_COMMAND=b'printf \'SHELL_%s\' OK; read ack; test "$ack" = ACK; exit\n'
 
 def handle_peer(conn, mode, directory):
     conn.settimeout(5)
-    if mode=='send':
+    if mode in ('send','k8s'):
         conn.sendall(PAYLOAD)
         return True
     if mode=='class':
@@ -54,10 +54,13 @@ def main():
     if mode=='http':
         http.server.HTTPServer(('198.18.0.1',18080),Handler).serve_forever()
         return
-    port={'send':4445,'netcat':4444,'shell':4446,'echo':4447,'class':4448}[mode]
+    port={'send':4445,'netcat':4444,'shell':4446,'echo':4447,'class':4448,'k8s':443}[mode]
+    # The API-server stand-in has its own address: the detector host maps the cluster
+    # name to it, so connections to the shared fixture address never match that name.
+    host='198.18.0.6' if mode=='k8s' else '198.18.0.1'
     with socket.socket() as server:
         server.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-        server.bind(('198.18.0.1',port));server.listen(8)
+        server.bind((host,port));server.listen(8)
         while True:
             conn,_=server.accept()
             with conn:handle_peer(conn,mode,Path('/tmp/lab'))
