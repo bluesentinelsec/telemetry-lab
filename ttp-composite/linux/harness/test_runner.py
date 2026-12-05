@@ -100,6 +100,14 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual([a['rule'] for a in json.loads((dest/'peer-alerts.json').read_text())],[target])
             self.assertEqual(sorted(removed),[measured,peer])
 
+    def test_peer_witness_file_is_shared_with_both_containers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)
+            measured=collector.container_options({'id':'netcat_exec'},out)
+            self.assertIn(f'type=bind,src={out.resolve()/"peer-received"},dst=/tmp/lab/received',measured)
+            self.assertEqual(collector.peer_witness({'id':'network_tool'},out),[])
+            self.assertLessEqual(collector.PEER_WITNESS_CASES,collector.PEER_CASES)
+
     def test_every_peer_case_has_a_network_peer(self):
         import ast
         tree=ast.parse((Path(__file__).parent/'fixtures/peer.py').read_text())

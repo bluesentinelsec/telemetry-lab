@@ -122,6 +122,7 @@ def container_options(case, output):
     if case['id'] in STAGED_CASES:
         # Runtime-renamed copies live on a private tmpfs, not in the image's upper layer.
         options += ['--tmpfs', '/opt/lab-victim:rw,exec,nosuid,size=64m']
+    options += peer_witness(case, output)
     if case['id'] == 'host_path_read':
         host_fixture = output.resolve() / 'host-fixture'
         host_fixture.write_text('telemetry-lab-fixture\n')
@@ -156,6 +157,19 @@ PEER_CASES = {'proxy_environment', 'ingress_copy', 'web_child', 'network_tool', 
               'npm_network_tool', 'netcat_exec', 'web_reverse_shell', 'interpreter_outbound',
               'java_class_download', 'remote_copy', 'ssh_nonstandard'}
 
+# Where the peer is the only witness of the remote outcome (the command run by ncat --exec,
+# the reverse shell's output), it records that outcome in /tmp/lab/received. That one file
+# is shared with the measured container, which verifies it; a copy stays in the evidence.
+PEER_WITNESS_CASES = {'netcat_exec', 'web_reverse_shell'}
+
+def peer_witness(case, output):
+    if case['id'] not in PEER_WITNESS_CASES:
+        return []
+    witness = output.resolve() / 'peer-received'
+    if not witness.exists():
+        witness.write_bytes(b'')
+    return ['--mount', f'type=bind,src={witness},dst=/tmp/lab/received']
+
 def prepare_peer(cid, peer, case):
     command(['docker', 'exec', peer, 'python3', '/opt/lab-fixtures/peer.py', case['id']])
     if case['id'] == 'ssh_nonstandard':
@@ -183,7 +197,7 @@ def execute(case, config, output, image, functional_only=False):
         prepare_container(cid, config, case)
         if case['id'] in PEER_CASES:
             peer = command(['docker', 'run', '-d', '--name', name + '-peer', '--network', 'container:' + cid,
-                            '--label', 'telemetry-lab.role=fixture-peer', image])
+                            '--label', 'telemetry-lab.role=fixture-peer', *peer_witness(case, output), image])
             prepare_peer(cid, peer, case)
         # Flush preparation events. The namespace fixture remains idle where needed.
         time.sleep(2 if not functional_only else 0)
