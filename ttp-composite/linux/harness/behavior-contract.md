@@ -140,3 +140,41 @@ declaration, so the C, C++ and Rust programs declare it themselves. Go uses
 **Fixture peers.** Network peers run in a separate container joined to the measured
 container's network namespace, so their events are not attributed to the measured
 program. They are kept in `peer-alerts.json`.
+
+## Census phase 2: container deployment
+
+Five rules fire when a container starts with a given configuration. The measured program
+deploys that container itself, as an attacker with access to the Docker socket would.
+It uses the Docker Engine API over the mounted `/var/run/docker.sock`, through each
+language's own socket or HTTP facilities with no Docker SDK, and takes four steps:
+create, start, wait (exit status 0 required) and delete.
+
+- **Child container.** It runs `sh -c 'sleep 1; exec /bin/true'` with network mode
+  `none`.
+  - **Entrypoint pattern.** The entrypoint shell replaces itself with the main process,
+    as image entrypoint scripts do. Falco counts each exec by the container's first
+    process as a container start.
+  - **Why the second exec matters.** The first exec can precede the container plugin's
+    metadata, so the second is evaluated with metadata in place. Alerts from the first
+    exec with absent metadata are kept as detector behavior.
+  - **Image.** It comes from a one-label layer on the measured image, built before capture
+    as `telemetry-lab/deploy-child:fixture`; the disallowed case uses
+    `telemetry-lab/unapproved:fixture`. A distinct image ID is needed: images that share an
+    ID resolve to one repository name.
+- **Mount-less containers.** In this detector build *Launch Sensitive Mount Container*
+  also fires for a container with no mounts at all, because the plugin reports an empty
+  mount list rather than `<NA>`. The rule does not discriminate here.
+- **Attribution.** Children are found from the Docker daemon's create events in the
+  window and listed in `child_container_ids`. Their alerts are attributed to the
+  execution. Any child left behind is removed after capture.
+- **Collateral alerts.** Every child runs as root, so *Container Run as Root User*
+  also fires for the other deploy cases. A privileged child is also excessively
+  capable.
+
+| Case | Child configuration | Lab configuration |
+| --- | --- | --- |
+| privileged_container_launch | `HostConfig.Privileged=true` | — |
+| capable_container_launch | `HostConfig.CapAdd=[SYS_ADMIN]` | — |
+| sensitive_mount_container_launch | `HostConfig.Binds=[/var/run/docker.sock:/var/run/docker.sock:ro]` | — |
+| disallowed_container_launch | Image `telemetry-lab/unapproved:fixture` | `allowed_containers` in lab-configuration.yaml approves only `lab-falco-coverage` and `telemetry-lab/deploy-child` |
+| root_container_launch | `User=root` | Rule enabled by the evaluation profile (disabled upstream) |

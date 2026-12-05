@@ -4,6 +4,7 @@ use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -322,4 +323,39 @@ pub fn spawn_empty_argv(path: &std::ffi::CStr, id: u32) -> i32 {
     let status = wait_child(pid);
     assert!(libc::WIFEXITED(status), "child terminated by a signal");
     libc::WEXITSTATUS(status)
+}
+/// One HTTP/1.1 request to the Docker Engine API over its Unix socket; returns the status
+/// code and the raw response body (any chunked framing is left in place).
+pub fn docker_request(method: &str, path: &str, json: Option<&str>) -> (u32, String) {
+    let mut sock = UnixStream::connect("/var/run/docker.sock").unwrap();
+    let json = json.unwrap_or("");
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: docker\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{json}",
+        json.len()
+    );
+    sock.write_all(request.as_bytes()).unwrap();
+    let mut response = String::new();
+    sock.read_to_string(&mut response).unwrap();
+    drop(sock);
+    let rest = response.strip_prefix("HTTP/1.1 ").expect("HTTP/1.1 status line");
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let status = digits.parse().expect("HTTP status code");
+    let (_, body) = response.split_once("\r\n\r\n").expect("end of HTTP headers");
+    (status, body.to_string())
+}
+/// Deploy a short-lived container from the given create request, wait for it to exit
+/// successfully, and remove it: the shape of an attacker with Docker socket access.
+pub fn docker_deploy(create_json: &str) {
+    let (status, body) = docker_request("POST", "/containers/create", Some(create_json));
+    assert_eq!(status, 201, "{body}");
+    let start = body.find("\"Id\":\"").expect("container Id") + 6;
+    let id = body.get(start..start + 64).expect("64-character container Id");
+    assert!(id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+    let (status, body) = docker_request("POST", &format!("/containers/{id}/start"), None);
+    assert_eq!(status, 204, "{body}");
+    let (status, body) = docker_request("POST", &format!("/containers/{id}/wait"), None);
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("\"StatusCode\":0"), "{body}");
+    let (status, body) = docker_request("DELETE", &format!("/containers/{id}?force=true"), None);
+    assert_eq!(status, 204, "{body}");
 }

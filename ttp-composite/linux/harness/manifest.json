@@ -3,7 +3,7 @@
   "upstream_commit": "e822409d8a2a28c9719f56ace66e8cadebfd2bc3",
   "provided_rules": 95,
   "stock_enabled_rules": 81,
-  "selected_rules": 84,
+  "selected_rules": 89,
   "rule_files": [
     {
       "file": "falco_rules.yaml",
@@ -612,6 +612,41 @@
       "executable": "coverage/namespace_external_connect",
       "behavior": "In a container labelled with the pod namespace telemetry-lab (restricted to the local subnet by lab-configuration.yaml), connect to the non-RFC 1918 fixture peer at 198.18.0.1:4445 and receive the payload.",
       "family": "Lab configuration"
+    },
+    {
+      "id": "privileged_container_launch",
+      "rule": "Launch Privileged Container",
+      "executable": "coverage/privileged_container_launch",
+      "behavior": "Through the Docker Engine API on the mounted socket, create, start, wait for and remove a privileged container (deploy-child image, entrypoint shell then exec, network none).",
+      "family": "Container deployment"
+    },
+    {
+      "id": "capable_container_launch",
+      "rule": "Launch Excessively Capable Container",
+      "executable": "coverage/capable_container_launch",
+      "behavior": "Through the Docker Engine API, deploy a container granted CAP_SYS_ADMIN (deploy-child image, entrypoint shell then exec, network none); wait and remove it.",
+      "family": "Container deployment"
+    },
+    {
+      "id": "sensitive_mount_container_launch",
+      "rule": "Launch Sensitive Mount Container",
+      "executable": "coverage/sensitive_mount_container_launch",
+      "behavior": "Through the Docker Engine API, deploy a container with the Docker socket bind-mounted read-only (deploy-child image, entrypoint shell then exec, network none); wait and remove it.",
+      "family": "Container deployment"
+    },
+    {
+      "id": "disallowed_container_launch",
+      "rule": "Launch Disallowed Container",
+      "executable": "coverage/disallowed_container_launch",
+      "behavior": "Through the Docker Engine API, deploy a container from the telemetry-lab/unapproved repository, outside the site allow-list in lab-configuration.yaml (entrypoint shell then exec, network none); wait and remove it.",
+      "family": "Container deployment"
+    },
+    {
+      "id": "root_container_launch",
+      "rule": "Container Run as Root User",
+      "executable": "coverage/root_container_launch",
+      "behavior": "Through the Docker Engine API, deploy a container whose main process runs as root (deploy-child image, entrypoint shell then exec, network none); wait and remove it.",
+      "family": "Container deployment"
     }
   ],
   "configs": [
@@ -625,7 +660,7 @@
     "linux-rust-musl"
   ],
   "program_contract": "one standalone executable per case; no runtime case dispatcher",
-  "enabled_rules": 93,
+  "enabled_rules": 94,
   "enabled_by_profile": [
     "Read Shell Configuration File",
     "Create Hidden Files or Directories",
@@ -638,7 +673,8 @@
     "Interpreted procs inbound network activity",
     "Interpreted procs outbound network activity",
     "Java Process Class File Download",
-    "GPU Management Tool Run in Container"
+    "GPU Management Tool Run in Container",
+    "Container Run as Root User"
   ],
   "enablement_file": "enablement.yaml",
   "lab_configuration_file": "lab-configuration.yaml"

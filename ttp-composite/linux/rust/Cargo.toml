@@ -351,5 +351,25 @@ path = "k8s_api_contact/main.rs"
 name = "coverage_namespace_external_connect"
 path = "namespace_external_connect/main.rs"
 
+[[bin]]
+name = "coverage_privileged_container_launch"
+path = "privileged_container_launch/main.rs"
+
+[[bin]]
+name = "coverage_capable_container_launch"
+path = "capable_container_launch/main.rs"
+
+[[bin]]
+name = "coverage_sensitive_mount_container_launch"
+path = "sensitive_mount_container_launch/main.rs"
+
+[[bin]]
+name = "coverage_disallowed_container_launch"
+path = "disallowed_container_launch/main.rs"
+
+[[bin]]
+name = "coverage_root_container_launch"
+path = "root_container_launch/main.rs"
+
 [lib]
 path = "internal/lib.rs"

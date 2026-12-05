@@ -108,6 +108,25 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(collector.peer_witness({'id':'network_tool'},out),[])
             self.assertLessEqual(collector.PEER_WITNESS_CASES,collector.PEER_CASES)
 
+    def test_deployed_child_alerts_are_attributed_and_child_removed(self):
+        measured,child='a'*64,'c'*64
+        target=next(c['rule'] for c in validate()['cases'] if c['id']=='root_container_launch')
+        log=json.dumps({'rule':target,'output_fields':{'container.id':child[:12]}})
+        removed=[]
+        def command(args,**kwargs):
+            if args[0]=='journalctl':return log if '--after-cursor' in args else '-- cursor: test'
+            if args[1]=='events':return measured+'\n'+child
+            return {'create':measured,'image':'sha256:base'}.get(args[1],'')
+        def process(args,**kwargs):
+            if args[:2]==['docker','rm']:removed.extend(args[3:])
+            if args[:3]==['docker','image','inspect']:return subprocess.CompletedProcess(args,0,'sha256:base','')
+            return subprocess.CompletedProcess(args,0,'CASE_OK root_container_launch\n','')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(collector,'command',side_effect=command), patch.object(collector,'detector_state',return_value={}), patch.object(collector.time,'sleep'), patch.object(collector.subprocess,'run',side_effect=process):
+            record=collector.execute({'id':'root_container_launch','rule':target},'cfg',Path(tmp)/'attempt','image')
+        self.assertTrue(record['target_fired'])
+        self.assertEqual(record['child_container_ids'],[child])
+        self.assertIn(child,removed)
+
     def test_every_peer_case_has_a_network_peer(self):
         import ast
         tree=ast.parse((Path(__file__).parent/'fixtures/peer.py').read_text())
@@ -118,7 +137,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertLessEqual(peers,{c['id'] for c in validate()['cases']})
 
     def test_snapshot_and_mapping_integrity(self):
-        self.assertEqual(len(validate()['cases']),84)
+        self.assertEqual(len(validate()['cases']),89)
 
 
 if __name__=='__main__':

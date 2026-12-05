@@ -9,3 +9,11 @@
   items: [telemetry-lab]
   override:
     items: replace
+
+# Launch Disallowed Container: the site's container image allow-list. Stock leaves it
+# always true. The lab approves its own image and the deploy-child repository; the
+# disallowed_container_launch case deploys the same image under telemetry-lab/unapproved.
+- macro: allowed_containers
+  condition: (container.image.repository in (lab-falco-coverage, telemetry-lab/deploy-child))
+  override:
+    condition: replace

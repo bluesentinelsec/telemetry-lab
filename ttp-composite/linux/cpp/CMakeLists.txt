@@ -89,6 +89,11 @@ set(COVERAGE_CASES
     block_device_read
     k8s_api_contact
     namespace_external_connect
+    privileged_container_launch
+    capable_container_launch
+    sensitive_mount_container_launch
+    disallowed_container_launch
+    root_container_launch
 )
 foreach(case IN LISTS COVERAGE_CASES)
     add_executable(coverage_${case} ${case}/main.cpp)

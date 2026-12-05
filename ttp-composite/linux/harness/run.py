@@ -21,8 +21,16 @@ from validate_manifest import validate
 
 SERVICE = 'falco-coverage.service'
 
+class CommandError(subprocess.CalledProcessError):
+    """A failed command whose message keeps the end of its stderr for the evidence record."""
+    def __str__(self):
+        return super().__str__() + ' ' + (self.stderr or '')[-500:].strip()
+
 def command(args, **kwargs):
-    return subprocess.run(args, text=True, capture_output=True, check=True, timeout=60, **kwargs).stdout.strip()
+    try:
+        return subprocess.run(args, text=True, capture_output=True, check=True, timeout=60, **kwargs).stdout.strip()
+    except subprocess.CalledProcessError as error:
+        raise CommandError(error.returncode, error.cmd, error.output, error.stderr) from None
 
 def detector_provenance():
     pid = command(['systemctl', 'show', SERVICE, '-p', 'MainPID', '--value'])
@@ -121,7 +129,21 @@ def unload_kernel_module():
     if Path('/sys/module', KERNEL_MODULE).exists():
         command(['rmmod', KERNEL_MODULE])
 
-def host_fixture(case, output):
+# Cases whose measured program deploys a container through the Docker Engine API. The
+# children are sibling containers on the host daemon; their alerts are attributed to the
+# execution that created them, found from the daemon's event log for the window.
+DEPLOY_CASES = {'privileged_container_launch', 'capable_container_launch', 'sensitive_mount_container_launch',
+                'disallowed_container_launch', 'root_container_launch'}
+# The images a deployed child runs: the measured image under a repository the site
+# allow-list (lab-configuration.yaml) approves, and under one it does not.
+DEPLOY_IMAGES = ('telemetry-lab/deploy-child:fixture', 'telemetry-lab/unapproved:fixture')
+
+def created_containers(since, until, exclude):
+    events = command(['docker', 'events', '--since', since, '--until', until, '--filter', 'type=container',
+                      '--filter', 'event=create', '--format', '{{.Actor.ID}}'])
+    return sorted({line for line in events.split() if line not in exclude})
+
+def host_fixture(case, output, image=None):
     """Return (container options, cleanup) for host-side fixtures of a case."""
     if case['id'] == 'kernel_module_load':
         # The running kernel's own signed module, decompressed so it can be loaded from memory.
@@ -143,6 +165,22 @@ def host_fixture(case, output):
         (output / 'host-fixture.json').write_text(json.dumps({'loop_device': loop, 'container_path': '/dev/vdb',
             'sha256': hashlib.sha256(image.read_bytes()).hexdigest()}) + '\n')
         return ['--device', loop + ':/dev/vdb:r'], lambda: command(['losetup', '--detach', loop])
+    if case['id'] in DEPLOY_CASES and image:
+        # A one-label layer on the measured image gives each child image its own image ID,
+        # so the detector reports the child's own repository (shared IDs resolve to one name).
+        # Built once per measured image (the base ID is recorded as a label). BuildKit
+        # resolves FROM by name from the local store, so the base is named first.
+        base = command(['docker', 'image', 'inspect', '--format', '{{.Id}}', image])
+        command(['docker', 'tag', base, 'telemetry-lab/deploy-base:fixture'])
+        for tag in DEPLOY_IMAGES:
+            current = subprocess.run(['docker', 'image', 'inspect', '--format',
+                                      '{{index .Config.Labels "telemetry-lab.base"}}', tag],
+                                     text=True, capture_output=True).stdout.strip()
+            if current != base:
+                command(['docker', 'build', '--quiet', '--tag', tag, '-'],
+                        input=f'FROM telemetry-lab/deploy-base:fixture\n'
+                              f'LABEL telemetry-lab.fixture={tag.split(":")[0]} telemetry-lab.base={base}\n')
+        return [], None
     return [], None
 
 def container_options(case, output):
@@ -157,6 +195,8 @@ def container_options(case, output):
         # Runtime-renamed copies live on a private tmpfs, not in the image's upper layer.
         options += ['--tmpfs', '/opt/lab-victim:rw,exec,nosuid,size=64m']
     options += peer_witness(case, output)
+    if case['id'] in DEPLOY_CASES:
+        options += ['--mount', 'type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock']
     if case['id'] == 'k8s_api_contact':
         # The service environment Kubernetes gives every pod.
         options += ['--env', 'KUBERNETES_SERVICE_HOST=198.18.0.6', '--env', 'KUBERNETES_SERVICE_PORT=443']
@@ -233,7 +273,8 @@ def execute(case, config, output, image, functional_only=False):
     exe = measured_executable(config, case)
     output.mkdir(parents=True)
     options = container_options(case, output)
-    fixture_options, undo_host_fixture = host_fixture(case, output)
+    fixture_options, undo_host_fixture = host_fixture(case, output, image)
+    window_start = datetime.datetime.now(datetime.timezone.utc).isoformat()
     try:
         cid = command(['docker', 'create', '--name', name, *options, *fixture_options, image])
     except Exception:
@@ -284,6 +325,11 @@ def execute(case, config, output, image, functional_only=False):
             log = ''
             collection_error = str(error)
         alerts = attributed_alerts(log, cid)
+        children = []
+        if case['id'] in DEPLOY_CASES and not functional_only:
+            children = created_containers(started, datetime.datetime.now(datetime.timezone.utc).isoformat(), {cid, peer})
+            for child in children:
+                alerts += attributed_alerts(log, child)
         if peer:
             (output / 'peer-alerts.json').write_text(json.dumps(attributed_alerts(log, peer), indent=2) + '\n')
         (output / 'journal.jsonl').write_text(log + '\n')
@@ -292,7 +338,7 @@ def execute(case, config, output, image, functional_only=False):
         (output / 'alerts.json').write_text(json.dumps(alerts, indent=2) + '\n')
         (output / 'health.json').write_text(json.dumps({'before':before, 'after':after}, indent=2) + '\n')
         record = {'case': case['id'], 'target_rule': case.get('rule'), 'config': config,
-                  'container_id': cid, 'peer_container_id': peer, 'started': started, 'exit_code':execution.returncode,
+                  'container_id': cid, 'peer_container_id': peer, 'child_container_ids': children, 'started': started, 'exit_code':execution.returncode,
                   'functional_only':functional_only, 'control':bool(case.get('control')), 'executable':exe}
         record['collection_error'] = collection_error
         record.update(score(case, execution, alerts, health_ok(before,after) if before and not collection_error else False,
@@ -302,6 +348,11 @@ def execute(case, config, output, image, functional_only=False):
     finally:
         try:
             cleanup = subprocess.run(['docker', 'rm', '-f', cid] + ([peer] if peer else []), capture_output=True, timeout=30)
+            if case['id'] in DEPLOY_CASES:
+                # Any child the program could not remove itself is never left behind.
+                leftover = created_containers(window_start, datetime.datetime.now(datetime.timezone.utc).isoformat(), {cid, peer})
+                if leftover:
+                    subprocess.run(['docker', 'rm', '-f', *leftover], capture_output=True, timeout=30)
         except (OSError, subprocess.SubprocessError) as error:
             (output / 'cleanup-error.txt').write_text(str(error))
             raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence') from error
