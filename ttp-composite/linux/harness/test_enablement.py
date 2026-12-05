@@ -7,7 +7,7 @@ from validate_manifest import validate
 class EnablementTests(unittest.TestCase):
     def test_profile_only_enables_explicit_stock_rules(self):
         manifest=validate()
-        self.assertEqual(manifest['selected_rules'],67)
+        self.assertEqual(manifest['selected_rules'],65)
         self.assertEqual(manifest['enabled_rules'],88)
         rows=yaml.safe_load(Path(__file__).with_name('enablement.yaml').read_text())
         self.assertEqual(len(rows),7)

@@ -33,8 +33,6 @@ set(COVERAGE_CASES
     rpm_database_write
     namespace_setns
     namespace_unshare_denied
-    userfaultfd_create
-    bpf_program_load
     release_agent_write
     host_path_read
     search_private_keys

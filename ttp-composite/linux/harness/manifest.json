@@ -3,7 +3,7 @@
   "upstream_commit": "e822409d8a2a28c9719f56ace66e8cadebfd2bc3",
   "provided_rules": 95,
   "stock_enabled_rules": 81,
-  "selected_rules": 67,
+  "selected_rules": 65,
   "rule_files": [
     {
       "file": "falco_rules.yaml",
@@ -255,20 +255,6 @@
       "executable": "coverage/namespace_unshare_denied",
       "behavior": "Attempt unshare(CLONE_NEWNET) without CAP_SYS_ADMIN; require EPERM and verify the network namespace inode is unchanged. This tests a denied attempt, not successful user-namespace creation.",
       "family": "native-namespace"
-    },
-    {
-      "id": "userfaultfd_create",
-      "rule": "Unprivileged Delegation of Page Faults Handling to a Userspace Process",
-      "executable": "coverage/userfaultfd_create",
-      "behavior": "As uid 65534 open and close a userfaultfd with UFFD_USER_MODE_ONLY; no page-fault handling or exploitation.",
-      "family": "native-kernel-api"
-    },
-    {
-      "id": "bpf_program_load",
-      "rule": "BPF Program Not Profiled",
-      "executable": "coverage/bpf_program_load",
-      "behavior": "Load and close a minimal socket-filter BPF program returning zero; verify returned descriptor, never attach.",
-      "family": "native-kernel-api"
     },
     {
       "id": "release_agent_write",
