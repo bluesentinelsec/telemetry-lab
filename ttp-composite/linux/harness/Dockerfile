@@ -1,6 +1,6 @@
 # The same image is used for all eight C, C++, Go, and Rust configurations.
 FROM lab-substrate:13
-RUN apt-get update && apt-get install -y --no-install-recommends iproute2 libstdc++6 grep coreutils dpkg util-linux python3 ncat openssh-client openssh-server curl rsync e2fsprogs docker.io docker-cli apache2 unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 libstdc++6 grep coreutils dpkg util-linux python3 ncat openssh-client openssh-server curl rsync e2fsprogs docker.io docker-cli apache2 unzip sudo pkexec \
     && rm -rf /var/lib/apt/lists/*
 # Pin a real package manager explicitly listed by the unchanged npm-ancestry rule.
 RUN curl -fsSL https://github.com/oven-sh/bun/releases/download/bun-v1.3.0/bun-linux-x64-baseline.zip -o /tmp/bun.zip \

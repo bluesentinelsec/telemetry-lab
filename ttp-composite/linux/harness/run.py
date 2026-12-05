@@ -100,6 +100,17 @@ def suite_ok(records, target_rules):
                     if r['case']=='negative' or r.get('control'))
             and set(target_rules) <= observed)
 
+# Cases that run under a name a rule expects. The measured program itself is renamed for
+# the victim-application cases; the benign helper is renamed for the named-tool cases.
+VICTIM_NAMES = {'trusted_server_read': 'nginx', 'db_server_child': 'mysqld',
+                'sshd_liblzma_read': 'sshd', 'java_class_download': 'java'}
+STAGED_CASES = set(VICTIM_NAMES) | {'miner_process', 'gpu_tool_execution'}
+
+def measured_executable(config, case):
+    if case['id'] in VICTIM_NAMES:
+        return '/opt/lab-victim/' + VICTIM_NAMES[case['id']]
+    return '/opt/coverage/' + config + '/coverage/' + case['id']
+
 def container_options(case, output):
     options = ['--network', 'none', '--cap-add', 'SYS_PTRACE', '--cap-add', 'NET_ADMIN',
                '--security-opt', 'seccomp=unconfined', '--security-opt', 'apparmor=unconfined',
@@ -108,6 +119,9 @@ def container_options(case, output):
         options += ['--privileged']
     if case['id'] in {'namespace_setns', 'release_agent_write'}:
         options += ['--cap-add', 'SYS_ADMIN']
+    if case['id'] in STAGED_CASES:
+        # Runtime-renamed copies live on a private tmpfs, not in the image's upper layer.
+        options += ['--tmpfs', '/opt/lab-victim:rw,exec,nosuid,size=64m']
     if case['id'] == 'host_path_read':
         host_fixture = output.resolve() / 'host-fixture'
         host_fixture.write_text('telemetry-lab-fixture\n')
@@ -137,11 +151,11 @@ def prepare_container(cid, config, case):
 def execution_command(cid, config, case):
     if case['id'] in {'protected_shell', 'web_shell', 'web_child', 'web_reverse_shell', 'npm_network_tool'}:
         return ['docker','exec',cid,'python3','/opt/lab-fixtures/invoke.py',case['id'],config,'control' if case.get('control') else 'active']
-    return ['docker','exec',cid,'/opt/coverage/'+config+'/coverage/'+case['id']] + (['--control'] if case.get('control') else [])
+    return ['docker','exec',cid,measured_executable(config, case)] + (['--control'] if case.get('control') else [])
 
 def execute(case, config, output, image, functional_only=False):
     name = 'labcov-' + uuid.uuid4().hex[:16]
-    exe = '/opt/coverage/' + config + '/coverage/' + case['id']
+    exe = measured_executable(config, case)
     output.mkdir(parents=True)
     options = container_options(case, output)
     cid = command(['docker', 'create', '--name', name, *options, image])

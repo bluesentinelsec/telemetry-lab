@@ -1,7 +1,7 @@
 # TTP composites
 
 Each composite is a standalone native program targeting one exact, unmodified
-Falco rule (Linux) or Sigma-derived rule (Windows). There are **65 Linux cases**
+Falco rule (Linux) or Sigma-derived rule (Windows). There are **80 Linux cases**
 and **56 Windows cases** in each of C, C++, Go, and Rust, across eight runtime
 configurations per platform. Every entry-point source names its tested rule;
 Windows sources also include its exact Sigma rule ID and ruleset path.

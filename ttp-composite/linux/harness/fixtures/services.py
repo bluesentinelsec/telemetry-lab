@@ -13,6 +13,18 @@ def handle_peer(conn, mode, directory):
     if mode=='send':
         conn.sendall(PAYLOAD)
         return True
+    if mode=='class':
+        # A Java class file begins with the 0xCAFEBABE magic number.
+        conn.sendall(b'\xca\xfe\xba\xbe'+PAYLOAD)
+        return True
+    if mode=='echo':
+        data=b''
+        while len(data)<len(PAYLOAD):
+            chunk=conn.recv(64)
+            if not chunk:return False
+            data+=chunk
+        conn.sendall(data)
+        return True
     if mode=='shell':
         conn.sendall(SHELL_COMMAND)
     expected=b'NETCAT_OK' if mode=='netcat' else b'SHELL_OK'
@@ -42,7 +54,7 @@ def main():
     if mode=='http':
         http.server.HTTPServer(('198.18.0.1',18080),Handler).serve_forever()
         return
-    port={'send':4445,'netcat':4444,'shell':4446}[mode]
+    port={'send':4445,'netcat':4444,'shell':4446,'echo':4447,'class':4448}[mode]
     with socket.socket() as server:
         server.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
         server.bind(('198.18.0.1',port));server.listen(8)

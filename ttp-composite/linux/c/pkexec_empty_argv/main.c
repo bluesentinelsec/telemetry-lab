@@ -1,0 +1,14 @@
+// Target rule: Polkit Local Privilege Escalation Vulnerability (CVE-2021-4034)
+// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+#include "../internal/process.h"
+
+int main(int argc, char **argv) {
+    if (!fixture_begin(argc,argv,"pkexec_empty_argv")) return 0;
+    /* As an unprivileged account, execute pkexec with an empty argument vector (the
+       CVE-2021-4034 shape). The installed polkit is patched and exits. */
+    char out[256], *args[] = {NULL};
+    int status = spawn_program("/usr/bin/pkexec", args, 2000, out, sizeof out);
+    CHECK(status != 0);
+    printf("CASE_OK pkexec_empty_argv\n");
+    return 0;
+}

@@ -1,0 +1,14 @@
+// Target rule: System user interactive
+// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+#include "../internal/process.h"
+
+int main(int argc, char **argv) {
+    if (!fixture_begin(argc,argv,"system_user_login")) return 0;
+    /* As the daemon system account (uid/gid 1), start the login program. Without a
+       terminal and root privileges login refuses; the measured behavior is its start. */
+    char out[256], *args[] = {"login", NULL};
+    int status = spawn_program("/bin/login", args, 1, out, sizeof out);
+    CHECK(status != 0);
+    printf("CASE_OK system_user_login\n");
+    return 0;
+}

@@ -70,6 +70,21 @@ set(COVERAGE_CASES
     root_write
     binary_rename
     binary_mkdir
+    terminal_shell
+    system_user_login
+    stratum_miner
+    miner_process
+    sudoedit_escalation
+    pkexec_empty_argv
+    entrypoint_tar_read
+    proc_self_fd_write
+    interpreter_inbound
+    interpreter_outbound
+    trusted_server_read
+    db_server_child
+    sshd_liblzma_read
+    java_class_download
+    gpu_tool_execution
 )
 foreach(case IN LISTS COVERAGE_CASES)
     add_executable(coverage_${case} ${case}/main.cpp)

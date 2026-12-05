@@ -13,3 +13,13 @@
   enabled: true
 - rule: "Unexpected inbound connection source"
   enabled: true
+- rule: "Modify Container Entrypoint"
+  enabled: true
+- rule: "Interpreted procs inbound network activity"
+  enabled: true
+- rule: "Interpreted procs outbound network activity"
+  enabled: true
+- rule: "Java Process Class File Download"
+  enabled: true
+- rule: "GPU Management Tool Run in Container"
+  enabled: true
