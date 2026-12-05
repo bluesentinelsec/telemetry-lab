@@ -50,6 +50,10 @@ PROFILE_ORDER = ['standard', 'network', 'blocking', 'local', 'version']
 sys.path.insert(0, str(SCRIPTS))
 from qualification_inputs import PINS  # noqa: E402  pinned Windows study tool digests
 
+# The qualified Microsoft component image for the renamed-component case (see package-driver93.py).
+COMPONENT = ('comsvcs.dll', '0b1990ca82e3df88ab60bd349d41a1794c4c5a5195324f1aac80e721678b1ab3',
+             'https://msdl.microsoft.com/download/symbols/comsvcs.dll/6E956A421a7000/comsvcs.dll')
+
 
 def sha256(path):
     with open(path, 'rb') as stream:
@@ -172,6 +176,16 @@ def ensure_tools(aws, bucket, tools_dir, cache):
                              f'it is then kept in s3://{bucket}/tools/.')
         shutil.copy2(source, target)
         aws.put(target, bucket, f'tools/{name}')
+    # The component image is public; fetch it once with curl (system trust store) and keep it.
+    name, digest, url = COMPONENT
+    target = cache / name
+    if not (target.exists() and sha256(target) == digest):
+        aws('s3', 'cp', f's3://{bucket}/tools/{name}', str(target), '--only-show-errors', check=False)
+    if not (target.exists() and sha256(target) == digest):
+        subprocess.run(['curl', '-fsSL', '--retry', '3', '-o', str(target), url], check=True)
+        if sha256(target) != digest:
+            raise SystemExit(f'{name} from {url} does not match the qualified SHA-256 {digest}')
+        aws.put(target, bucket, f'tools/{name}')
     return cache
 
 
@@ -276,7 +290,8 @@ def start(args):
     # Package the five Windows composite profiles exactly as the qualified study does.
     packaging = work / 'windows-study'
     subprocess.run([sys.executable, str(SCRIPTS / 'windows-release.py'), str(windows_release), str(tools),
-                    str(packaging), '--repetitions', str(args.repetitions)], check=True)
+                    str(packaging), '--repetitions', str(args.repetitions), '--component-image', str(tools / COMPONENT[0])],
+                   check=True)
     profiles = json.loads((packaging / 'profiles.json').read_text())
     linux_manifest = json.loads((linux_release / 'manifest.json').read_text())
     windows_manifest = json.loads((windows_release / 'manifest.json').read_text())
@@ -292,7 +307,7 @@ def start(args):
                     windows_ami=args.windows_ami_id, debian_ami=args.debian_ami_id or 'latest',
                     source=provenance, linux_version=linux_manifest['version'], windows_version=windows_manifest['version'],
                     expected=expected_counts(linux_manifest, windows_manifest, profiles, args.repetitions),
-                    windows_profiles=profiles, tools=PINS,
+                    windows_profiles=profiles, tools=dict(PINS, **{COMPONENT[0]: COMPONENT[1]}),
                     single_host_payload_sha256=sha256(packaging / 'single-host.zip'),
                     controller_commit=subprocess.run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], capture_output=True,
                                                      text=True).stdout.strip() or None)

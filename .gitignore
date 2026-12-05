@@ -72,3 +72,4 @@ cmake_install.cmake
 # local composite/primitive lab-test build outputs
 compdist/
 labdist/
+__pycache__/
