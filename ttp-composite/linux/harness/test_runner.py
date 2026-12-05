@@ -81,6 +81,42 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual((dest/'stdout.txt').read_text(),'partial output')
             self.assertTrue(json.loads((dest/'execution.json').read_text())['timed_out'])
 
+    def test_fixture_peer_alerts_are_kept_apart_and_peer_is_removed(self):
+        measured,peer='a'*64,'b'*64
+        target=next(c['rule'] for c in validate()['cases'] if c['id']=='netcat_exec')
+        log=json.dumps({'rule':target,'output_fields':{'container.id':peer[:12]}})
+        removed=[]
+        def command(args,**kwargs):
+            if args[0]=='journalctl':return log if '--after-cursor' in args else '-- cursor: test'
+            return {'create':measured,'run':peer}.get(args[1],'')
+        def process(args,**kwargs):
+            if args[:2]==['docker','rm']:removed.extend(args[3:])
+            return subprocess.CompletedProcess(args,0,'CASE_OK netcat_exec\n','')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(collector,'command',side_effect=command), patch.object(collector,'detector_state',return_value={}), patch.object(collector.time,'sleep'), patch.object(collector.subprocess,'run',side_effect=process):
+            dest=Path(tmp)/'attempt'
+            record=collector.execute({'id':'netcat_exec','rule':target},'cfg',dest,'image')
+            self.assertFalse(record['target_fired'])
+            self.assertEqual(record['peer_container_id'],peer)
+            self.assertEqual([a['rule'] for a in json.loads((dest/'peer-alerts.json').read_text())],[target])
+            self.assertEqual(sorted(removed),[measured,peer])
+
+    def test_peer_witness_file_is_shared_with_both_containers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)
+            measured=collector.container_options({'id':'netcat_exec'},out)
+            self.assertIn(f'type=bind,src={out.resolve()/"peer-received"},dst=/tmp/lab/received',measured)
+            self.assertEqual(collector.peer_witness({'id':'network_tool'},out),[])
+            self.assertLessEqual(collector.PEER_WITNESS_CASES,collector.PEER_CASES)
+
+    def test_every_peer_case_has_a_network_peer(self):
+        import ast
+        tree=ast.parse((Path(__file__).parent/'fixtures/peer.py').read_text())
+        services=next(n.value for n in ast.walk(tree) if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='SERVICES')
+        peers={k.value for k in services.keys}|{n.comparators[0].value for n in ast.walk(tree)
+               if isinstance(n,ast.Compare) and getattr(n.left,'id','')=='case' and isinstance(n.comparators[0],ast.Constant)}
+        self.assertEqual(peers,collector.PEER_CASES)
+        self.assertLessEqual(peers,{c['id'] for c in validate()['cases']})
+
     def test_snapshot_and_mapping_integrity(self):
         self.assertEqual(len(validate()['cases']),80)
 

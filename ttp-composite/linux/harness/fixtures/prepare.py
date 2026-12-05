@@ -24,28 +24,10 @@ Path('/root/.bashrc').write_text('telemetry-lab-fixture\n')
 for name in ['mount-source','mount-target','transfer']:(p/name).mkdir(exist_ok=True)
 (p/'mount-source/payload').write_text('telemetry-lab-fixture\n')
 (p/'transfer/payload').write_text('telemetry-lab-fixture\n')
-for mode,cases,port in [('http',{'proxy_environment','ingress_copy','web_child'},18080),('send',{'network_tool','shell_network','npm_network_tool'},4445),('netcat',{'netcat_exec'},4444),('shell',{'web_reverse_shell'},4446),('echo',{'interpreter_outbound'},4447),('class',{'java_class_download'},4448)]:
-    if case in cases:
-        child=service(['/usr/bin/python3','/opt/lab-fixtures/services.py',mode]);wait_port('198.18.0.1',port,child)
 if case=='privileged_debugfs':
     with (p/'filesystem.img').open('wb') as f:f.truncate(8*1024*1024)
     run('/usr/sbin/mke2fs','-q','-F',str(p/'filesystem.img'))
     run('/usr/sbin/debugfs','-w','-R',f'write {p}/transfer/payload /marker',str(p/'filesystem.img'))
-if case=='remote_copy':
-    (p/'rsync.conf').write_text('pid file = /tmp/lab/rsync.pid\nport = 1873\nuse chroot = no\nuid = root\ngid = root\n[fixture]\npath = /tmp/lab/transfer\nread only = yes\n')
-    child=service(['/usr/bin/rsync','--daemon','--no-detach','--config=/tmp/lab/rsync.conf']);wait_port('198.18.0.1',1873,child)
-if case=='ssh_nonstandard':
-    p.chmod(0o755)
-    Path('/run/sshd').mkdir(exist_ok=True)
-    run('/usr/bin/ssh-keygen','-q','-t','ed25519','-N','','-f',str(p/'sshkey'))
-    run('/usr/bin/ssh-keygen','-q','-t','ed25519','-N','','-f',str(p/'hostkey'))
-    (p/'authorized_keys').write_text((p/'sshkey.pub').read_text())
-    (p/'known_hosts').write_text('[198.18.0.1]:4444 '+(p/'hostkey.pub').read_text())
-    # The base sensitive-file fixture replaces shadow. Restore only an unusable
-    # password entry for this key-only test account; password auth stays disabled.
-    Path('/etc/shadow').write_text('labfixture:x:20000:0:99999:7:::\n')
-    (p/'sshd.conf').write_text('Port 4444\nListenAddress 198.18.0.1\nHostKey /tmp/lab/hostkey\nPidFile /tmp/lab/sshd.pid\nAuthorizedKeysFile /tmp/lab/authorized_keys\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\nAllowUsers labfixture\n')
-    child=service(['/usr/sbin/sshd','-D','-e','-f',str(p/'sshd.conf')]);wait_port('198.18.0.1',4444,child)
 if case in {'protected_shell','web_shell','web_child','web_reverse_shell'}:
     # A real prefork Apache worker directly executes the native CGI executable.
     # No shell wrapper and no executable renaming is involved.
