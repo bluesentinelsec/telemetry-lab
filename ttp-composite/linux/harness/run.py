@@ -106,10 +106,8 @@ def container_options(case, output):
                '--tmpfs', '/dev/shm:rw,exec,nosuid,size=16m']
     if case['id'] in {'privileged_mount', 'privileged_debugfs'}:
         options += ['--privileged']
-    if case['id'] in {'namespace_setns', 'release_agent_write', 'bpf_program_load'}:
+    if case['id'] in {'namespace_setns', 'release_agent_write'}:
         options += ['--cap-add', 'SYS_ADMIN']
-    if case['id'] == 'bpf_program_load':
-        options += ['--cap-add', 'BPF', '--cap-add', 'PERFMON']
     if case['id'] == 'host_path_read':
         host_fixture = output.resolve() / 'host-fixture'
         host_fixture.write_text('telemetry-lab-fixture\n')

@@ -148,14 +148,6 @@ name = "coverage_namespace_unshare_denied"
 path = "namespace_unshare_denied/main.rs"
 
 [[bin]]
-name = "coverage_userfaultfd_create"
-path = "userfaultfd_create/main.rs"
-
-[[bin]]
-name = "coverage_bpf_program_load"
-path = "bpf_program_load/main.rs"
-
-[[bin]]
 name = "coverage_release_agent_write"
 path = "release_agent_write/main.rs"
 

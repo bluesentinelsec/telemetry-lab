@@ -1,9 +1,9 @@
 # Linux Falco coverage: standalone C, C++, Go, and Rust composites
 
-Sixty-seven standalone programs per language target 67 of the **95** supplied syscall rules in
-upstream snapshot `e822409d8a2a28c9719f56ace66e8cadebfd2bc3`. Sixty targets are among the 81 stock-enabled rules; seven are enabled by the
-explicit evaluation profile, giving 88 enabled rules. Coverage is 67/95 (70.5%)
-of all supplied rules, or 67/88 (76.1%) of the evaluation profile. The supplied collections contain 25 stable,
+Sixty-five standalone programs per language target 65 of the **95** supplied syscall rules in
+upstream snapshot `e822409d8a2a28c9719f56ace66e8cadebfd2bc3`. Fifty-eight targets are among the 81 stock-enabled rules; seven are enabled by the
+explicit evaluation profile, giving 88 enabled rules. Coverage is 65/95 (68.4%)
+of all supplied rules, or 65/88 (73.9%) of the evaluation profile. The supplied collections contain 25 stable,
 31 incubating, and 39 sandbox rules. `manifest.json` maps each case to its own
 executable and exact target rule; `rule-inventory.csv` preserves selection and
 exclusion rationale for all 95 rules.
@@ -12,6 +12,22 @@ The latest 25 additions and qualification are tracked in [Linux 67-rule coverage
 
 The [shared behavior contract](behavior-contract.md) fixes each case's operation,
 inputs, and required outcome for subsequent language ports.
+
+## API policy
+
+Each composite performs its behavior through the language standard library, or through the
+OS-native API (libc/POSIX, Go `x/sys/unix`, the Rust `libc` crate) where the standard library
+has no equivalent. Composites never issue a system call by number and use no third-party
+libraries. A behavior reachable only by a direct system call is out of scope: every toolchain
+would issue the same call, so the runtime could not change the emitted telemetry. For this
+reason "BPF Program Not Profiled" and "Unprivileged Delegation of Page Faults Handling to a
+Userspace Process" were removed on 2026-12-05. `test_source_layout.py` rejects direct system
+calls in every Linux and Windows composite.
+
+A runtime's own standard-library mechanism can meet a rule's intent at the source level yet
+emit different system calls. For example, Go's `os/exec` relays a `net.Conn` through pipes
+instead of duplicating the socket onto standard streams, so the Go `reverse_shell` does not
+match the `dup`-based rule. Such misses are measured outcomes and are kept.
 
 ## Standalone program contract
 
@@ -30,7 +46,7 @@ negative control, not a selector for another TTP. An additional standalone
 `negative` program checks the common startup baseline. Active executions must
 verify behavior; scoring records whether their exact target rule matches. A valid
 miss remains a measured outcome. Controls are expected not to match any
-of the 67 selected rules.
+of the 65 selected rules.
 
 `verify_programs.py` checks the actual artifacts: complete roster, ELF format,
 unique hashes, correct runtime loader, and absence of other cases' success
@@ -172,9 +188,9 @@ sudo python3 ttp-composite/linux/harness/run.py \
 ```
 
 The same image contains all eight C, C++, Go, and Rust configurations. A repetition schedules
-**1,080 executions**: 67 active programs and 67 same-binary controls per
-configuration, plus eight baselines. Three repetitions schedule 3,240.
-To validate just C++ (270 executions per repetition), add
+**1,048 executions**: 65 active programs and 65 same-binary controls per
+configuration, plus eight baselines. Three repetitions schedule 3,144.
+To validate just C++ (262 executions per repetition), add
 `--config linux-cpp-libstdcxx --config linux-cpp-libcxx`. The selected
 configurations are recorded in provenance. For a Go qualification with a C
 reference under the same image and host, use `--config linux-c-glibc
