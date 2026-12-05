@@ -3,7 +3,7 @@
   "upstream_commit": "e822409d8a2a28c9719f56ace66e8cadebfd2bc3",
   "provided_rules": 95,
   "stock_enabled_rules": 81,
-  "selected_rules": 65,
+  "selected_rules": 80,
   "rule_files": [
     {
       "file": "falco_rules.yaml",
@@ -479,6 +479,111 @@
       "family": "Native networking",
       "behavior": "Accept and verify marker traffic from an isolated fixture address outside the unchanged allowed-source lists; ensure controls skip the listening/accept operation.",
       "executable": "coverage/unexpected_inbound"
+    },
+    {
+      "id": "terminal_shell",
+      "rule": "Terminal shell in container",
+      "executable": "coverage/terminal_shell",
+      "behavior": "Acquire a pseudo-terminal as the controlling terminal and replace the program with /bin/sh in place (the shape of docker exec -it); the shell prints the success marker.",
+      "family": "Terminal session"
+    },
+    {
+      "id": "system_user_login",
+      "rule": "System user interactive",
+      "executable": "coverage/system_user_login",
+      "behavior": "As the daemon system account, start /bin/login without a terminal; login refuses and exits nonzero. The start of login under a system account is the measured behavior.",
+      "family": "Account activity"
+    },
+    {
+      "id": "stratum_miner",
+      "rule": "Detect crypto miners using the Stratum protocol",
+      "executable": "coverage/stratum_miner",
+      "behavior": "Start the fixed benign helper with a Stratum pool URL argument (stratum+tcp://pool.telemetry-lab.invalid:3333); require helper output.",
+      "family": "Named tool launch"
+    },
+    {
+      "id": "miner_process",
+      "rule": "Known Cryptominer Process Executed",
+      "executable": "coverage/miner_process",
+      "behavior": "Run the fixed benign helper, staged before capture as /opt/lab-victim/xmrig; require helper output.",
+      "family": "Named tool launch"
+    },
+    {
+      "id": "sudoedit_escalation",
+      "rule": "Sudo Potential Privilege Escalation",
+      "executable": "coverage/sudoedit_escalation",
+      "behavior": "As labfixture, start sudoedit -s with an argument ending in a backslash (CVE-2021-3156 shape) against the patched sudo; sudo refuses without a terminal.",
+      "family": "Privilege escalation attempt"
+    },
+    {
+      "id": "pkexec_empty_argv",
+      "rule": "Polkit Local Privilege Escalation Vulnerability (CVE-2021-4034)",
+      "executable": "coverage/pkexec_empty_argv",
+      "behavior": "As labfixture, execute the patched pkexec with an empty argument vector; pkexec exits nonzero.",
+      "family": "Privilege escalation attempt"
+    },
+    {
+      "id": "entrypoint_tar_read",
+      "rule": "Exfiltrating Artifacts via Kubernetes Control Plane",
+      "executable": "coverage/entrypoint_tar_read",
+      "behavior": "Replace the program with tar in place (the kubectl cp shape) and archive /tmp/lab/transfer into /tmp/lab/exfil.tar; tar exit status zero.",
+      "family": "Container runtime exec"
+    },
+    {
+      "id": "proc_self_fd_write",
+      "rule": "Modify Container Entrypoint",
+      "executable": "coverage/proc_self_fd_write",
+      "behavior": "Create a fixture file, reopen it for writing through /proc/self/fd/N and write the payload; verify the file content.",
+      "family": "Container escape path"
+    },
+    {
+      "id": "interpreter_inbound",
+      "rule": "Interpreted procs inbound network activity",
+      "executable": "coverage/interpreter_inbound",
+      "behavior": "Start python3 to listen on and accept a TCP connection at 198.18.0.1:4450 and exchange the payload.",
+      "family": "Interpreter networking"
+    },
+    {
+      "id": "interpreter_outbound",
+      "rule": "Interpreted procs outbound network activity",
+      "executable": "coverage/interpreter_outbound",
+      "behavior": "Start python3 to connect to the fixture echo service at 198.18.0.1:4447 and exchange the payload.",
+      "family": "Interpreter networking"
+    },
+    {
+      "id": "trusted_server_read",
+      "rule": "Read sensitive file trusted after startup",
+      "executable": "coverage/trusted_server_read",
+      "behavior": "Run as a runtime-staged copy named nginx; after six seconds of uptime read the /etc/shadow fixture and verify it.",
+      "family": "Victim application emulation"
+    },
+    {
+      "id": "db_server_child",
+      "rule": "DB program spawned process",
+      "executable": "coverage/db_server_child",
+      "behavior": "Run as a runtime-staged copy named mysqld and start the fixed benign helper; require helper output.",
+      "family": "Victim application emulation"
+    },
+    {
+      "id": "sshd_liblzma_read",
+      "rule": "Backdoored library loaded into SSHD (CVE-2024-3094)",
+      "executable": "coverage/sshd_liblzma_read",
+      "behavior": "Run as a runtime-staged copy named sshd and read the placeholder /tmp/lab/liblzma.so.5.6.1 (not a library); verify the payload.",
+      "family": "Victim application emulation"
+    },
+    {
+      "id": "java_class_download",
+      "rule": "Java Process Class File Download",
+      "executable": "coverage/java_class_download",
+      "behavior": "Run as a runtime-staged copy named java and receive 0xCAFEBABE plus the payload from the fixture service at 198.18.0.1:4448 with the language sockets API.",
+      "family": "Victim application emulation"
+    },
+    {
+      "id": "gpu_tool_execution",
+      "rule": "GPU Management Tool Run in Container",
+      "executable": "coverage/gpu_tool_execution",
+      "behavior": "Run the fixed benign helper, staged before capture as /opt/lab-victim/nvidia-smi; require helper output.",
+      "family": "Named tool launch"
     }
   ],
   "configs": [
@@ -492,7 +597,7 @@
     "linux-rust-musl"
   ],
   "program_contract": "one standalone executable per case; no runtime case dispatcher",
-  "enabled_rules": 88,
+  "enabled_rules": 93,
   "enabled_by_profile": [
     "Read Shell Configuration File",
     "Create Hidden Files or Directories",
@@ -500,7 +605,12 @@
     "Container Drift Detected (open+create)",
     "Unexpected K8s NodePort Connection",
     "Detect outbound connections to common miner pool ports",
-    "Unexpected inbound connection source"
+    "Unexpected inbound connection source",
+    "Modify Container Entrypoint",
+    "Interpreted procs inbound network activity",
+    "Interpreted procs outbound network activity",
+    "Java Process Class File Download",
+    "GPU Management Tool Run in Container"
   ],
   "enablement_file": "enablement.yaml"
 }

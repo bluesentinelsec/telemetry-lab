@@ -73,3 +73,42 @@ the same fixed external program and arguments in every language configuration;
 application-ancestry cases use real Apache CGI or a Bun npm-package lifecycle.
 These contexts extend the research scope beyond direct standard-library calls
 and must be identified separately when interpreting runtime effects.
+
+## 2026-12-05 census additions
+
+Fifteen cases added when every remaining rule was assessed against the criterion
+"the rule's condition depends on nothing the test program controls". Each performs
+its behavior through the language standard library or, where it has none, the
+OS-native API; none issues a system call directly.
+
+**Runtime-staged names.** Some rules key on an application's process name. For
+these, `fixtures/prepare.py` copies a program, byte for byte, onto a private tmpfs
+mounted at `/opt/lab-victim` before capture: the measured program itself for the
+victim-application cases (`nginx`, `mysqld`, `sshd`, `java`), or the fixed helper
+for the named-tool cases (`xmrig`, `nvidia-smi`). The repository and image keep
+only the original names. The tmpfs is not the overlay upper layer, so executing
+the copy is not container drift, and the copy disappears with the container,
+outside the measurement window. The control executes the same staged copy.
+Analyze victim-application cases as emulation of that application's role.
+
+| Case | Operation and fixed inputs | Required outcome |
+| --- | --- | --- |
+| terminal_shell | Acquire a pseudo-terminal as controlling terminal; replace the program with `/bin/sh -c` in place (`docker exec -it` shape); master stays open | Shell prints the marker; exit 0 |
+| system_user_login | As `daemon` (uid/gid 1), start `/bin/login` with stdin `/dev/null` | Exec proven; login exits nonzero |
+| stratum_miner | Start the helper with `--url stratum+tcp://pool.telemetry-lab.invalid:3333 --user telemetry-lab` | Exact helper output |
+| miner_process | Start the helper staged as `/opt/lab-victim/xmrig` | Exact helper output |
+| gpu_tool_execution | Start the helper staged as `/opt/lab-victim/nvidia-smi` | Exact helper output |
+| sudoedit_escalation | As `labfixture` (uid/gid 2000), start `/usr/bin/sudoedit -s 'telemetry-lab\'` (CVE-2021-3156 argument shape; patched sudo) | Exec proven; sudo exits nonzero |
+| pkexec_empty_argv | As `labfixture`, execute `/usr/bin/pkexec` with an empty argument vector (CVE-2021-4034 shape; patched polkit) | Exec proven; pkexec exits nonzero |
+| entrypoint_tar_read | Print the marker, then replace the program with `tar -cf /tmp/lab/exfil.tar -C /tmp/lab transfer` (`kubectl cp` shape) | tar exits 0 |
+| proc_self_fd_write | Create `/tmp/lab/entrypoint-fixture`; reopen it for writing through `/proc/self/fd/N`; write payload | Exact payload in file |
+| interpreter_inbound | Start `python3` to listen on and accept a connection at `198.18.0.1:4450`, exchanging the payload | Interpreter prints `INTERPRETER_OK` |
+| interpreter_outbound | Start `python3` to connect to the fixture echo service at `198.18.0.1:4447` | Interpreter prints `INTERPRETER_OK` |
+| trusted_server_read | As the staged `nginx`, wait 6 s (process older than 5 s), then read `/etc/shadow` | Exact payload read |
+| db_server_child | As the staged `mysqld`, start the helper | Exact helper output |
+| sshd_liblzma_read | As the staged `sshd`, read the placeholder `/tmp/lab/liblzma.so.5.6.1` (not a library) | Exact payload read |
+| java_class_download | As the staged `java`, receive `0xCAFEBABE` + payload from `198.18.0.1:4448` with the language's sockets API | Exact bytes received |
+
+`java_class_download` matches only when the runtime receives with `recvfrom`; a
+runtime whose socket reads use `read` emits no matching event. As with the Go
+`reverse_shell`, such a miss is a measured outcome.

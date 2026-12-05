@@ -24,7 +24,7 @@ Path('/root/.bashrc').write_text('telemetry-lab-fixture\n')
 for name in ['mount-source','mount-target','transfer']:(p/name).mkdir(exist_ok=True)
 (p/'mount-source/payload').write_text('telemetry-lab-fixture\n')
 (p/'transfer/payload').write_text('telemetry-lab-fixture\n')
-for mode,cases,port in [('http',{'proxy_environment','ingress_copy','web_child'},18080),('send',{'network_tool','shell_network','npm_network_tool'},4445),('netcat',{'netcat_exec'},4444),('shell',{'web_reverse_shell'},4446)]:
+for mode,cases,port in [('http',{'proxy_environment','ingress_copy','web_child'},18080),('send',{'network_tool','shell_network','npm_network_tool'},4445),('netcat',{'netcat_exec'},4444),('shell',{'web_reverse_shell'},4446),('echo',{'interpreter_outbound'},4447),('class',{'java_class_download'},4448)]:
     if case in cases:
         child=service(['/usr/bin/python3','/opt/lab-fixtures/services.py',mode]);wait_port('198.18.0.1',port,child)
 if case=='privileged_debugfs':
@@ -89,4 +89,22 @@ if case=='npm_network_tool':
         if child.poll() is not None:raise RuntimeError((p/'npm.stderr').read_text())
         time.sleep(.05)
     else:raise RuntimeError('npm lifecycle did not reach native gate')
+if case=='sshd_liblzma_read':
+    # A placeholder carrying the backdoored release name; it is not a library.
+    (p/'liblzma.so.5.6.1').write_text('telemetry-lab-fixture\n')
+# Runtime renaming: copy a program under the name a rule expects onto the tmpfs mounted at
+# /opt/lab-victim (outside the overlay upper layer, so executing it is not image drift).
+# The copy is byte-identical; it is made here, before capture, and disappears with the
+# container. The repository and image keep only the original names.
+STAGED={'trusted_server_read':('measured','nginx'),'db_server_child':('measured','mysqld'),
+        'sshd_liblzma_read':('measured','sshd'),'java_class_download':('measured','java'),
+        'miner_process':('helper','xmrig'),'gpu_tool_execution':('helper','nvidia-smi')}
+if case in STAGED:
+    import hashlib,shutil
+    kind,name=STAGED[case]
+    source=Path(f'/opt/coverage/{config}/coverage/{case}' if kind=='measured' else '/opt/coverage/helper')
+    target=Path('/opt/lab-victim')/name
+    shutil.copyfile(source,target);target.chmod(0o755)
+    digest=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest(source)!=digest(target):raise RuntimeError('Staged copy differs from its source')
 print('FIXTURES_READY')

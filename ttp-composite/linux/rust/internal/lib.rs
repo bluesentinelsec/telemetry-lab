@@ -241,3 +241,85 @@ pub fn ptrace_traceme() {
     let status = wait_child(pid);
     assert!(libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0);
 }
+/// Start a program as a child, optionally under another user and group ID. `argv[0]` is
+/// the child's program name. stdin is /dev/null and stderr is inherited; stdout is
+/// captured. std reports a failed exec through its own close-on-exec pipe, so a successful
+/// spawn proves the program image was executed. std's uid path also clears supplementary
+/// groups when dropping from root. Termination by a signal fails the case.
+pub fn spawn_program(path: &str, argv: &[&str], id: Option<u32>) -> (i32, Vec<u8>) {
+    let mut cmd = Command::new(path);
+    cmd.arg0(argv[0])
+        .args(&argv[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    if let Some(id) = id {
+        cmd.gid(id).uid(id);
+    }
+    let out = cmd.output().unwrap();
+    let code = out.status.code().expect("child terminated by a signal");
+    (code, out.stdout)
+}
+/// Run the fixed benign helper (or a runtime-staged copy of it) and require its output.
+pub fn run_helper(path: &str, argv: &[&str]) {
+    let (code, out) = spawn_program(path, argv, None);
+    assert_eq!(code, 0);
+    assert_eq!(out, b"HELPER_OK\n");
+}
+/// Execute a program with an empty argument vector under another user and group ID.
+/// std always supplies argv[0], so this forks and calls execve through libc, mirroring
+/// spawn_program: stdin is /dev/null, stdout is captured, and a close-on-exec pipe
+/// reports a failed exec. Returns the child's exit status.
+pub fn spawn_empty_argv(path: &std::ffi::CStr, id: u32) -> i32 {
+    use std::os::unix::ffi::OsStrExt;
+    // Everything the child touches is prepared before fork; no other threads exist.
+    let env: Vec<std::ffi::CString> = std::env::vars_os()
+        .map(|(k, v)| {
+            let mut kv = k.as_bytes().to_vec();
+            kv.push(b'=');
+            kv.extend_from_slice(v.as_bytes());
+            std::ffi::CString::new(kv).unwrap()
+        })
+        .collect();
+    let mut envp: Vec<*const libc::c_char> = env.iter().map(|e| e.as_ptr()).collect();
+    envp.push(std::ptr::null());
+    let argv: [*const libc::c_char; 1] = [std::ptr::null()];
+    let (mut err_r, err_w) = std::io::pipe().unwrap();
+    let (mut out_r, out_w) = std::io::pipe().unwrap();
+    let pid = unsafe { libc::fork() };
+    assert!(pid >= 0, "{}", std::io::Error::last_os_error());
+    if pid == 0 {
+        unsafe {
+            libc::close(err_r.as_raw_fd());
+            libc::close(out_r.as_raw_fd());
+            // Report errno to the parent, then leave without running Rust cleanup.
+            let fail = |code: i32| {
+                let e = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+                libc::write(err_w.as_raw_fd(), (&e as *const i32).cast(), 4);
+                libc::_exit(code)
+            };
+            let null = libc::open(c"/dev/null".as_ptr(), libc::O_RDONLY);
+            if null < 0
+                || libc::dup2(null, libc::STDIN_FILENO) < 0
+                || libc::dup2(out_w.as_raw_fd(), libc::STDOUT_FILENO) < 0
+            {
+                libc::_exit(126);
+            }
+            if libc::setgid(id) != 0 || libc::setuid(id) != 0 {
+                fail(126);
+            }
+            libc::execve(path.as_ptr(), argv.as_ptr(), envp.as_ptr());
+            fail(127);
+        }
+    }
+    drop(err_w);
+    drop(out_w);
+    let mut err = Vec::new();
+    err_r.read_to_end(&mut err).unwrap();
+    assert!(err.is_empty(), "exec failed");
+    let mut out = Vec::new();
+    out_r.read_to_end(&mut out).unwrap();
+    let status = wait_child(pid);
+    assert!(libc::WIFEXITED(status), "child terminated by a signal");
+    libc::WEXITSTATUS(status)
+}

@@ -275,5 +275,65 @@ path = "miner_port_exchange/main.rs"
 name = "coverage_unexpected_inbound"
 path = "unexpected_inbound/main.rs"
 
+[[bin]]
+name = "coverage_terminal_shell"
+path = "terminal_shell/main.rs"
+
+[[bin]]
+name = "coverage_system_user_login"
+path = "system_user_login/main.rs"
+
+[[bin]]
+name = "coverage_stratum_miner"
+path = "stratum_miner/main.rs"
+
+[[bin]]
+name = "coverage_miner_process"
+path = "miner_process/main.rs"
+
+[[bin]]
+name = "coverage_sudoedit_escalation"
+path = "sudoedit_escalation/main.rs"
+
+[[bin]]
+name = "coverage_pkexec_empty_argv"
+path = "pkexec_empty_argv/main.rs"
+
+[[bin]]
+name = "coverage_entrypoint_tar_read"
+path = "entrypoint_tar_read/main.rs"
+
+[[bin]]
+name = "coverage_proc_self_fd_write"
+path = "proc_self_fd_write/main.rs"
+
+[[bin]]
+name = "coverage_interpreter_inbound"
+path = "interpreter_inbound/main.rs"
+
+[[bin]]
+name = "coverage_interpreter_outbound"
+path = "interpreter_outbound/main.rs"
+
+[[bin]]
+name = "coverage_trusted_server_read"
+path = "trusted_server_read/main.rs"
+
+[[bin]]
+name = "coverage_db_server_child"
+path = "db_server_child/main.rs"
+
+[[bin]]
+name = "coverage_sshd_liblzma_read"
+path = "sshd_liblzma_read/main.rs"
+
+[[bin]]
+name = "coverage_java_class_download"
+path = "java_class_download/main.rs"
+
+[[bin]]
+name = "coverage_gpu_tool_execution"
+path = "gpu_tool_execution/main.rs"
+
 [lib]
 path = "internal/lib.rs"
