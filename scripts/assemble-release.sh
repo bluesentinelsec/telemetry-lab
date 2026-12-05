@@ -83,7 +83,7 @@ assemble() {
     cp ttp-composite/linux/harness/manifest.json "$root/ttp-composite/coverage/"
     cp ttp-composite/linux/harness/run.py ttp-composite/linux/harness/validate_manifest.py ttp-composite/linux/harness/setup-detector.sh ttp-composite/linux/harness/Dockerfile "$root/ttp-composite/coverage/"
     cp -R ttp-composite/linux/harness/falco-health-fix "$root/ttp-composite/coverage/"
-    cp ttp-composite/linux/harness/enablement.yaml "$root/ttp-composite/coverage/"
+    cp ttp-composite/linux/harness/enablement.yaml ttp-composite/linux/harness/lab-configuration.yaml "$root/ttp-composite/coverage/"
     cp -R ttp-composite/linux/harness/fixtures "$root/ttp-composite/coverage/"
     cp -R ttp-composite/linux/harness/rules "$root/ttp-composite/coverage/"
   fi

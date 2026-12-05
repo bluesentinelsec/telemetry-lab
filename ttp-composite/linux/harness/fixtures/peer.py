@@ -26,7 +26,8 @@ def wait_port(port,child):
 SERVICES={'proxy_environment':('http',18080),'ingress_copy':('http',18080),'web_child':('http',18080),
           'network_tool':('send',4445),'shell_network':('send',4445),'npm_network_tool':('send',4445),
           'netcat_exec':('netcat',4444),'web_reverse_shell':('shell',4446),
-          'interpreter_outbound':('echo',4447),'java_class_download':('class',4448)}
+          'interpreter_outbound':('echo',4447),'java_class_download':('class',4448),
+          'k8s_api_contact':('k8s',443),'namespace_external_connect':('send',4445)}
 if case in SERVICES:
     mode,port=SERVICES[case]
     wait_port(port,service(['/usr/bin/python3','/opt/lab-fixtures/services.py',mode]))

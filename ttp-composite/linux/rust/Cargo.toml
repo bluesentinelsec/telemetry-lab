@@ -335,5 +335,21 @@ path = "java_class_download/main.rs"
 name = "coverage_gpu_tool_execution"
 path = "gpu_tool_execution/main.rs"
 
+[[bin]]
+name = "coverage_kernel_module_load"
+path = "kernel_module_load/main.rs"
+
+[[bin]]
+name = "coverage_block_device_read"
+path = "block_device_read/main.rs"
+
+[[bin]]
+name = "coverage_k8s_api_contact"
+path = "k8s_api_contact/main.rs"
+
+[[bin]]
+name = "coverage_namespace_external_connect"
+path = "namespace_external_connect/main.rs"
+
 [lib]
 path = "internal/lib.rs"

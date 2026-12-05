@@ -19,7 +19,7 @@ class ReleaseTests(unittest.TestCase):
         for name in ('install.sh','preserve-partial-enter.patch','regression.cpp'):
             p=self.root/'ttp-composite/coverage/falco-health-fix'/name
             p.parent.mkdir(exist_ok=True);p.write_text('collector support')
-        for name in ['enablement.yaml', *['fixtures/'+n for n in ('prepare.py','invoke.py','services.py','detector_dns.py','gated_exec.py','npm_session.py')]]:
+        for name in ['enablement.yaml', 'lab-configuration.yaml', *['fixtures/'+n for n in ('prepare.py','invoke.py','services.py','peer.py','detector_dns.py','gated_exec.py','npm_session.py')]]:
             p=self.root/'ttp-composite/coverage'/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('profile/fixture')
 
     def test_complete_bundle_and_tampering(self):

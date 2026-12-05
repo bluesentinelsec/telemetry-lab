@@ -3,7 +3,7 @@
   "upstream_commit": "e822409d8a2a28c9719f56ace66e8cadebfd2bc3",
   "provided_rules": 95,
   "stock_enabled_rules": 81,
-  "selected_rules": 80,
+  "selected_rules": 84,
   "rule_files": [
     {
       "file": "falco_rules.yaml",
@@ -584,6 +584,34 @@
       "executable": "coverage/gpu_tool_execution",
       "behavior": "Run the fixed benign helper, staged before capture as /opt/lab-victim/nvidia-smi; require helper output.",
       "family": "Named tool launch"
+    },
+    {
+      "id": "kernel_module_load",
+      "rule": "Linux Kernel Module Injection Detected",
+      "executable": "coverage/kernel_module_load",
+      "behavior": "With CAP_SYS_MODULE, read the running kernel's own in-tree ts_kmp module (supplied read-only, decompressed) into memory and load it with the libc init_module function; verify /sys/module/ts_kmp. The harness unloads it after capture.",
+      "family": "Lab configuration"
+    },
+    {
+      "id": "block_device_read",
+      "rule": "Privileged Container Device Access",
+      "executable": "coverage/block_device_read",
+      "behavior": "Open the block device /dev/vdb for reading and verify the payload at its start; the harness backs it with a read-only loop device over a fixture image.",
+      "family": "Lab configuration"
+    },
+    {
+      "id": "k8s_api_contact",
+      "rule": "Contact K8S API Server From Container",
+      "executable": "coverage/k8s_api_contact",
+      "behavior": "Connect to the API server address and port from the pod environment (KUBERNETES_SERVICE_HOST/PORT = 198.18.0.6:443, which the detector host resolves as kubernetes.default.svc.cluster.local) and receive the payload from the fixture peer.",
+      "family": "Lab configuration"
+    },
+    {
+      "id": "namespace_external_connect",
+      "rule": "Network Connection outside Local Subnet",
+      "executable": "coverage/namespace_external_connect",
+      "behavior": "In a container labelled with the pod namespace telemetry-lab (restricted to the local subnet by lab-configuration.yaml), connect to the non-RFC 1918 fixture peer at 198.18.0.1:4445 and receive the payload.",
+      "family": "Lab configuration"
     }
   ],
   "configs": [
@@ -612,5 +640,6 @@
     "Java Process Class File Download",
     "GPU Management Tool Run in Container"
   ],
-  "enablement_file": "enablement.yaml"
+  "enablement_file": "enablement.yaml",
+  "lab_configuration_file": "lab-configuration.yaml"
 }

@@ -85,6 +85,10 @@ set(COVERAGE_CASES
     sshd_liblzma_read
     java_class_download
     gpu_tool_execution
+    kernel_module_load
+    block_device_read
+    k8s_api_contact
+    namespace_external_connect
 )
 foreach(case IN LISTS COVERAGE_CASES)
     add_executable(coverage_${case} ${case}/main.cpp)

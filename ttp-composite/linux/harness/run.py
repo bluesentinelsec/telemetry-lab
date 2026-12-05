@@ -9,6 +9,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import lzma
 import random
 import re
 import subprocess
@@ -111,6 +112,39 @@ def measured_executable(config, case):
         return '/opt/lab-victim/' + VICTIM_NAMES[case['id']]
     return '/opt/coverage/' + config + '/coverage/' + case['id']
 
+# Host-side lab configuration for cases whose rule needs a kernel object, made before the
+# container exists and undone after the journal is read (outside the measurement window).
+LAB_STATE = Path('/var/lib/telemetry-lab')
+KERNEL_MODULE = 'ts_kmp'  # in-tree text-search library: no devices, hooks or parameters
+
+def unload_kernel_module():
+    if Path('/sys/module', KERNEL_MODULE).exists():
+        command(['rmmod', KERNEL_MODULE])
+
+def host_fixture(case, output):
+    """Return (container options, cleanup) for host-side fixtures of a case."""
+    if case['id'] == 'kernel_module_load':
+        # The running kernel's own signed module, decompressed so it can be loaded from memory.
+        source = Path(command(['modinfo', '-n', KERNEL_MODULE]))
+        directory = LAB_STATE / 'kmod'
+        directory.mkdir(parents=True, exist_ok=True)
+        image = lzma.decompress(source.read_bytes()) if source.suffix == '.xz' else source.read_bytes()
+        (directory / (KERNEL_MODULE + '.ko')).write_bytes(image)
+        unload_kernel_module()
+        (output / 'host-fixture.json').write_text(json.dumps({'module': KERNEL_MODULE, 'source': str(source),
+            'sha256': hashlib.sha256(image).hexdigest()}) + '\n')
+        return ['--cap-add', 'SYS_MODULE', '--mount', f'type=bind,src={directory},dst=/opt/lab-kmod,readonly'], unload_kernel_module
+    if case['id'] == 'block_device_read':
+        # A read-only loop device over a fixture image stands in for a virtual disk.
+        image = LAB_STATE / 'block-device.img'
+        LAB_STATE.mkdir(parents=True, exist_ok=True)
+        image.write_bytes(b'telemetry-lab-fixture\n'.ljust(1 << 20, b'\0'))
+        loop = command(['losetup', '--find', '--show', '--read-only', str(image)])
+        (output / 'host-fixture.json').write_text(json.dumps({'loop_device': loop, 'container_path': '/dev/vdb',
+            'sha256': hashlib.sha256(image.read_bytes()).hexdigest()}) + '\n')
+        return ['--device', loop + ':/dev/vdb:r'], lambda: command(['losetup', '--detach', loop])
+    return [], None
+
 def container_options(case, output):
     options = ['--network', 'none', '--cap-add', 'SYS_PTRACE', '--cap-add', 'NET_ADMIN',
                '--security-opt', 'seccomp=unconfined', '--security-opt', 'apparmor=unconfined',
@@ -123,6 +157,13 @@ def container_options(case, output):
         # Runtime-renamed copies live on a private tmpfs, not in the image's upper layer.
         options += ['--tmpfs', '/opt/lab-victim:rw,exec,nosuid,size=64m']
     options += peer_witness(case, output)
+    if case['id'] == 'k8s_api_contact':
+        # The service environment Kubernetes gives every pod.
+        options += ['--env', 'KUBERNETES_SERVICE_HOST=198.18.0.6', '--env', 'KUBERNETES_SERVICE_PORT=443']
+    if case['id'] == 'namespace_external_connect':
+        # The pod-namespace label a Kubernetes runtime sets; lab-configuration.yaml
+        # restricts this namespace to the local subnet.
+        options += ['--label', 'io.kubernetes.pod.namespace=telemetry-lab']
     if case['id'] == 'host_path_read':
         host_fixture = output.resolve() / 'host-fixture'
         host_fixture.write_text('telemetry-lab-fixture\n')
@@ -132,6 +173,8 @@ def container_options(case, output):
 def prepare_container(cid, config, case):
     command(['docker', 'exec', cid, 'ip', 'addr', 'add', '169.254.169.254/32', 'dev', 'lo'])
     command(['docker', 'exec', cid, 'ip', 'addr', 'add', '198.18.0.1/32', 'dev', 'lo'])
+    if case['id'] == 'k8s_api_contact':
+        command(['docker', 'exec', cid, 'ip', 'addr', 'add', '198.18.0.6/32', 'dev', 'lo'])
     command(['docker', 'exec', cid, '/opt/coverage/' + config + '/coverage/fixture_prepare'])
     command(['docker', 'exec', cid, 'sh', '-c',
         "mkdir -p /var/lib/rpm; "
@@ -153,7 +196,7 @@ def prepare_container(cid, config, case):
 # container that shares the measured container's network namespace, so the peer's
 # events (accepting the connection, serving the session) carry the peer's container
 # ID and are not attributed to the measured program. They are kept separately.
-PEER_CASES = {'proxy_environment', 'ingress_copy', 'web_child', 'network_tool', 'shell_network',
+PEER_CASES = {'k8s_api_contact', 'namespace_external_connect', 'proxy_environment', 'ingress_copy', 'web_child', 'network_tool', 'shell_network',
               'npm_network_tool', 'netcat_exec', 'web_reverse_shell', 'interpreter_outbound',
               'java_class_download', 'remote_copy', 'ssh_nonstandard'}
 
@@ -190,7 +233,12 @@ def execute(case, config, output, image, functional_only=False):
     exe = measured_executable(config, case)
     output.mkdir(parents=True)
     options = container_options(case, output)
-    cid = command(['docker', 'create', '--name', name, *options, image])
+    fixture_options, undo_host_fixture = host_fixture(case, output)
+    try:
+        cid = command(['docker', 'create', '--name', name, *options, *fixture_options, image])
+    except Exception:
+        if undo_host_fixture: undo_host_fixture()
+        raise
     peer = None
     try:
         command(['docker', 'start', cid])
@@ -260,6 +308,8 @@ def execute(case, config, output, image, functional_only=False):
         if cleanup.returncode:
             (output / 'cleanup-error.txt').write_text(repr(cleanup.stderr))
             raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence')
+        if undo_host_fixture:
+            undo_host_fixture()
 
 def main():
     parser=argparse.ArgumentParser()
