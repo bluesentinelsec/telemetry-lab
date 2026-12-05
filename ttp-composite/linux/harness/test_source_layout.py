@@ -60,6 +60,24 @@ class SourceLayoutTests(unittest.TestCase):
                 expected |= {'internal/negative/main.rs', 'internal/fixture_prepare/main.rs'}
             self.assertEqual(paths, expected)
 
+    def test_composites_reach_the_os_through_library_apis(self):
+        # Composites perform behaviors through the language standard library or the OS-native
+        # API (libc/POSIX wrappers, x/sys/unix, the Rust libc crate, WinAPI), never by issuing a
+        # syscall number themselves. The kernel exposes BPF program loading and userfaultfd
+        # creation only as system calls (glibc and musl provide no wrapper), so those two cases
+        # are the documented exceptions.
+        raw = re.compile(r'\bsyscall\s*\(|\b(?:unix|syscall)\.(?:Raw)?Syscall6?\s*\(|libc::syscall\s*\(|\basm!?\s*\(|__asm__')
+        allowed = {'bpf_program_load', 'userfaultfd_create'}
+        found = []
+        for platform in ('linux', 'windows'):
+            for path in (ROOT / 'ttp-composite' / platform).rglob('*'):
+                if path.suffix not in ('.c', '.h', '.cpp', '.hpp', '.go', '.rs') or 'harness' in path.parts:
+                    continue
+                for number, line in enumerate(path.read_text(errors='replace').splitlines(), 1):
+                    if raw.search(line) and path.parent.name not in allowed:
+                        found.append(f'{path.relative_to(ROOT)}:{number}')
+        self.assertEqual(found, [])
+
     def test_primitive_rust_entry_points_are_in_case_directories(self):
         root = ROOT / 'ttp-primitives/rust'
         workspace = tomllib.loads((root / 'Cargo.toml').read_text())
