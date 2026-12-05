@@ -9,7 +9,7 @@ static inline void copy_helper(int dst) {
     CHECK(fchmod(dst, 0700) == 0);
 }
 static inline void execute_helper(const char *path, int memfd) {
-    int fd = memfd ? (int)syscall(SYS_memfd_create, "lab-helper", 0) :
+    int fd = memfd ? memfd_create("lab-helper", 0) :
         open(path, O_WRONLY | O_CREAT | O_TRUNC, 0700);
     CHECK(fd >= 0); copy_helper(fd);
     if (!memfd) CHECK(close(fd) == 0);
