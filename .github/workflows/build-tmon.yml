@@ -8,6 +8,8 @@ name: Build tmon (Linux)
 # kernel and root, so it is exercised by running tmon on the lab hosts, not here.
 
 on:
+  # Rebuild on demand (on main) when release inputs have aged out of artifact retention.
+  workflow_dispatch:
   push:
     branches: [main]
     paths:

@@ -1,6 +1,8 @@
 name: Build C Primitives
 
 on:
+  # Rebuild on demand (on main) when release inputs have aged out of artifact retention.
+  workflow_dispatch:
   push:
     branches: [main]
     paths:

@@ -63,6 +63,9 @@ jobs:
             rid=$(gh run list --workflow "$wf.yml" --branch main --status success \
                     --limit 1 --json databaseId -q '.[0].databaseId')
             [ -n "$rid" ] || { echo "::error::no green main run for $wf.yml"; exit 1; }
+            # Artifacts expire after the retention period; a release must not silently omit them.
+            live=$(gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" -q '[.artifacts[]|select(.expired|not)]|length')
+            [ "$live" -gt 0 ] || { echo "::error::$wf.yml run $rid has no unexpired artifacts; rebuild with: gh workflow run $wf.yml --ref main"; exit 1; }
             echo "== $wf.yml -> run $rid =="
             gh run download "$rid" -D components/
           done

@@ -195,6 +195,11 @@ def obtain_bundles(args, work):
             if not rid:
                 raise SystemExit(f'No green main run for {workflow}.yml')
             runs[workflow] = int(rid)
+            live = subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{rid}/artifacts', '-q',
+                                            '[.artifacts[]|select(.expired|not)]|length'], text=True).strip()
+            if live in ('', '0'):
+                raise SystemExit(f'{workflow}.yml run {rid} has no unexpired artifacts (retention). Rebuild it on '
+                                 f'main first: gh workflow run {workflow}.yml --ref main -R {REPO}')
             subprocess.run(['gh', 'run', 'download', rid, '-R', REPO, '-D', str(components)], check=True)
         head = subprocess.check_output(['gh', 'api', f'repos/{REPO}/commits/main', '-q', '.sha'], text=True).strip()
         version = args.version or f'0.0.0-ci.{head[:8]}'
