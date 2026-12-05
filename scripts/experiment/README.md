@@ -1,5 +1,9 @@
 # Experiment collection and replacement contract
 
+For a complete, unattended run of both operating systems use `lab-environment/scripts/campaign.py`
+([instructions](../../lab-environment/README.md#run-the-full-experiment-hands-off-campaign)).
+It drives this runner on each host. The commands below remain available for targeted runs.
+
 Run on one disposable lab host at a time with Python 3.11+ and the usual root /
 Administrator collector permissions. Linux composites also require PyYAML
 (`python3-yaml` on Debian), as does the existing qualification runner. The runner is included as `experiment/` in

@@ -39,6 +39,46 @@ These OS/instance choices mirror the CI runners so the runtime substrate matches
 Debian 13 is the `debian:trixie` container CI builds in, and Windows Server 2025
 is the `windows-2025` runner.
 
+## Run the full experiment (hands-off campaign)
+
+One command freezes the inputs, deploys the lab and starts both host queues. After it
+returns, the hosts finish the whole matrix without this machine:
+
+```sh
+cd lab-environment && npm ci
+python3 scripts/campaign.py start --release v0.4.0 --repetitions 200   # or --from-ci / --bundles DIR
+python3 scripts/campaign.py status     # progress from S3 + EC2, any time, from any machine with the state dir
+python3 scripts/campaign.py resume     # after an interruption: restart hosts, retry unresolved slots
+python3 scripts/campaign.py destroy    # separate, explicit teardown; the archive is kept
+```
+
+| Host | Queue (sequential, one program at a time) | Started by |
+|---|---|---|
+| Debian 13 | TTP primitives, then TTP composites (Falco, pinned collector fix) | `telemetry-lab-campaign.service` (systemd, survives reboots) |
+| Windows Server 2025 | five composite profiles (single-host study controller), then TTP primitives | EC2Launch tasks on every boot |
+
+- **Repetitions are accepted measurements** per test x build x mode. Collector loss,
+  failed attribution and other invalid attempts are retained under `suspect/` and
+  replaced (bounded, nine attempts per pass, up to three passes). Valid detection misses
+  and control alerts are outcomes and are never re-run. Integrity failures stop a cohort.
+- **Execution order** is randomized per repetition block by the recorded seed and logged
+  in each cohort's `plan.json`.
+- **Inputs are frozen**: the release bundles, the pinned Windows tools (`python.zip`,
+  `sysmon.zip`, `detector.zip`; pass `--tools DIR` once, they are then kept under
+  `tools/` in the archive), the Windows study payload and the campaign description are
+  uploaded before deployment. Hosts verify every digest.
+- **Permanent archive**: `s3://telemetry-lab-archive-<account>-<region>/campaigns/<id>/`
+  (created on first use: private, encrypted, versioned, never deleted by the tool).
+  Each host publishes `status.json` (heartbeat), per-cohort `raw.tgz` + SHA-256,
+  runner summaries, inventories and `done.json`. Windows composite blocks stream to
+  `windows/composites/studies/<study>/` as they finish.
+- When its queue finishes, each host stops itself once (`--keep-running` disables this).
+  The stack and volumes remain until you run `destroy`.
+- Windows uses the qualified Server 2025 AMI in us-west-2 by default (hash-pinned
+  fixtures); pass `--windows-ami-id` elsewhere. Debian uses the latest Debian 13 AMI.
+- The controller keeps local state under `~/telemetry-lab-campaigns/<id>/`
+  (`TELEMETRY_LAB_CAMPAIGNS` overrides it).
+
 ## Prerequisites
 
 - Node.js 18+ and npm
