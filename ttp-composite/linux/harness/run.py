@@ -148,6 +148,24 @@ def prepare_container(cid, config, case):
             time.sleep(0.1)
         else: raise RuntimeError('Namespace fixture did not become ready')
 
+# Cases whose measured program talks to a network peer. The peer runs in its own
+# container that shares the measured container's network namespace, so the peer's
+# events (accepting the connection, serving the session) carry the peer's container
+# ID and are not attributed to the measured program. They are kept separately.
+PEER_CASES = {'proxy_environment', 'ingress_copy', 'web_child', 'network_tool', 'shell_network',
+              'npm_network_tool', 'netcat_exec', 'web_reverse_shell', 'interpreter_outbound',
+              'java_class_download', 'remote_copy', 'ssh_nonstandard'}
+
+def prepare_peer(cid, peer, case):
+    command(['docker', 'exec', peer, 'python3', '/opt/lab-fixtures/peer.py', case['id']])
+    if case['id'] == 'ssh_nonstandard':
+        # The client side of the key pair and the pinned host key go to the measured container.
+        for file in ('sshkey', 'known_hosts'):
+            data = subprocess.run(['docker', 'exec', peer, 'cat', '/tmp/lab/' + file],
+                                  check=True, capture_output=True).stdout
+            subprocess.run(['docker', 'exec', '-i', cid, 'sh', '-c', 'umask 077; cat > /tmp/lab/' + file],
+                           input=data, check=True, capture_output=True)
+
 def execution_command(cid, config, case):
     if case['id'] in {'protected_shell', 'web_shell', 'web_child', 'web_reverse_shell', 'npm_network_tool'}:
         return ['docker','exec',cid,'python3','/opt/lab-fixtures/invoke.py',case['id'],config,'control' if case.get('control') else 'active']
@@ -159,9 +177,14 @@ def execute(case, config, output, image, functional_only=False):
     output.mkdir(parents=True)
     options = container_options(case, output)
     cid = command(['docker', 'create', '--name', name, *options, image])
+    peer = None
     try:
         command(['docker', 'start', cid])
         prepare_container(cid, config, case)
+        if case['id'] in PEER_CASES:
+            peer = command(['docker', 'run', '-d', '--name', name + '-peer', '--network', 'container:' + cid,
+                            '--label', 'telemetry-lab.role=fixture-peer', image])
+            prepare_peer(cid, peer, case)
         # Flush preparation events. The namespace fixture remains idle where needed.
         time.sleep(2 if not functional_only else 0)
         before = detector_state() if not functional_only else None
@@ -199,13 +222,15 @@ def execute(case, config, output, image, functional_only=False):
             log = ''
             collection_error = str(error)
         alerts = attributed_alerts(log, cid)
+        if peer:
+            (output / 'peer-alerts.json').write_text(json.dumps(attributed_alerts(log, peer), indent=2) + '\n')
         (output / 'journal.jsonl').write_text(log + '\n')
         (output / 'stdout.txt').write_text(execution.stdout)
         (output / 'stderr.txt').write_text(execution.stderr)
         (output / 'alerts.json').write_text(json.dumps(alerts, indent=2) + '\n')
         (output / 'health.json').write_text(json.dumps({'before':before, 'after':after}, indent=2) + '\n')
         record = {'case': case['id'], 'target_rule': case.get('rule'), 'config': config,
-                  'container_id': cid, 'started': started, 'exit_code':execution.returncode,
+                  'container_id': cid, 'peer_container_id': peer, 'started': started, 'exit_code':execution.returncode,
                   'functional_only':functional_only, 'control':bool(case.get('control')), 'executable':exe}
         record['collection_error'] = collection_error
         record.update(score(case, execution, alerts, health_ok(before,after) if before and not collection_error else False,
@@ -214,7 +239,7 @@ def execute(case, config, output, image, functional_only=False):
         return record
     finally:
         try:
-            cleanup = subprocess.run(['docker', 'rm', '-f', cid], capture_output=True, timeout=30)
+            cleanup = subprocess.run(['docker', 'rm', '-f', cid] + ([peer] if peer else []), capture_output=True, timeout=30)
         except (OSError, subprocess.SubprocessError) as error:
             (output / 'cleanup-error.txt').write_text(str(error))
             raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence') from error
