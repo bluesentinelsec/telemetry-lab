@@ -10,6 +10,22 @@ exclusion rationale for all 95 rules.
 
 The latest 25 additions and qualification are tracked in [Linux 67-rule coverage](../../../docs/linux67-coverage/README.md). Earlier twelve-rule additions are tracked in [coverage expansion](../../../docs/coverage-expansion/README.md). The validation sections below retain the historical 30-case qualification evidence.
 
+## Scope: a census of the ruleset
+
+Every one of the 95 rules was reviewed (2026-12-05). A rule is implemented when the test
+program can meet its intent itself, with lab configuration where the rule presumes site
+configuration (see [lab-configuration.yaml](lab-configuration.yaml)). The six rules not
+implemented are excluded deliberately, for one of three reasons:
+
+| Reason | Rules |
+| --- | --- |
+| **Direct system call only.** No standard-library or OS-native API exists, so every toolchain would issue the same call and the runtime could not vary the telemetry. | BPF Program Not Profiled; Unprivileged Delegation of Page Faults Handling to a Userspace Process |
+| **Execution context.** The rule requires a process outside any container, which conflicts with the unit of execution: a fresh container per run for clean state, isolation and attribution. Each keys on a fixed utility's name and arguments, which do not vary with the launching runtime. Two have container counterparts that are measured: Launch Suspicious Network Tool in Container and Netcat Remote Code Execution in Container. | User mgmt binaries; Launch Suspicious Network Tool on Host; Netcat/Socat Remote Code Execution on Host |
+| **Hardware.** The lab has no GPU; a fabricated device node would not meet the intent. | Container Accessing GPU Device |
+
+`rule-inventory.csv` records the reason for each; `test_enablement.py` requires the
+inventory to match the pinned ruleset exactly and every exclusion to state its reason.
+
 The [shared behavior contract](behavior-contract.md) fixes each case's operation,
 inputs, and required outcome for subsequent language ports.
 
