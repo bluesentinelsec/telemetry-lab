@@ -1,9 +1,9 @@
 # Linux Falco coverage: standalone C, C++, Go, and Rust composites
 
-Eighty-four standalone programs per language target 84 of the **95** supplied syscall rules in
-upstream snapshot `e822409d8a2a28c9719f56ace66e8cadebfd2bc3`. Seventy-two targets are among the 81 stock-enabled rules; twelve are enabled by the
-explicit evaluation profile, giving 93 enabled rules. Coverage is 84/95 (88.4%)
-of all supplied rules, or 84/93 (90.3%) of the evaluation profile. The supplied collections contain 25 stable,
+Eighty-nine standalone programs per language target 89 of the **95** supplied syscall rules in
+upstream snapshot `e822409d8a2a28c9719f56ace66e8cadebfd2bc3`. Seventy-six targets are among the 81 stock-enabled rules; thirteen are enabled by the
+explicit evaluation profile, giving 94 enabled rules. Coverage is 89/95 (93.7%)
+of all supplied rules, or 89/94 (94.7%) of the evaluation profile. The supplied collections contain 25 stable,
 31 incubating, and 39 sandbox rules. `manifest.json` maps each case to its own
 executable and exact target rule; `rule-inventory.csv` preserves selection and
 exclusion rationale for all 95 rules.
@@ -46,7 +46,7 @@ negative control, not a selector for another TTP. An additional standalone
 `negative` program checks the common startup baseline. Active executions must
 verify behavior; scoring records whether their exact target rule matches. A valid
 miss remains a measured outcome. Controls are expected not to match any
-of the 84 selected rules.
+of the 89 selected rules.
 
 `verify_programs.py` checks the actual artifacts: complete roster, ELF format,
 unique hashes, correct runtime loader, and absence of other cases' success
@@ -188,9 +188,9 @@ sudo python3 ttp-composite/linux/harness/run.py \
 ```
 
 The same image contains all eight C, C++, Go, and Rust configurations. A repetition schedules
-**1,352 executions**: 84 active programs and 84 same-binary controls per
-configuration, plus eight baselines. Three repetitions schedule 4,056.
-To validate just C++ (338 executions per repetition), add
+**1,432 executions**: 89 active programs and 89 same-binary controls per
+configuration, plus eight baselines. Three repetitions schedule 4,296.
+To validate just C++ (358 executions per repetition), add
 `--config linux-cpp-libstdcxx --config linux-cpp-libcxx`. The selected
 configurations are recorded in provenance. For a Go qualification with a C
 reference under the same image and host, use `--config linux-c-glibc

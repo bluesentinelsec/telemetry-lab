@@ -23,3 +23,5 @@
   enabled: true
 - rule: "GPU Management Tool Run in Container"
   enabled: true
+- rule: "Container Run as Root User"
+  enabled: true
