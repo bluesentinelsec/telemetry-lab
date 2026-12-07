@@ -1,5 +1,5 @@
-# Hands-off Windows campaign tail. EC2Launch runs this as LocalSystem on every boot,
-# after the administrator and version-query composite phases. It does nothing until both
+# Hands-off Windows campaign tail. The single-host queue (a SYSTEM scheduled task) runs this on
+# every pass, after the administrator and version-query composite phases. It does nothing until both
 # composite phases have published terminal receipts for the current generation; then it
 # runs the TTP primitives to the requested accepted repetitions, archives the evidence to
 # the permanent bucket, publishes a done receipt and optionally stops the instance once.

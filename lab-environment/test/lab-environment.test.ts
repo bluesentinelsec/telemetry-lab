@@ -233,7 +233,7 @@ test('qualification provisions its actor fixtures and TCP listener on the single
   expect(data).not.toContain('Set-MpPreference');
 });
 
-test('the serial study deploys one pair and keeps the version query in its own execution context', () => {
+test('the serial study deploys one pair and hands the phases to the SYSTEM queue after first boot', () => {
   const options = {env: {account: '123456789012', region: 'us-west-2'}, windowsQualificationOnly: true,
     singleHostCampaign: true, uncommonPortFixture: true, qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs')};
   const stack = new LabEnvironmentStack(new cdk.App(), 'SerialStudy', options);
@@ -247,8 +247,11 @@ test('the serial study deploys one pair and keeps the version query in its own e
     template.hasResourceProperties('AWS::SSM::Parameter', {Name: '/telemetry-lab/measurement-host/' + os});
   }
   const data = JSON.stringify(template.findResources('AWS::EC2::Instance'));
-  expect(data).toContain('-Phase version');
-  expect(data).toContain('-Phase admin');
+  // EC2Launch only bootstraps: it registers the administrator task and installs the SYSTEM queue.
+  expect(data).toContain('-Phase admin -RegisterOnly');
+  expect(data).toContain('install-single-host-queue.ps1');
+  expect(data).not.toContain('-Phase version');
+  expect(data).not.toContain('always');
   for (const instance of Object.values(template.findResources('AWS::EC2::Instance'))) {
     const userData = instance.Properties.UserData['Fn::Base64'];
     const body = typeof userData === 'string' ? userData :
@@ -381,14 +384,18 @@ describe('hands-off campaign', () => {
     // A campaign measures its frozen bundle, never whatever release is latest at boot.
     expect(linux).not.toContain('releases/latest');
     const windows = userData(template, 'WindowsHost');
-    expect(windows).toContain(`-KeyPrefix '${spec.prefix}/windows/composites/'`);
-    expect(windows).toContain(`-Bucket '${spec.bucket}'`);
-    expect(windows).toContain('windows-primitives.ps1');
-    const ec2Launch = JSON.parse(JSON.parse(windows)['Fn::Base64']);
+    expect(windows).toContain(`KeyPrefix = '${spec.prefix}/windows/composites/'`);
+    expect(windows).toContain(`Bucket = '${spec.bucket}'`);
+    expect(windows).toContain(`HeartbeatKey = '${spec.prefix}/windows/heartbeat.json'`);
+    expect(windows).toContain('CampaignKit = @{Bucket = ');
+    // One first-boot script; the SYSTEM queue task, not EC2Launch, carries the study across reboots.
+    const encoded = JSON.parse(windows)['Fn::Base64'];
+    const ec2Launch = JSON.parse(typeof encoded === 'string' ? encoded :
+      encoded['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'token').join(''));
     const inputs = ec2Launch.tasks[0].inputs;
-    expect(inputs.map((i: {runAs: string}) => i.runAs)).toEqual(['admin', 'admin', 'localSystem', 'localSystem']);
-    expect(inputs[3].frequency).toBe('always');
-    expect(inputs[3].content).toContain('windows-primitives.ps1');
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({frequency: 'once', runAs: 'admin'});
+    expect(inputs[0].content.indexOf('-RegisterOnly')).toBeLessThan(inputs[0].content.indexOf('install-single-host-queue.ps1'));
     template.hasOutput('CampaignId', {Value: spec.id});
     const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
     expect(policies).toContain(`:s3:::${spec.bucket}/${spec.prefix}/*`);

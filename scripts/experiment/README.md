@@ -34,9 +34,10 @@ python3 experiment/run.py /path/to/extracted-windows-bundle /path/to/new-campaig
 
 The launcher deploys one stack containing one Debian VM and one Windows VM. Use
 `--repetitions 1` for the dry run. All five Windows profiles and all eight builds
-reuse the same Windows instance. CDK installs the local fixtures. EC2Launch runs
-the version-query profile under LocalSystem and the other profiles under the
-administrator account. The campaign verifies the active Sysmon policy after each
+reuse the same Windows instance. CDK installs the local fixtures. A SYSTEM
+scheduled task (`TelemetryLab-Queue`, at boot and every 5 minutes) runs the
+version-query profile under LocalSystem and starts the other profiles in the
+administrator account's task; it also takes the reboots between builds. The campaign verifies the active Sysmon policy after each
 switch and rotates the starting build in successive blocks of up to 20 repetitions.
 The Linux host is available for the ordinary release runner. Run primitives on
 the Windows host after the composite phases finish.

@@ -56,7 +56,8 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
-          foreach ($f in 'scripts/campaign/windows-primitives.ps1', 'scripts/run-single-host-study.ps1') {
+          foreach ($f in 'scripts/campaign/windows-primitives.ps1', 'scripts/run-single-host-study.ps1',
+                     'scripts/single-host-queue.ps1', 'scripts/single-host-watch.ps1', 'scripts/install-single-host-queue.ps1') {
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors)
             if ($errors) { $errors; $bad = 1 } else { "$f parses" }

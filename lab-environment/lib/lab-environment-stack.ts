@@ -42,6 +42,11 @@ const SUBSTRATE_DOCKERFILE_B64 = Buffer.from(
  * AWS account; filtering by owner (rather than a hardcoded AMI ID) is what keeps
  * the app portable across regions and accounts.
  */
+// Staged together on a single-host Windows study: the controller, the SYSTEM queue and watchdog
+// that drive it across reboots, and the first-boot installer that registers them.
+export const SINGLE_HOST_SCRIPTS = ['run-single-host-study.ps1', 'single-host-queue.ps1', 'single-host-watch.ps1',
+  'install-single-host-queue.ps1'];
+
 const DEBIAN_AMI_OWNER = '136693071363';
 
 /**
@@ -353,9 +358,15 @@ export class LabEnvironmentStack extends cdk.Stack {
     const studyProbes = props.linuxOnly ? undefined : new assets.Asset(this, 'WindowsStudyProbes', {
       path: path.join(__dirname, '../scripts/storage-probe'),
     });
-    const serialRunner = props.singleHostCampaign
-      ? new assets.Asset(this, 'SingleHostRunner', {path: path.join(__dirname, '../scripts/run-single-host-study.ps1')})
-      : undefined;
+    // The single-host study: its controller plus the SYSTEM queue, watchdog and their installer.
+    let serialRunner: assets.Asset | undefined;
+    if (props.singleHostCampaign) {
+      const runnerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'telemetry-lab-runner-'));
+      for (const name of SINGLE_HOST_SCRIPTS) {
+        fs.copyFileSync(path.join(__dirname, '../scripts', name), path.join(runnerDir, name));
+      }
+      serialRunner = new assets.Asset(this, 'SingleHostRunner', {path: runnerDir});
+    }
     const qualificationPayload = props.qualificationPayload
       ? new assets.Asset(this, 'NativeQualificationInput', {path: props.qualificationPayload})
       : undefined;
@@ -454,8 +465,6 @@ export class LabEnvironmentStack extends cdk.Stack {
       //   3. Install the AWS CLI for moving bundles/data to and from S3.
       const windowsCommands: string[] = [];
       let systemVersionQuery: string | undefined;
-      let serialAdmin: string | undefined;
-      let campaignPrimitives: string | undefined;
       const stageScript = (relativePath: string) => {
         const name = path.basename(relativePath);
         const content = gzipSync(fs.readFileSync(path.join(__dirname, '../scripts', relativePath))).toString('base64');
@@ -508,24 +517,27 @@ export class LabEnvironmentStack extends cdk.Stack {
           if (serialRunner) {
             const studyId = createHash('sha256').update(qualificationPayload.assetHash + serialRunner.assetHash).digest('hex').slice(0, 24);
             new cdk.CfnOutput(this, 'WindowsStudyId', {value: studyId});
-            const controller = 'C:\\Program Files\\TelemetryLabStudy\\run-single-host-study.ps1';
-            const refresh = `Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${controller}' -ErrorAction Stop | Out-Null`;
+            // EC2Launch runs this once, as the administrator: stage the study scripts, register the
+            // administrator task, then hand the host to the SYSTEM queue and watchdog tasks. Nothing
+            // runs from EC2Launch after the first boot, so its reboot handling cannot skip a phase.
+            const dir = 'C:\\Program Files\\TelemetryLabStudy';
             // A campaign writes composite evidence straight into its permanent archive.
             const resultsBucket = campaign ? campaign.bucket : dataBucket.bucketName;
-            const keyPrefix = campaign ? ` -KeyPrefix '${campaign.prefix}/windows/composites/'` : '';
-            const runner = `& '${controller}' -StudyId '${studyId}' -AssetBucket '${qualificationPayload.s3BucketName}' -AssetKey '${qualificationPayload.s3ObjectKey}' -Bucket '${resultsBucket}' -Region '${this.region}'${keyPrefix}`;
-            serialAdmin = ["$ErrorActionPreference = 'Stop'",
-              "New-Item -Force -ItemType Directory 'C:\\Program Files\\TelemetryLabStudy' | Out-Null", refresh, "Start-Service AmazonSSMAgent -ErrorAction Continue",
-              "& 'C:\\lab\\install-local-address.ps1'", runner + ' -Phase admin'].join('\n');
-            systemVersionQuery = runner + ' -Phase version';
-            if (campaign && campaignKit) {
-              const kit = 'C:\\Program Files\\TelemetryLabStudy\\campaign';
-              campaignPrimitives = ["$ErrorActionPreference = 'Stop'",
-                `New-Item -Force -ItemType Directory '${kit}' | Out-Null`,
-                `Read-S3Object -BucketName '${campaignKit.s3BucketName}' -Key '${campaignKit.s3ObjectKey}' -Region '${this.region}' -File '${kit}\\kit.zip' | Out-Null`,
-                `Expand-Archive -Force '${kit}\\kit.zip' '${kit}'`,
-                `& '${kit}\\windows-primitives.ps1' -Config '${kit}\\campaign.json' -StudyId '${studyId}'`].join('\n');
-            }
+            const keyPrefix = campaign ? `${campaign.prefix}/windows/composites/` : '';
+            const heartbeatKey = campaign ? `${campaign.prefix}/windows/heartbeat.json` : `studies/${studyId}/campaign/heartbeat.json`;
+            const kit = campaign && campaignKit
+              ? `; CampaignKit = @{Bucket = '${campaignKit.s3BucketName}'; Key = '${campaignKit.s3ObjectKey}'}` : '';
+            windowsCommands.push(
+              `New-Item -Force -ItemType Directory '${dir}' | Out-Null`,
+              '$deadline = (Get-Date).AddMinutes(4)',
+              `do { try { Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${dir}\\runner.zip' -ErrorAction Stop | Out-Null; break } catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 5 } } while ($true)`,
+              `Expand-Archive -Force '${dir}\\runner.zip' '${dir}'`,
+              `$studyArgs = @{StudyId = '${studyId}'; AssetBucket = '${qualificationPayload.s3BucketName}'; AssetKey = '${qualificationPayload.s3ObjectKey}'; ` +
+                `Bucket = '${resultsBucket}'; Region = '${this.region}'; KeyPrefix = '${keyPrefix}'}`,
+              `($studyArgs + @{HeartbeatKey = '${heartbeatKey}'${kit}}) | ConvertTo-Json | Set-Content '${dir}\\queue.json' -Encoding UTF8`,
+              `& '${dir}\\run-single-host-study.ps1' @studyArgs -Phase admin -RegisterOnly`,
+              `& '${dir}\\install-single-host-queue.ps1'`,
+            );
           } else {
             const runtime = assignedRuntime;
             const runtimeArgument = runtime ? ` -Runtime '${runtime}'` : '';
@@ -613,13 +625,10 @@ export class LabEnvironmentStack extends cdk.Stack {
       const defaultUserData = ec2.UserData.forWindows();
       defaultUserData.addCommands(...windowsCommands);
       // EC2Launch supplies the account at boot. Only the dedicated version-query runner inherits SYSTEM.
-      const windowsUserData = systemVersionQuery ? ec2.UserData.custom(JSON.stringify({
+      const windowsUserData = systemVersionQuery || serialRunner ? ec2.UserData.custom(JSON.stringify({
         version: '1.1', tasks: [{task: 'executeScript', inputs: [
           {frequency: 'once', type: 'powershell', runAs: 'admin', content: windowsCommands.join('\n')},
-          ...(serialAdmin ? [{frequency: 'always', type: 'powershell', runAs: 'admin', content: serialAdmin}] : []),
-          {frequency: serialAdmin ? 'always' : 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery},
-          // The campaign tail waits for both composite phases, then runs the primitives.
-          ...(campaignPrimitives ? [{frequency: 'always', type: 'powershell', runAs: 'localSystem', content: campaignPrimitives}] : []),
+          ...(systemVersionQuery ? [{frequency: 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery}] : []),
         ]}],
       })) : defaultUserData;
       const windows = new ec2.Instance(this, 'WindowsHost', {
