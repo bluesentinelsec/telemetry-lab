@@ -168,8 +168,11 @@ class HostScriptTests(unittest.TestCase):
         # EC2Launch once skipped the study after a reboot requested from inside its script list.
         self.assertNotIn('Restart-Computer', (HERE / 'run-single-host-study.ps1').read_text())
         queue = (HERE / 'single-host-queue.ps1').read_text()
-        self.assertEqual(queue.count('Restart-Computer'), 1)
-        self.assertLess(queue.index('Set-Content $rebooting'), queue.index('Restart-Computer'))
+        # Two planned reboots (Defender removal, build boundary), each after marking the boot.
+        self.assertEqual(queue.count('Restart-Computer'), 2)
+        for reboot in re.finditer('Restart-Computer', queue):
+            self.assertIn('Set-Content $rebooting', queue[queue.rindex('if (', 0, reboot.start()):reboot.start()])
+        self.assertLess(queue.index('Get-Service -Name WinDefend'), queue.index('-Phase admin'))
         self.assertLess(queue.index('-Phase admin'), queue.index('-Phase version'))
         self.assertLess(queue.index('-Phase version'), queue.index('windows-primitives.ps1'))
 
@@ -179,6 +182,8 @@ class HostScriptTests(unittest.TestCase):
         self.assertIn("Register-Every 'TelemetryLab-Queue' 'single-host-queue.ps1' 5 -AtStartup", text)
         self.assertIn("Register-Every 'TelemetryLab-Watch' 'single-host-watch.ps1' 10", text)
         self.assertIn('NoAutoUpdate', text)
+        self.assertIn('Uninstall-WindowsFeature -Name Windows-Defender', text)
+        self.assertLess(text.index('Uninstall-WindowsFeature'), text.index("Start-ScheduledTask -TaskName 'TelemetryLab-Queue'"))
         self.assertIn("TelemetryLab-Queue", campaign.WINDOWS_RESUME)
 
 

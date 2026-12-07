@@ -86,6 +86,25 @@ function Invoke-LocalCapture($folder, $buildRuntime, $modes) {
         Copy-Item "$buildDir/build-manifest.json" "$e/build-manifest.json"
         $owned = [System.Collections.Generic.List[string]]::new()
         $originalPath = $env:Path
+        # A reboot or stop during a measurement leaves its copies behind (the finally block never
+        # ran). Remove only files that are byte-identical to one of this payload's measured
+        # programs; anything else at these paths stops the measurement.
+        $measured = @(Get-ChildItem "$Payload/builds" -Directory | ForEach-Object {
+            $m = Get-Content "$($_.FullName)/build-manifest.json" -Raw | ConvertFrom-Json
+            @($m.programs | Where-Object {$_.case_id -eq 'local_image_query'}).sha256.ToUpperInvariant()
+        })
+        $stale = @()
+        foreach ($path in @("$fixture\control\route.exe","$fixture\DavWWWRoot\route.exe",$image)) {
+            if (!(Test-Path -LiteralPath $path)) {continue}
+            $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            if ($digest -notin $measured) {throw "Unexpected file at fixture path $path"}
+            Remove-Item -LiteralPath $path -ErrorAction Stop
+            $wait = [Diagnostics.Stopwatch]::StartNew()
+            while ((Test-Path -LiteralPath $path) -and $wait.Elapsed.TotalSeconds -lt 30) {Start-Sleep -Milliseconds 200}
+            if (Test-Path -LiteralPath $path) {throw "Could not remove the interrupted copy at $path"}
+            $stale += @{path=$path; sha256=$digest}
+        }
+        if ($stale) {@{removed=$stale} | ConvertTo-Json -Depth 3 | Set-Content "$e/stale-fixture.json" -Encoding UTF8}
         try {
             foreach ($path in @("$fixture\control\route.exe","$fixture\DavWWWRoot\route.exe",$image)) {
                 [IO.File]::Copy($binary, $path, $false)

@@ -129,7 +129,8 @@ if ('retained_marker' -in $Cases -and (Test-Path "$payloadPath/retained-template
     Copy-Item -LiteralPath "$payloadPath/retained-template.exe" -Destination 'C:\lab\study-probes\RetainedMarker.template.exe' -Force
     $receipt.sha256 | Set-Content -Encoding ascii 'C:\lab\study-probes\retained.sha256'
 }
-$results = New-Item -Type Directory "$out/evidence"
+# A resumed block (after a reboot mid-repetition) reuses its evidence folder and receipts.
+$results = New-Item -Type Directory -Force:$Resume "$out/evidence"
 @{
     sensor_profile = $profile.name
     profile_sha256 = $profile.sha256

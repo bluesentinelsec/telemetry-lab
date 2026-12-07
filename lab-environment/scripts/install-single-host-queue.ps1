@@ -24,6 +24,21 @@ foreach ($service in 'wuauserv', 'UsoSvc') {
     } catch {Write-Warning "Could not disable ${service}: $($_.Exception.Message)"}
 }
 
+# The lab measures the detection pipeline under test (Sysmon + Hayabusa), not an antivirus
+# product: exclude the lab paths, turn real-time and behavior monitoring off, then remove
+# Defender. Left on, it scanned every measured program (Sysmon event 10 from MsMpEng.exe) and
+# fixture reads failed with EINVAL, the error Windows returns for a file it blocks as a threat.
+# The removal completes at the next boot, which the queue takes before measuring.
+$labPaths = 'C:\lab', 'C:\Temp', $here
+try {
+    Add-MpPreference -ExclusionPath $labPaths -ErrorAction Stop
+    Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableIOAVProtection $true `
+        -DisableScriptScanning $true -MAPSReporting Disabled -SubmitSamplesConsent NeverSend -ErrorAction Stop
+} catch {Write-Warning "Could not configure Defender before removal: $($_.Exception.Message)"}
+if ((Get-WindowsFeature -Name Windows-Defender).InstallState -eq 'Installed') {
+    Uninstall-WindowsFeature -Name Windows-Defender -ErrorAction Stop | Out-Null
+}
+
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
 $system = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
