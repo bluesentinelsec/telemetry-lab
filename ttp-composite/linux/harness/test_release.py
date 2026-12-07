@@ -22,7 +22,8 @@ class ReleaseTests(unittest.TestCase):
             linux=['linux-c-glibc','linux-c-musl','linux-cpp-libstdcxx','linux-cpp-libcxx',
                    'linux-go-cgo','linux-go-static','linux-rust-gnu','linux-rust-musl']
             windows=['windows-c-ucrt','windows-c-msvcrt','windows-cpp-libstdcxx',
-                     'windows-cpp-libcxx','windows-go-cgo','windows-go-static']
+                     'windows-cpp-libcxx','windows-go-cgo','windows-go-static',
+                     'windows-rust-msvc-dynamic','windows-rust-gnu']
             for config in linux+windows:
                 win=config.startswith('windows');suffix='.exe' if win else ''
                 primitives=['empty','file_io','spawn','process_enumeration','thread_create',
@@ -31,13 +32,14 @@ class ReleaseTests(unittest.TestCase):
                 if not win:
                     primitives+=['process_exec']
                 for name in primitives:fixture(config+'/'+name+suffix)
+            fixture('windows-rust-msvc-dynamic/VCRUNTIME140.dll')
             for config in linux:
                 fixture('composite-'+config+'/falco_helper')
                 ids=[c['id'] for c in json.loads((repo/'ttp-composite/linux/harness/manifest.json').read_text())['cases']]
                 for name in ids+['negative','fixture_prepare']:
                     fixture('composite-'+config+'/coverage/'+name)
                     (components/('composite-'+config+'/coverage/'+name)).write_text('standalone '+name)
-            windows_composites=windows+['windows-rust-msvc-dynamic','windows-rust-gnu']
+            windows_composites=windows
             selected=json.loads((repo/'ttp-composite/windows/harness/selection.json').read_text())['candidates']
             windows_composites=[c for c in windows_composites if (repo/'ttp-composite/windows'/c.split('-')[1]).is_dir()]
             for config in windows_composites:
@@ -81,8 +83,8 @@ class ReleaseTests(unittest.TestCase):
                 for config in windows:
                     for primitive in manifest['primitives']:
                         self.assertIn('telemetry-lab-test-windows/ttp-primitives/'+config+'/'+primitive+'.exe',names)
-                for config in windows_composites[len(windows):]:
-                    self.assertFalse(any(n.startswith('telemetry-lab-test-windows/ttp-primitives/'+config+'/') for n in names))
+                # Dynamically linked runtimes ship beside the primitives.
+                self.assertIn('telemetry-lab-test-windows/ttp-primitives/windows-rust-msvc-dynamic/VCRUNTIME140.dll',names)
                 for support in ['selection.json','rule-inventory.csv','analyze.py'] + (['run.ps1','run-batch.ps1','run_native.py'] if selected else []):
                     self.assertIn(prefix+'coverage/'+support,names)
 

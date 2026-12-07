@@ -10,7 +10,7 @@
 //!
 //! At the syscall level this is the tcp_client path plus HTTP framing in the
 //! payload; the point is the request/response round-trip, not a full HTTP client.
-//! Linux-only for this pass (Winsock on Windows -- issue #44).
+//! Portable: std::net uses BSD sockets on Linux and Winsock on Windows.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};

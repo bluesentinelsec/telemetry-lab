@@ -8,11 +8,13 @@ on:
     paths:
       - 'ttp-primitives/rust/**'
       - 'tools/**'
+      - 'ttp-composite/windows/harness/bundle_runtime.py'
       - '.github/workflows/build-rust.yml'
   pull_request:
     paths:
       - 'ttp-primitives/rust/**'
       - 'tools/**'
+      - 'ttp-composite/windows/harness/bundle_runtime.py'
       - '.github/workflows/build-rust.yml'
 
 jobs:
@@ -76,6 +78,115 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Upload verified primitives
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.config }}
+          path: |
+            dist/${{ matrix.config }}
+            substrate-${{ matrix.config }}.json
+
+  windows:
+    # Same two configurations as the Windows Rust composites (windows-native.yml):
+    # the CRT is dynamically linked in both, so linkage is held constant and only
+    # the C runtime varies -- UCRT (MSVC target, plus VCRUNTIME140) vs msvcrt.dll
+    # (GNU target, MINGW64 gcc as linker; the same toolchain as the C msvcrt
+    # build). process_exec is Linux-only (no exec-replace on Windows, issue #44).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - config: windows-rust-msvc-dynamic
+            target: x86_64-pc-windows-msvc
+            rustflags: "-C target-feature=-crt-static"
+            name: Windows (MSVC, dynamic UCRT)
+          - config: windows-rust-gnu
+            target: x86_64-pc-windows-gnu
+            msystem: MINGW64
+            rustflags: "-C target-feature=-crt-static -C linker=gcc -C link-self-contained=no"
+            name: Windows (GNU, dynamic msvcrt)
+
+    name: ${{ matrix.name }}
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      PRIMS: empty file_io spawn process_enumeration thread_create directory_enumeration memory_allocate pipe_ipc tcp_client tcp_server dns_lookup http_client
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # rust-gnu links with MINGW64 gcc; path-type inherit keeps rustup/cargo visible.
+      - if: matrix.msystem
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          path-type: inherit
+          install: mingw-w64-x86_64-gcc
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal --target ${{ matrix.target }}
+          if ($LASTEXITCODE) { throw 'Rust installation failed' }
+          rustup override set 1.98.1
+
+      - name: Test, build and stage primitives
+        if: matrix.config == 'windows-rust-msvc-dynamic'
+        working-directory: ttp-primitives/rust
+        run: |
+          cargo test --release --target ${{ matrix.target }} --workspace --exclude process_exec
+          if ($LASTEXITCODE) { throw 'cargo test failed' }
+          cargo build --release --target ${{ matrix.target }} --workspace --exclude process_exec
+          if ($LASTEXITCODE) { throw 'cargo build failed' }
+          New-Item -ItemType Directory -Force "../../dist/${{ matrix.config }}" | Out-Null
+          foreach ($p in $env:PRIMS -split ' ') { Copy-Item "target/${{ matrix.target }}/release/$p.exe" "../../dist/${{ matrix.config }}/" }
+
+      - name: Test, build and stage primitives
+        if: matrix.config == 'windows-rust-gnu'
+        working-directory: ttp-primitives/rust
+        shell: msys2 {0}
+        run: |
+          set -eu
+          cargo test --release --target ${{ matrix.target }} --workspace --exclude process_exec
+          cargo build --release --target ${{ matrix.target }} --workspace --exclude process_exec
+          mkdir -p ../../dist/${{ matrix.config }}
+          for p in $PRIMS; do cp target/${{ matrix.target }}/release/$p.exe ../../dist/${{ matrix.config }}/; done
+
+      - name: Verify substrate
+        run: |
+          python tools/verify_substrate.py `
+            --config ${{ matrix.config }} `
+            --json substrate-${{ matrix.config }}.json `
+            dist/${{ matrix.config }}
+          if ($LASTEXITCODE) { throw 'substrate verification failed' }
+
+      # Ship the dynamically linked runtime beside the exes, as the C++ primitives
+      # and the Rust composites do: the loader searches the exe's directory first,
+      # so the primitives run on a stock host with no redistributable installed.
+      # bundle_runtime.py copies the import closure found in --runtime-bin only
+      # (VCRUNTIME140.dll for MSVC; MSYS2 DLLs, if any, for GNU); UCRT and
+      # msvcrt.dll are Windows system DLLs and are never copied.
+      - name: Bundle runtime DLLs
+        if: matrix.config == 'windows-rust-msvc-dynamic'
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64" -Directory -Filter '*.CRT' | Sort-Object FullName | Select-Object -Last 1
+          if (!$crt) { throw 'Cannot locate the MSVC redistributable' }
+          python ttp-composite/windows/harness/bundle_runtime.py dist/${{ matrix.config }} --runtime-bin $crt.FullName
+          if ($LASTEXITCODE) { throw 'bundling failed' }
+          if (!(Test-Path "dist/${{ matrix.config }}/VCRUNTIME140.dll")) { throw 'VCRUNTIME140.dll was not bundled' }
+          Get-ChildItem dist/${{ matrix.config }}
+
+      - name: Bundle runtime DLLs
+        if: matrix.config == 'windows-rust-gnu'
+        shell: msys2 {0}
+        run: |
+          set -eu
+          python ttp-composite/windows/harness/bundle_runtime.py dist/${{ matrix.config }} --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
+          ls -l dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
