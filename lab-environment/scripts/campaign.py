@@ -341,9 +341,6 @@ def start(args):
     seed = args.seed if args.seed is not None else secrets.randbelow(2**31)
     pool = dict(linux=plan_hosts('linux', args.linux_hosts, args.repetitions, seed),
                 windows=plan_hosts('windows', args.windows_hosts, args.repetitions, seed))
-    # A pool host keeps only its own share of the evidence; size its volume for that share.
-    largest = max(h['repetitions'] for hosts in pool.values() for h in hosts)
-    disk = args.disk_gib or (None if largest > 20 else 100)
     spec = dict(id=cid, bucket=bucket, prefix=prefix, region=args.region, repetitions=args.repetitions, seed=seed,
                 stop_when_done=not args.keep_running, hosts=pool,
                 linux=dict(key=f'{prefix}/inputs/{linux_bundle.name}', sha256=sha256(linux_bundle)),
@@ -365,7 +362,7 @@ def start(args):
     aws.put(packaging / 'single-host.zip', bucket, f'{prefix}/inputs/windows-study.zip')
     aws.put(work / 'manifest.json', bucket, f'{prefix}/campaign.json')
     context = cdk_context(args.stack, args.region, spec_file, packaging / 'single-host.zip',
-                          args.windows_ami_id, args.debian_ami_id, disk)
+                          args.windows_ami_id, args.debian_ami_id, args.disk_gib)
     state = dict(id=cid, bucket=bucket, prefix=prefix, region=args.region, stack=args.stack, context=context,
                  expected=manifest['expected'], repetitions=args.repetitions, hosts=pool, outputs=None)
     save_state(state)
@@ -759,7 +756,7 @@ def main():
     p.add_argument('--debian-ami-id')
     p.add_argument('--linux-hosts', type=int, default=1, help='identical Debian hosts sharing the repetitions (default 1)')
     p.add_argument('--windows-hosts', type=int, default=1, help='identical Windows hosts sharing the repetitions (default 1)')
-    p.add_argument('--disk-gib', type=int, help='root volume per host (default 300, or 100 when no host runs more than 20 repetitions)')
+    p.add_argument('--disk-gib', type=int, help='root volume per host (default 300 for campaigns)')
     p.add_argument('--keep-running', action='store_true', help='do not stop each host after its queue finishes')
     for name, helptext in [('status', 'show progress from S3 and EC2'), ('resume', 'restart stopped hosts and retry unresolved work'),
                            ('verify', 'check every host against the plan and write the campaign index'),
