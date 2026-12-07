@@ -203,24 +203,33 @@ def obtain_bundles(args, work):
         components = work / 'components'
         components.mkdir(exist_ok=True)
         runs = {}
+        branches = {}
+
+        def green_run(workflow, branch):
+            return subprocess.check_output(['gh', 'run', 'list', '-R', REPO, '--workflow', workflow + '.yml', '--branch',
+                                            branch, '--status', 'success', '--limit', '1', '--json', 'databaseId',
+                                            '-q', '.[0].databaseId'], text=True).strip()
         for workflow in COMPONENT_WORKFLOWS:
-            rid = subprocess.check_output(['gh', 'run', 'list', '-R', REPO, '--workflow', workflow + '.yml', '--branch',
-                                           'main', '--status', 'success', '--limit', '1', '--json', 'databaseId',
-                                           '-q', '.[0].databaseId'], text=True).strip()
+            # A feature branch only runs the workflows its paths touch; the rest come from main.
+            branch = args.branch if args.branch and green_run(workflow, args.branch) else 'main'
+            rid = green_run(workflow, branch)
             if not rid:
-                raise SystemExit(f'No green main run for {workflow}.yml')
+                raise SystemExit(f'No green {branch} run for {workflow}.yml')
             runs[workflow] = int(rid)
+            branches[workflow] = branch
             live = subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{rid}/artifacts', '-q',
                                             '[.artifacts[]|select(.expired|not)]|length'], text=True).strip()
             if live in ('', '0'):
                 raise SystemExit(f'{workflow}.yml run {rid} has no unexpired artifacts (retention). Rebuild it on '
                                  f'main first: gh workflow run {workflow}.yml --ref main -R {REPO}')
             subprocess.run(['gh', 'run', 'download', rid, '-R', REPO, '-D', str(components)], check=True)
-        head = subprocess.check_output(['gh', 'api', f'repos/{REPO}/commits/main', '-q', '.sha'], text=True).strip()
+        head = subprocess.check_output(['gh', 'api', f'repos/{REPO}/commits/{args.branch or "main"}', '-q', '.sha'],
+                                       text=True).strip()
         version = args.version or f'0.0.0-ci.{head[:8]}'
         env = dict(os.environ, GITHUB_SHA=head, BUILD_TIME=now().strftime('%Y-%m-%dT%H:%M:%SZ'))
         subprocess.run(['bash', 'scripts/assemble-release.sh', version, str(components), str(out)], cwd=ROOT, env=env, check=True)
-        provenance.update(ci_runs=runs, main_commit=head, version=version)
+        provenance.update(ci_runs=runs, ci_run_branches=branches, version=version,
+                          **({'branch': args.branch, 'branch_commit': head} if args.branch else {'main_commit': head}))
     else:
         for item in Path(args.bundles).iterdir():
             if item.name.endswith(('-linux.tar.gz', '-windows.zip')):
@@ -572,6 +581,8 @@ def main():
     source.add_argument('--from-ci', action='store_true', help='assemble bundles from the latest green main CI artifacts')
     source.add_argument('--bundles', help='directory with telemetry-lab-*-linux.tar.gz and -windows.zip')
     p.add_argument('--version', help='bundle version label for --from-ci (default 0.0.0-ci.<commit>)')
+    p.add_argument('--branch', help="with --from-ci, prefer this branch's green CI runs (feature validation before merge); "
+                                    'workflows the branch did not run come from main')
     p.add_argument('--repetitions', type=int, default=200, help='accepted measurements per test/build/mode (default 200)')
     p.add_argument('--seed', type=int, help='randomization seed for the execution order (default: random, recorded)')
     p.add_argument('--region', default=os.environ.get('AWS_REGION') or os.environ.get('AWS_DEFAULT_REGION') or 'us-west-2')
@@ -593,6 +604,8 @@ def main():
     args = parser.parse_args()
     if args.command == 'start' and args.repetitions < 1:
         parser.error('--repetitions must be positive')
+    if args.command == 'start' and args.branch and not args.from_ci:
+        parser.error('--branch requires --from-ci')
     {'start': start, 'status': status, 'resume': resume, 'destroy': destroy}[args.command](args)
 
 

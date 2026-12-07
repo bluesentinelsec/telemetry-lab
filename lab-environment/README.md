@@ -52,6 +52,10 @@ python3 scripts/campaign.py resume     # after an interruption: restart hosts, r
 python3 scripts/campaign.py destroy    # separate, explicit teardown; the archive is kept
 ```
 
+To validate a feature branch before merging, `start --from-ci --branch <branch>` uses that
+branch's green CI builds and main's for workflows the branch did not run; `campaign.json`
+records which run (and branch) each component came from.
+
 | Host | Queue (sequential, one program at a time) | Started by |
 |---|---|---|
 | Debian 13 | TTP primitives, then TTP composites (Falco, pinned collector fix) | `telemetry-lab-campaign.service` (systemd, survives reboots) |
