@@ -40,6 +40,9 @@ mkdir -p "$ROOT/state" "$ROOT/evidence" "$ROOT/logs"
 cd "$ROOT"
 exec 9>/run/telemetry-lab-campaign.lock
 flock -n 9 || { echo 'Campaign queue already running'; exit 0; }
+# First boot: provisioning (Falco, Docker, tools) is still running in cloud-final. Later boots
+# return at once. Recoverable cloud-init warnings exit non-zero; staging verifies what it needs.
+cloud-init status --wait >/dev/null 2>&1 || true
 [ -f state/started ] || date -u +%Y-%m-%dT%H:%M:%SZ > state/started
 rm -f state/error
 
@@ -163,7 +166,15 @@ run_cohort() {  # run_cohort <cohort> [runner args...]
 stage
 log 'Linux primitives'
 run_cohort primitives
-[ -f state/composites.done ] || setup_detector
+if [ ! -f state/composites.done ]; then
+  # Containers left by measurements a reboot interrupted; those attempts are retried.
+  stale=$(docker ps -aq)
+  if [ -n "$stale" ]; then
+    log "Removing $(echo "$stale" | wc -l) containers left by an interrupted run"
+    docker rm -f $stale >/dev/null
+  fi
+  setup_detector
+fi
 log 'Linux composites'
 run_cohort composites --batch-size 16
 publish done

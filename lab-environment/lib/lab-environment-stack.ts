@@ -386,8 +386,8 @@ export class LabEnvironmentStack extends cdk.Stack {
     }
     const archive = campaign ? s3.Bucket.fromBucketName(this, 'CampaignArchive', campaign.bucket) : undefined;
     if (campaign && campaignKit) {
-      // Install and start the queue as the last provisioning step. The unit orders itself
-      // after cloud-final, so it begins once this user data has finished.
+      // Install and start the queue as the last provisioning step. The queue waits for
+      // cloud-init to finish, and systemd starts it again at every later boot.
       const kit = '/usr/local/lib/telemetry-lab-campaign';
       debianUserData.addCommands(
         `mkdir -p /etc/telemetry-lab ${kit}`,

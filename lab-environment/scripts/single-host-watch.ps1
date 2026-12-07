@@ -39,7 +39,8 @@ $beat = [ordered]@{
     boot_time = $lastBoot.ToString('o'); last_progress = $progress.ToString('o')
     idle_minutes = [Math]::Round(($now - $progress).TotalMinutes, 1)
     queue = if ($queueTask) {[string]$queueTask.State} else {'missing'}
-    queue_log = @(Get-Content -LiteralPath "$state\queue.log" -Tail 3 -ErrorAction SilentlyContinue)
+    # Plain strings: Windows PowerShell 5.1 serializes Get-Content lines with their file metadata.
+    queue_log = @(Get-Content -LiteralPath "$state\queue.log" -Tail 3 -ErrorAction SilentlyContinue | ForEach-Object {[string]$_})
     watchdog_reboots = $reboots; action = 'none'
 }
 $stalled = !$finished -and ($now - $lastBoot).TotalMinutes -ge $StallMinutes -and ($now - $progress).TotalMinutes -ge $StallMinutes

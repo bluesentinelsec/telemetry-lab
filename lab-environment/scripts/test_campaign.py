@@ -145,6 +145,19 @@ class HostScriptTests(unittest.TestCase):
         self.assertIn('--resume', text)
         self.assertIn('upload_verified "$cohort.tgz"', text)
 
+    def test_linux_queue_restarts_at_boot_and_stops_before_docker(self):
+        # Ordering after cloud-final.service (which runs after multi-user.target) made systemd
+        # delete this unit's start job at boot and its stop job at shutdown.
+        unit = (HERE / 'campaign' / 'telemetry-lab-campaign.service').read_text()
+        after = next(line for line in unit.splitlines() if line.startswith('After='))
+        self.assertNotIn('cloud-final', after)
+        self.assertIn('docker.service', after)
+        self.assertIn('WantedBy=multi-user.target', unit)
+        self.assertIn('KillMode=control-group', unit)
+        script = (HERE / 'campaign' / 'linux-host.sh').read_text()
+        self.assertLess(script.index('flock -n 9'), script.index('cloud-init status --wait'))
+        self.assertLess(script.index('docker rm -f $stale'), script.index('run_cohort composites'))
+
     def test_windows_controller_routes_every_object_through_the_key_prefix(self):
         text = (HERE / 'run-single-host-study.ps1').read_text()
         self.assertIn('$prefix = "${KeyPrefix}studies/$StudyId"', text)

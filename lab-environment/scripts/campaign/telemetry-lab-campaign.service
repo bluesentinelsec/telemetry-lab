@@ -1,7 +1,10 @@
 [Unit]
 Description=telemetry-lab hands-off campaign queue
-# Wait for first-boot provisioning (Falco, Docker, tools) before staging.
-After=cloud-final.service docker.service network-online.target
+# Started at every boot. It must not order itself after cloud-final.service: cloud-final runs
+# after multi-user.target, which wants this unit, so systemd would break that cycle by deleting
+# this unit's start job at boot and its stop job at shutdown. linux-host.sh waits for
+# cloud-init itself. Ordering after docker.service stops the queue before Docker at shutdown.
+After=docker.service network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=3600
 StartLimitBurst=5
@@ -13,8 +16,10 @@ Environment=HOME=/root
 ExecStart=/usr/local/lib/telemetry-lab-campaign/linux-host.sh
 Restart=on-failure
 RestartSec=120
-TimeoutStopSec=300
-KillMode=mixed
+# A stop (shutdown or reboot) terminates the runner at once, while Docker is still up. The
+# interrupted attempts are retried when the queue resumes at the next boot.
+TimeoutStopSec=60
+KillMode=control-group
 
 [Install]
 WantedBy=multi-user.target
