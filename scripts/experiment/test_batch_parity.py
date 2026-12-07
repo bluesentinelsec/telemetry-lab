@@ -5,6 +5,7 @@ and mode, the commands that set up fixtures, peers and containers, find deployed
 clean up must be identical, so a fixture added to the single path cannot be skipped by batches.
 """
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -86,6 +87,7 @@ def batch_adapter(cov, manifest):
     return adapter
 
 
+@unittest.skipIf(os.name == 'nt', 'The Linux harness verifies LF checksums of its pinned rules; it runs on Linux only')
 class BatchParityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
