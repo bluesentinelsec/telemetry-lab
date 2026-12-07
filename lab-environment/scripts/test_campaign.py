@@ -72,6 +72,15 @@ class SourceTests(unittest.TestCase):
         self.assertIn('ci_run_branches=branches', source)
 
 
+class DestroyTests(unittest.TestCase):
+    def test_destroy_does_not_need_local_staging(self):
+        source = (HERE / 'campaign.py').read_text()
+        body = source[source.index('def destroy('):source.index('def main(')]
+        self.assertNotIn("cdk('destroy'", body)
+        self.assertIn("'delete-stack'", body)
+        self.assertIn("'stack-delete-complete'", body)
+
+
 class StatusTests(unittest.TestCase):
     def test_running_cohort_counts_ledgers_without_loading_the_plan(self):
         with TemporaryDirectory() as tmp:

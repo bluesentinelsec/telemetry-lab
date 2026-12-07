@@ -569,7 +569,13 @@ def destroy(args):
         raise SystemExit(f"{', '.join(unfinished)} host(s) have not published a done receipt; "
                          'pass --force to destroy anyway (evidence already archived stays in S3)')
     print(f"Destroying {state['stack']}. The archive s3://{state['bucket']}/{state['prefix']}/ is kept.")
-    cdk('destroy', state['context'])
+    # Delete through CloudFormation rather than `cdk destroy`: synthesizing the app needs the staged
+    # bundles, which are removed from this machine once the frozen inputs are archived in S3.
+    region = state['region']
+    subprocess.run(['aws', 'cloudformation', 'delete-stack', '--region', region, '--stack-name', state['stack']], check=True)
+    subprocess.run(['aws', 'cloudformation', 'wait', 'stack-delete-complete', '--region', region,
+                    '--stack-name', state['stack']], check=True)
+    print(f"{state['stack']}: destroyed")
 
 
 def main():
