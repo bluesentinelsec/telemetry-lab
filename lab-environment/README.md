@@ -81,6 +81,12 @@ python3 scripts/campaign.py destroy    # separate, explicit teardown; the archiv
   times per generation). Automatic Windows Update and Store updates are off. `status`
   marks a host STALLED when its heartbeat is stale or its measurements stop changing,
   and `resume` restarts a stopped queue or reboots a hung one.
+- **No antivirus in the measurement.** First-boot setup excludes the lab paths, turns off
+  Defender's real-time and behavior monitoring and removes the feature; the queue reboots
+  once to finish the removal and refuses to measure while the `WinDefend` service exists.
+  A measurement interrupted by a reboot resumes in place: the composite harness reuses its
+  evidence folder, and the local profile removes copies left at fixture paths when their
+  hash matches a measured program (recorded in `stale-fixture.json`).
   The stack and volumes remain until you run `destroy`.
 - Windows uses the qualified Server 2025 AMI in us-west-2 by default (hash-pinned
   fixtures); pass `--windows-ami-id` elsewhere. Debian uses the latest Debian 13 AMI.

@@ -37,6 +37,20 @@ try {
     return
 }
 
+# Defender's removal (first-boot setup) completes at a reboot; until then the WinDefend service
+# still runs (the feature already reads 'Available'). Measure only after it is gone.
+if (Get-Service -Name WinDefend -ErrorAction SilentlyContinue) {
+    $attempts = @(Get-Content "$state\defender-reboots.txt" -ErrorAction SilentlyContinue)
+    if ([string](Get-WindowsFeature -Name Windows-Defender).InstallState -eq 'Installed' -or $attempts.Count -ge 2) {
+        Log 'ERROR: Windows Defender is still present; not measuring'
+        throw 'Windows Defender is still present'
+    }
+    Add-Content "$state\defender-reboots.txt" "$boot"
+    "$boot" | Set-Content $rebooting
+    Log 'Windows Defender removal completes at reboot; rebooting'
+    Restart-Computer -Force
+    return
+}
 $controller = Join-Path $PSScriptRoot 'run-single-host-study.ps1'
 $study_args = @{StudyId=$c.StudyId; AssetBucket=$c.AssetBucket; AssetKey=$c.AssetKey; Bucket=$c.Bucket; Region=$c.Region; KeyPrefix=[string]$c.KeyPrefix}
 try {
