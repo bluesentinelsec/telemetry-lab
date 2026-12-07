@@ -339,7 +339,8 @@ export class LabEnvironmentStack extends cdk.Stack {
       // Debian AMI. The modern eBPF driver needs no kernel module (kernel BTF).
       'apt-get -o DPkg::Lock::Timeout=600 install -y gnupg',
       'curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL https://falco.org/repo/falcosecurity-packages.asc -o /tmp/falco-key.asc',
-      'gpg --dearmor -o /usr/share/keyrings/falco-archive-keyring.gpg /tmp/falco-key.asc',
+      // --batch --yes: a host launched from a baked image already has the keyring.
+      'gpg --batch --yes --dearmor -o /usr/share/keyrings/falco-archive-keyring.gpg /tmp/falco-key.asc',
       'echo "deb [signed-by=/usr/share/keyrings/falco-archive-keyring.gpg] ' +
         'https://download.falco.org/packages/deb stable main" ' +
         '> /etc/apt/sources.list.d/falcosecurity.list',
@@ -590,6 +591,17 @@ export class LabEnvironmentStack extends cdk.Stack {
             // administrator task, then hand the host to the SYSTEM queue and watchdog tasks. Nothing
             // runs from EC2Launch after the first boot, so its reboot handling cannot skip a phase.
             const dir = 'C:\\Program Files\\TelemetryLabStudy';
+            // A host launched from a baked image (campaign.py bake) already has the fixtures
+            // above. Skip them only when the image was baked from exactly these commands;
+            // anything else provisions as a stock image does.
+            const fixtures = windowsCommands.splice(0);
+            const provisioned = createHash('sha256').update(fixtures.join('\n')).digest('hex').slice(0, 24);
+            windowsCommands.push(
+              `if ((Get-Content C:\\lab\\provisioned.txt -ErrorAction SilentlyContinue) -ne '${provisioned}') {`,
+              ...fixtures,
+              `Set-Content C:\\lab\\provisioned.txt '${provisioned}'`,
+              '}',
+            );
             // A campaign writes composite evidence straight into its permanent archive.
             const resultsBucket = campaign ? campaign.bucket : dataBucket.bucketName;
             const keyPrefix = campaign ? `${campaign.prefix}/${HOST_PATH}/composites/` : '';

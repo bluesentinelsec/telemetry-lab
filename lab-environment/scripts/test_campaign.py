@@ -240,6 +240,20 @@ class HostScriptTests(unittest.TestCase):
         self.assertIn('$prefix = "$($c.prefix)/$HostPath"', tail)
         self.assertIn("'--host-id', $HostId", tail)
 
+    def test_an_image_holds_no_campaign_and_provisions_again_at_first_boot(self):
+        linux, windows = campaign.LINUX_BAKE, campaign.WINDOWS_BAKE
+        subprocess.run(['bash', '-n'], input=linux, text=True, check=True)
+        for path in ('/opt/campaign', '/etc/telemetry-lab', '/usr/local/lib/telemetry-lab-campaign'):
+            self.assertIn(path, linux[linux.index('rm -rf'):linux.index('systemctl daemon-reload')])
+        self.assertIn('cloud-init clean', linux)
+        self.assertNotIn('rm -rf /opt/telemetry-lab', linux)  # the built collector fix is the point of the image
+        for text in ("'s-*'", 'C:\\lab\\campaign', 'TelemetryLabStudy', 'EC2Launch.exe" reset'):
+            self.assertIn(text, windows)
+        self.assertLess(windows.index('WinDefend'), windows.index('Remove-Item'))
+        # Images only skip Windows provisioning when baked from the same commands.
+        stack = (HERE.parent / 'lib' / 'lab-environment-stack.ts').read_text()
+        self.assertIn("provisioned.txt -ErrorAction SilentlyContinue) -ne '${provisioned}'", stack)
+
     def test_windows_controller_routes_every_object_through_the_key_prefix(self):
         text = (HERE / 'run-single-host-study.ps1').read_text()
         self.assertIn('$prefix = "${KeyPrefix}studies/$StudyId"', text)

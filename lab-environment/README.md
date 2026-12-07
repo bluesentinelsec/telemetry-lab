@@ -81,6 +81,33 @@ python3 scripts/campaign.py status --hosts   # every host; without --hosts only 
 - The repetitions need not divide evenly: the first hosts take the remainder.
 - One campaign at a time per region still holds: the pool is one stack with one reservation.
 
+### Machine images (start measuring sooner)
+
+A stock host spends its first minutes provisioning: on Debian about 8 minutes building the
+pinned collector fix, on Windows the fixture setup and the Defender-removal reboot. `bake`
+turns the first host of a *finished, complete* campaign into a machine image, so the hosts of
+later campaigns start with that work done:
+
+```sh
+python3 scripts/campaign.py bake                      # after `verify`, before `destroy`
+python3 scripts/campaign.py start --release v0.7.0 --debian-ami-id ami-... --windows-ami-id ami-...
+```
+
+- `bake` starts the host if it stopped, removes everything the campaign put on it (queue,
+  bundle, evidence, campaign description), stops it and creates the image with the AWS CLI.
+  The source host cannot resume afterwards, which is why it must be complete.
+- The image holds **no campaign and no release bundle**. Every host still stages its frozen
+  bundle, verifies every digest, and records its own inventory. First-boot provisioning runs
+  again and finds its work done: the collector fix is reused only if its recorded input and
+  binary hashes match, Windows fixtures are skipped only if the image was baked from the same
+  provisioning commands, and the queue still refuses to measure while Defender exists.
+- Each image is described in `s3://telemetry-lab-archive-<account>-<region>/images/<ami>.json`
+  (source campaign and instance, base image, kernel or OS build, package list hash, collector
+  fix hashes). A campaign's `campaign.json` records the image IDs it used.
+- An image freezes the packages installed at bake time. Bake again for a new release, or when
+  you want current packages; images cost only their snapshot storage.
+- Hosts need a volume at least as large as the image's (`--disk-gib`, default 300).
+
 To validate a feature branch before merging, `start --from-ci --branch <branch>` uses that
 branch's green CI builds and main's for workflows the branch did not run; `campaign.json`
 records which run (and branch) each component came from.

@@ -5,6 +5,7 @@
     campaign.py status [--campaign ID] [--json]
     campaign.py resume [--campaign ID]
     campaign.py verify [--campaign ID]
+    campaign.py bake [--campaign ID] [--os linux|windows|both]
     campaign.py destroy [--campaign ID] [--force]
 
 `start` freezes the inputs (release bundles, pinned Windows tools, seed, repetitions),
@@ -718,6 +719,131 @@ def resume(args):
     print('Resume requested; completed blocks and accepted measurements are reused. Check `status`.')
 
 
+# Remove everything that belongs to the finished campaign and leave only what first-boot
+# provisioning installed, then describe the result. The last output line is one JSON object.
+LINUX_BAKE = r'''set -eu
+[ -f /opt/campaign/done.json ] || { echo 'This host has no finished campaign'; exit 1; }
+systemctl disable --now telemetry-lab-campaign.service >/dev/null 2>&1 || true
+receipt=$(ls /opt/telemetry-lab/falco-*/receipt.json | head -1)
+containers=$(docker ps -aq); [ -z "$containers" ] || docker rm -f $containers >/dev/null
+docker image rm -f lab-falco-coverage:local >/dev/null 2>&1 || true
+rm -rf /opt/campaign /etc/telemetry-lab /usr/local/lib/telemetry-lab-campaign /tmp/campaign-kit.zip \
+  /etc/systemd/system/telemetry-lab-campaign.service /run/telemetry-lab-campaign.lock
+systemctl daemon-reload
+mkdir -p /opt/telemetry-lab
+dpkg-query -W > /opt/telemetry-lab/image-packages.txt
+python3 - "$receipt" > /opt/telemetry-lab/image.json <<'PY'
+import hashlib, json, platform, subprocess, sys
+receipt = json.load(open(sys.argv[1]))
+packages = open('/opt/telemetry-lab/image-packages.txt', 'rb').read()
+falco = subprocess.run(['dpkg-query', '-W', '-f', '${Version}', 'falco'], capture_output=True, text=True).stdout
+print(json.dumps(dict(os='linux', kernel=platform.release(), falco_package=falco,
+    collector_fix=dict(binary_sha256=receipt['binary_sha256'], inputs=receipt['inputs'], built=receipt['built']),
+    docker=subprocess.run(['docker', '--version'], capture_output=True, text=True).stdout.strip(),
+    packages=len(packages.splitlines()), packages_sha256=hashlib.sha256(packages).hexdigest())))
+PY
+# The next instance is a new machine: cloud-init provisions it again (every step is repeatable).
+cloud-init clean --logs --machine-id >/dev/null
+fstrim -a || true
+sync
+cat /opt/telemetry-lab/image.json
+'''
+
+WINDOWS_BAKE = r'''$ErrorActionPreference = 'Stop'
+if (!(Test-Path 'C:\lab\campaign\done-*.json')) {throw 'This host has no finished campaign'}
+if (Get-Service -Name WinDefend -ErrorAction SilentlyContinue) {throw 'Windows Defender is still present'}
+$marker = [string](Get-Content 'C:\lab\provisioned.txt' -ErrorAction SilentlyContinue)
+if (!$marker) {throw 'This host was provisioned before images were supported; bake from a newer campaign'}
+foreach ($task in 'TelemetryLab-Queue', 'TelemetryLab-Watch') {
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+}
+$remove = @(Get-ChildItem 'C:\lab' -Directory -Filter 's-*') + @(Get-ChildItem 'C:\Temp' -Directory -Filter 'TelemetryLab-*' -ErrorAction SilentlyContinue)
+$remove += @(Get-Item 'C:\lab\campaign', "$env:ProgramFiles\TelemetryLabStudy" -ErrorAction SilentlyContinue)
+foreach ($item in $remove) {Remove-Item -LiteralPath $item.FullName -Recurse -Force}
+& wevtutil.exe cl 'Microsoft-Windows-Sysmon/Operational'
+$os = Get-CimInstance Win32_OperatingSystem
+$description = @{os = 'windows'; provisioned = $marker; build = "$($os.Version).$((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR)";
+    defender = [string](Get-WindowsFeature -Name Windows-Defender).InstallState; hotfixes = @(Get-HotFix | ForEach-Object HotFixID | Sort-Object)}
+$description | ConvertTo-Json -Compress | Set-Content 'C:\lab\image.json' -Encoding UTF8
+# Without this EC2Launch would treat the next instance as already set up and skip its user data.
+& "$env:ProgramFiles\Amazon\EC2Launch\EC2Launch.exe" reset --clean
+if ($LASTEXITCODE) {throw 'EC2Launch reset failed'}
+Get-Content 'C:\lab\image.json' -Raw
+'''
+
+
+def bake(args):
+    """Make a machine image from a finished campaign host, for the next campaign's hosts.
+
+    A host launched from the image skips the slow first-boot work (the collector build on Linux;
+    Windows setup and the Defender-removal reboot). The image holds no campaign: the release
+    bundle and the campaign description are still staged and verified at every boot.
+    """
+    state = load_state(args.campaign)
+    aws = Aws(state['region'])
+    report = gather(state)
+    selected = ('linux', 'windows') if args.os == 'both' else (args.os,)
+    sources = {os_name: report['hosts'][os_name][0] for os_name in selected}
+    for os_name, host in sources.items():
+        if not (host['done'] or {}).get('complete') or not host['instance']:
+            raise SystemExit(f"{host['id']} has not finished its campaign completely; bake from a complete host")
+    stopped = [h['instance'] for h in sources.values() if h['state'] == 'stopped']
+    if stopped:
+        aws('ec2', 'start-instances', '--instance-ids', *stopped)
+        aws('ec2', 'wait', 'instance-status-ok', '--instance-ids', *stopped)
+    images = {}
+    for os_name, host in sources.items():
+        instance = host['instance']
+        document, script = (('AWS-RunShellScript', LINUX_BAKE) if os_name == 'linux' else ('AWS-RunPowerShellScript', WINDOWS_BAKE))
+        deadline = time.monotonic() + 600
+        while True:  # the SSM agent registers a little after the instance checks pass
+            online = aws.json('ssm', 'describe-instance-information', '--filters', f'Key=InstanceIds,Values={instance}',
+                              '--query', 'InstanceInformationList[].PingStatus')
+            if online == ['Online']:
+                break
+            if time.monotonic() > deadline:
+                raise SystemExit(f'{instance} did not come online in Systems Manager')
+            time.sleep(10)
+        print(f"Cleaning {host['id']} ({instance})")
+        result = ssm(aws, instance, document, script)
+        lines = result.get('StandardOutputContent', '').strip().splitlines()
+        if result['Status'] != 'Success' or not lines:
+            raise SystemExit(f"{host['id']}: cleaning failed: {result.get('StandardErrorContent', '').strip() or lines}")
+        description = json.loads(lines[-1].lstrip('\ufeff'))
+        aws('ec2', 'stop-instances', '--instance-ids', instance)
+        aws('ec2', 'wait', 'instance-stopped', '--instance-ids', instance)
+        source = aws.json('ec2', 'describe-instances', '--instance-ids', instance, '--query',
+                          'Reservations[0].Instances[0].[ImageId,InstanceType]')
+        name = f"telemetry-lab-{os_name}-{state['id']}"
+        image = aws.json('ec2', 'create-image', '--instance-id', instance, '--name', name, '--description',
+                         f"telemetry-lab {os_name} measurement host baked from campaign {state['id']}",
+                         '--tag-specifications', *[f'ResourceType={kind},Tags=[{{Key=Name,Value={name}}},{{Key=TelemetryLabImage,Value={os_name}}}]'
+                                                   for kind in ('image', 'snapshot')])['ImageId']
+        images[os_name] = dict(description, image=image, name=name, source_campaign=state['id'], source_instance=instance,
+                               base_image=source[0], instance_type=source[1], baked=now().isoformat(timespec='seconds'))
+        print(f'  {image} requested')
+    for os_name, record in images.items():
+        deadline = time.monotonic() + 3600
+        while True:
+            status = aws('ec2', 'describe-images', '--image-ids', record['image'], '--query', 'Images[0].State', '--output', 'text').strip()
+            if status == 'available':
+                break
+            if status != 'pending' or time.monotonic() > deadline:
+                raise SystemExit(f"{record['image']} is {status}")
+            time.sleep(20)
+        record['volume_gib'] = aws.json('ec2', 'describe-images', '--image-ids', record['image'], '--query',
+                                        'Images[0].BlockDeviceMappings[0].Ebs.VolumeSize')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'image.json'
+            path.write_text(json.dumps(record, indent=2) + '\n')
+            aws.put(path, state['bucket'], f"images/{record['image']}.json")
+    state.setdefault('images', {}).update(images)
+    save_state(state)
+    flags = ' '.join(f"--{'debian' if os_name == 'linux' else 'windows'}-ami-id {r['image']}" for os_name, r in images.items())
+    print(f"Images ready; their descriptions are under s3://{state['bucket']}/images/. Use them with:\n  campaign.py start ... {flags}")
+
+
 def destroy(args):
     state = load_state(args.campaign)
     report = gather(state)
@@ -760,12 +886,15 @@ def main():
     p.add_argument('--keep-running', action='store_true', help='do not stop each host after its queue finishes')
     for name, helptext in [('status', 'show progress from S3 and EC2'), ('resume', 'restart stopped hosts and retry unresolved work'),
                            ('verify', 'check every host against the plan and write the campaign index'),
+                           ('bake', 'make machine images from the finished first host of each OS'),
                            ('destroy', 'tear down the lab stack (keeps the archive)')]:
         q = sub.add_parser(name, help=helptext)
         q.add_argument('--campaign', help='campaign ID (default: the most recent)')
         if name == 'status':
             q.add_argument('--json', action='store_true')
             q.add_argument('--hosts', action='store_true', help='list every host of a pool, not only those needing attention')
+        if name == 'bake':
+            q.add_argument('--os', choices=('linux', 'windows', 'both'), default='both')
         if name == 'destroy':
             q.add_argument('--force', action='store_true')
     args = parser.parse_args()
@@ -773,7 +902,8 @@ def main():
         parser.error('--repetitions must be positive')
     if args.command == 'start' and args.branch and not args.from_ci:
         parser.error('--branch requires --from-ci')
-    {'start': start, 'status': status, 'resume': resume, 'verify': verify, 'destroy': destroy}[args.command](args)
+    {'start': start, 'status': status, 'resume': resume, 'verify': verify, 'bake': bake,
+     'destroy': destroy}[args.command](args)
 
 
 if __name__ == '__main__':
