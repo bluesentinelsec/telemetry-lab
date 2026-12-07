@@ -110,6 +110,10 @@ PY
     fail 'Falco collector build failed; see logs/falco-build.log'
   echo "$FALCO_BIN" > state/falco-bin
   docker build -t lab-falco-coverage:local image > logs/image-build.log 2>&1 || fail 'Composite image build failed'
+  # A volume made from a baked image loads its blocks from the snapshot on first read, which
+  # is slow enough to outlast the runner's 60 second command limit. Read every image once.
+  log 'Reading the container images once'
+  docker save $(docker image ls -q | sort -u) > /dev/null || fail 'Container images are unreadable'
   # The inventory names the release from its extracted directory, so pass the real path.
   # It stays fixed for the whole campaign because the runner's resume check includes it.
   bash /opt/lab/inventory-self.sh "$ROOT/inventory.json" "$ROOT/$extracted" "$ROOT/bundle.tar.gz" > logs/inventory.log 2>&1 ||
