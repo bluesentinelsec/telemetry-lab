@@ -314,7 +314,8 @@ export class LabEnvironmentStack extends cdk.Stack {
         '[ "$attempt" -lt 12 ] || exit 1; sleep 10; done',
       'apt-get -o DPkg::Lock::Timeout=600 install -y curl',
       `curl --retry 5 --retry-all-errors --retry-max-time 180 -fsSL -o /tmp/amazon-ssm-agent.deb "https://s3.${this.region}.amazonaws.com/amazon-ssm-${this.region}/latest/debian_amd64/amazon-ssm-agent.deb"`,
-      'dpkg -i /tmp/amazon-ssm-agent.deb',
+      // apt waits for the package lock that a boot-time dpkg run may hold; a bare `dpkg -i` does not.
+      'apt-get -o DPkg::Lock::Timeout=600 install -y /tmp/amazon-ssm-agent.deb',
       'systemctl enable --now amazon-ssm-agent',
       // Provision the substrate runtimes the primitives dynamically link, so
       // every config runs on a fresh host with no manual setup: `musl` supplies
