@@ -9,7 +9,7 @@
 //! The listener is scaffolding; tcp_server is the primitive that emphasises it.
 //!
 //! Sockets are libc calls, so glibc vs musl is the axis under measurement.
-//! Linux-only for this pass (Winsock on Windows -- issue #44).
+//! Portable: std::net uses BSD sockets on Linux and Winsock on Windows.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

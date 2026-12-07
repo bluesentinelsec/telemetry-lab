@@ -17,7 +17,7 @@ GIT_SHA="${GITHUB_SHA:-unknown}"
 BUILD_TIME="${BUILD_TIME:-unknown}"
 
 LINUX_CONFIGS="linux-c-glibc linux-c-musl linux-cpp-libstdcxx linux-cpp-libcxx linux-go-cgo linux-go-static linux-rust-gnu linux-rust-musl"
-WIN_CONFIGS="windows-c-ucrt windows-c-msvcrt windows-cpp-libstdcxx windows-cpp-libcxx windows-go-cgo windows-go-static"
+WIN_CONFIGS="windows-c-ucrt windows-c-msvcrt windows-cpp-libstdcxx windows-cpp-libcxx windows-go-cgo windows-go-static windows-rust-msvc-dynamic windows-rust-gnu"
 
 # Primitive rosters differ by OS by exactly one entry:
 # process_exec is the only Linux-only primitive (execve has no Windows analogue,
@@ -94,8 +94,8 @@ assemble() {
       cp "ttp-composite/windows/harness/$support" "$root/ttp-composite/coverage/"
     done
   fi
+  # Primitives and composites share the same configurations on both OSes.
   local composite_configs="$configs"
-  if [ "$os" = windows ]; then composite_configs="windows-c-ucrt windows-c-msvcrt windows-cpp-libstdcxx windows-cpp-libcxx windows-go-cgo windows-go-static windows-rust-msvc-dynamic windows-rust-gnu"; fi
   for cfg in $composite_configs; do
     local cdst="$root/ttp-composite/$cfg"
     mkdir -p "$cdst"

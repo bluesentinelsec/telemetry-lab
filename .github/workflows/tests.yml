@@ -92,13 +92,11 @@ jobs:
       - name: Test
         working-directory: ttp-primitives/rust
         shell: bash
-        # The 10 process/threading/network/memory/IPC primitives are Linux-first
-        # (issue #44) and use unix-only std APIs, so on Windows scope the test to
-        # the three cross-platform Rust primitives. C/C++/Go now build twelve
-        # Windows cases; Windows Rust primitives are not in release bundles.
+        # process_exec is Linux-only (no exec-replace on Windows, issue #44); the
+        # other twelve Rust primitives build and run on both OSes.
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
-            cargo test --release -p empty -p file_io -p spawn
+            cargo test --release --workspace --exclude process_exec
           else
             cargo test --release
           fi

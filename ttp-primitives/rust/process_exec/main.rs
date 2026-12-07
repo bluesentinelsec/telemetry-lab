@@ -9,7 +9,8 @@
 //! since exec replaces this image, that exit status becomes the primitive's.
 //! `exec` returns only if the exec itself failed, in which case we exit 1.
 //!
-//! Linux-only: Windows has no true exec-replace semantic (see issue #44).
+//! Linux-only: Windows has no exec-replace semantic (see issue #44), so this
+//! crate is excluded from Windows builds (`--exclude process_exec`).
 
 use std::os::unix::process::CommandExt;
 use std::process::Command;

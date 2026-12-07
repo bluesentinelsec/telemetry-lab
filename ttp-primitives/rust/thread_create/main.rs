@@ -6,7 +6,7 @@
 //!
 //! `std::thread::spawn` maps onto the platform thread primitive (clone/pthread
 //! on Linux), which lives in libc, so the substrate (glibc vs musl) is what
-//! varies. Portable across platforms via std::thread (Windows -- issue #44).
+//! varies. Portable via std::thread (CreateThread on Windows).
 
 use std::thread;
 

@@ -290,3 +290,40 @@ machine = "x86-64"
 linkage = "static"
 libc = { absent = true }
 needed = { excludes = ["api-ms-win-crt-runtime-l1-1-0.dll", "msvcrt.dll"] }
+
+# --- Rust (Windows) ------------------------------------------------------
+# Same two configurations as the Windows Rust composites: the C runtime is
+# dynamically linked in both (-crt-static), so linkage is held constant and only
+# the CRT varies. The MSVC target links UCRT through the api-ms-win-crt-* API
+# sets plus VCRUNTIME140.dll (bundled beside the exe); the GNU target, linked by
+# MINGW64 gcc, imports the legacy msvcrt.dll. Each asserts its own CRT and the
+# absence of the other -- the Windows analogue of linux-rust-gnu/linux-rust-musl.
+# std itself pulls in the CRT, so even `empty` needs no anchor.
+
+[config.windows-rust-msvc-dynamic]
+description = "Windows 11 Rust primitives, MSVC target, dynamic UCRT"
+os = "windows"
+language = "rust"
+compiler = "rustc (x86_64-pc-windows-msvc, -crt-static)"
+runtime = "UCRT"
+
+[config.windows-rust-msvc-dynamic.expect]
+format = "pe"
+machine = "x86-64"
+linkage = "dynamic"
+libc = "UCRT"
+needed = { includes = ["api-ms-win-crt-runtime-l1-1-0.dll", "vcruntime140.dll"], excludes = ["msvcrt.dll"] }
+
+[config.windows-rust-gnu]
+description = "Windows 11 Rust primitives, GNU target, dynamic msvcrt"
+os = "windows"
+language = "rust"
+compiler = "rustc (x86_64-pc-windows-gnu, MINGW64 gcc linker, -crt-static)"
+runtime = "MSVCRT"
+
+[config.windows-rust-gnu.expect]
+format = "pe"
+machine = "x86-64"
+linkage = "dynamic"
+libc = "MSVCRT"
+needed = { includes = ["msvcrt.dll"], excludes = ["api-ms-win-crt-runtime-l1-1-0.dll", "vcruntime140.dll"] }

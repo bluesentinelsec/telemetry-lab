@@ -34,7 +34,7 @@ Analyzing collected data
 Notes
 -----
 - manifest.json lists primitive configs and composite_configs separately.
-  Windows Rust currently provides composites only (dynamic/static MSVC CRT).
+  Both OSes ship the same eight configurations for primitives and composites.
 - The qualified composite mapping covers 67 Linux Falco targets and 56 Windows
   Hayabusa/Sysmon targets. Superseded pilot programs have been removed.
   See repository evidence.

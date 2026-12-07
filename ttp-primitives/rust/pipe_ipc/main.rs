@@ -7,7 +7,8 @@
 //! substrate discriminator (the Go reverse-shell mover keys on exactly this).
 //!
 //! Self-contained and deterministic (its own pipe, fixed payload). Uses
-//! `std::io::pipe` (stable since Rust 1.87); Windows uses CreatePipe (issue #44).
+//! `std::io::pipe` (stable since Rust 1.87), which is pipe2 on Linux and an
+//! anonymous pipe on Windows.
 
 use std::io::{Read, Write};
 
