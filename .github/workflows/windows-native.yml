@@ -26,8 +26,9 @@ jobs:
           - {runtime: libcxx, msystem: UCRT64, prefix: ucrt-x86_64, lang: cpp}
           - {runtime: go-cgo, msystem: UCRT64, prefix: ucrt-x86_64, lang: go}
           - {runtime: go-static, msystem: UCRT64, prefix: ucrt-x86_64, lang: go}
-          - {runtime: rust-msvc-static, lang: rust}
           - {runtime: rust-msvc-dynamic, lang: rust}
+          # Same MINGW64 (msvcrt.dll) toolchain as the C msvcrt build, used here as the linker.
+          - {runtime: rust-gnu, msystem: MINGW64, prefix: x86_64, lang: rust}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -37,7 +38,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: ttp-composite/windows/go/go.mod
-      - if: matrix.lang != 'rust'
+      - if: matrix.msystem
         uses: msys2/setup-msys2@v2
         with:
           msystem: ${{ matrix.msystem }}
@@ -51,9 +52,16 @@ jobs:
           set -eu
           python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" composite-dist/coverage --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
           python ttp-composite/windows/harness/build_native.py "${{ matrix.runtime }}" --supplemental composite-dist/supplemental --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
-      - if: matrix.lang == 'rust'
+      - if: matrix.runtime == 'rust-gnu'
+        shell: msys2 {0}
+        run: |
+          set -eu
+          rustup toolchain install 1.98.1 --profile minimal --target x86_64-pc-windows-gnu
+          python ttp-composite/windows/harness/build_native.py rust-gnu composite-dist/coverage --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
+          python ttp-composite/windows/harness/build_native.py rust-gnu --supplemental composite-dist/supplemental --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
+      - if: matrix.runtime == 'rust-msvc-dynamic'
         uses: ilammy/msvc-dev-cmd@v1
-      - if: matrix.lang == 'rust'
+      - if: matrix.runtime == 'rust-msvc-dynamic'
         shell: pwsh
         run: |
           rustup toolchain install 1.98.1 --profile minimal

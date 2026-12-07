@@ -5,7 +5,7 @@ import subprocess
 import time
 from zipfile import ZIP_STORED, ZipFile
 
-RUNTIMES = ["msvcrt", "ucrt", "libstdcxx", "libcxx", "go-static", "go-cgo", "rust-msvc-static", "rust-msvc-dynamic"]
+RUNTIMES = ["msvcrt", "ucrt", "libstdcxx", "libcxx", "go-static", "go-cgo", "rust-msvc-dynamic", "rust-gnu"]
 
 
 def pack(folder, profiles, repetitions):

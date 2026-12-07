@@ -60,6 +60,27 @@ class PlanningTests(unittest.TestCase):
         self.assertNotIn('diskGiB', context)
 
 
+class SourceTests(unittest.TestCase):
+    def test_branch_only_selects_ci_artifacts(self):
+        from unittest import mock
+        with mock.patch.object(sys, 'argv', ['campaign.py', 'start', '--release', 'v0.5.1', '--branch', 'feat/x']), \
+                mock.patch('sys.stderr'), self.assertRaises(SystemExit):
+            campaign.main()
+        source = (HERE / 'campaign.py').read_text()
+        # Workflows the branch did not run fall back to main, and the bundle records which run came from where.
+        self.assertIn("args.branch if args.branch and green_run(workflow, args.branch) else 'main'", source)
+        self.assertIn('ci_run_branches=branches', source)
+
+
+class DestroyTests(unittest.TestCase):
+    def test_destroy_does_not_need_local_staging(self):
+        source = (HERE / 'campaign.py').read_text()
+        body = source[source.index('def destroy('):source.index('def main(')]
+        self.assertNotIn("cdk('destroy'", body)
+        self.assertIn("'delete-stack'", body)
+        self.assertIn("'stack-delete-complete'", body)
+
+
 class StatusTests(unittest.TestCase):
     def test_running_cohort_counts_ledgers_without_loading_the_plan(self):
         with TemporaryDirectory() as tmp:

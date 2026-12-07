@@ -14,7 +14,7 @@ RULE_SHA = "f4413b20d615031d9c217c2159f52e140fac9fd2bfc65104501faef1eef67d36"
 EXCLUDE_SHA = "4b96b19b1b373d39833b07cb8148e5767620381e2c371c78db5f17f9121d8379"
 BASE_SENSOR_SHA = "e7eac2830897792eb7621ae0fd6b5ccfa6827db532c8e51940dddcf182fedb21"
 RUNTIMES = ("ucrt", "msvcrt", "libcxx", "libstdcxx", "go-cgo", "go-static",
-            "rust-msvc-static", "rust-msvc-dynamic")
+            "rust-msvc-dynamic", "rust-gnu")
 ATTEMPTS = PureWindowsPath(r"C:\lab\native-qualification\run\attempts")
 NAMES = {"control": "Allowed.exe", "active": "KnownRansomware.exe"}
 CHANNEL = "Microsoft-Windows-Sysmon/Operational"

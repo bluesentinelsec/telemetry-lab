@@ -36,19 +36,22 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):verify_imports(['msvcrt.dll'],'go-cgo','probe')
         with self.assertRaises(ValueError):verify_imports(['ucrtbase.dll'],'go-static','probe')
 
-    def test_rust_linkage_is_verified_in_binary_and_metadata(self):
-        dynamic=['kernel32.dll','ucrtbase.dll','VCRUNTIME140.dll']
-        verify_imports(dynamic,'rust-msvc-dynamic','probe')
-        verify_imports(['kernel32.dll'],'rust-msvc-static','probe')
-        for names,runtime in [(dynamic,'rust-msvc-static'),(['kernel32.dll'],'rust-msvc-dynamic'),(['ucrtbase.dll'],'rust-msvc-dynamic'),(['msvcrt.dll'],'rust-msvc-static')]:
+    def test_rust_runtime_is_verified_in_imports_and_metadata(self):
+        msvc=['kernel32.dll','api-ms-win-crt-runtime-l1-1-0.dll','VCRUNTIME140.dll']
+        gnu=['KERNEL32.dll','msvcrt.dll','WS2_32.dll']
+        verify_imports(msvc,'rust-msvc-dynamic','probe')
+        verify_imports(gnu,'rust-gnu','probe')
+        for names,runtime in [(gnu,'rust-msvc-dynamic'),(['kernel32.dll','ucrtbase.dll'],'rust-msvc-dynamic'),
+                              (msvc,'rust-gnu'),(['kernel32.dll'],'rust-gnu'),(gnu+['ucrtbase.dll'],'rust-gnu'),
+                              (gnu+['VCRUNTIME140.dll'],'rust-gnu'),(gnu+['libstdc++-6.dll'],'rust-gnu')]:
             with self.assertRaises(ValueError):verify_imports(names,runtime,'probe')
-        for crt,flag in [('dynamic','-'),('static','+')]:
-            data=f'RUST_TARGET x86_64-pc-windows-msvc\nRUST_CRT {crt}\n'.encode()
-            metadata={'target':'x86_64-pc-windows-msvc','crt':crt,'rustflags':f'-C target-feature={flag}crt-static'}
-            verify_rust(data,metadata,'rust-msvc-'+crt,'probe')
-            with self.assertRaises(ValueError):verify_rust(data.replace(b'msvc',b'gnu'),metadata,'rust-msvc-'+crt,'probe')
-            with self.assertRaises(ValueError):verify_rust(data,{**metadata,'rustflags':''},'rust-msvc-'+crt,'probe')
-            with self.assertRaises(ValueError):verify_rust(data,{**metadata,'target':'x86_64-pc-windows-gnu'},'rust-msvc-'+crt,'probe')
+        verbose='rustc 1.98.1\nhost: x86_64-pc-windows-msvc\nrelease: 1.98.1\n'
+        for runtime,target,c_runtime in [('rust-msvc-dynamic','x86_64-pc-windows-msvc','ucrt'),('rust-gnu','x86_64-pc-windows-gnu','msvcrt')]:
+            metadata={'target':target,'crt':'dynamic','c_runtime':c_runtime,'rustflags':'-C target-feature=-crt-static','rustc_verbose':verbose}
+            verify_rust(metadata,runtime,'probe')
+            for change in [{'target':'x86_64-pc-windows-gnullvm'},{'crt':'static'},{'c_runtime':'ucrt' if c_runtime=='msvcrt' else 'msvcrt'},
+                           {'rustflags':'-C target-feature=+crt-static'},{'rustc_verbose':verbose.replace('1.98.1','1.99.0')}]:
+                with self.assertRaises(ValueError):verify_rust({**metadata,**change},runtime,'probe')
 
     def test_pe_imports_follow_rva_not_debug_section_contents(self):
         data=bytearray(0x600);data[:2]=b'MZ';struct.pack_into('<I',data,0x3c,0x80)

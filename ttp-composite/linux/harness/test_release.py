@@ -37,7 +37,7 @@ class ReleaseTests(unittest.TestCase):
                 for name in ids+['negative','fixture_prepare']:
                     fixture('composite-'+config+'/coverage/'+name)
                     (components/('composite-'+config+'/coverage/'+name)).write_text('standalone '+name)
-            windows_composites=windows+['windows-rust-msvc-dynamic','windows-rust-msvc-static']
+            windows_composites=windows+['windows-rust-msvc-dynamic','windows-rust-gnu']
             selected=json.loads((repo/'ttp-composite/windows/harness/selection.json').read_text())['candidates']
             windows_composites=[c for c in windows_composites if (repo/'ttp-composite/windows'/c.split('-')[1]).is_dir()]
             for config in windows_composites:

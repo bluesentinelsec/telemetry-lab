@@ -82,7 +82,7 @@ if ($supplemental) {
         }
         $slots = @('active','control' | ForEach-Object {@{case_id='blocked_executable'; mode=$_}})
         $incomplete = $false
-        foreach ($buildName in 'msvcrt','ucrt','libcxx','libstdcxx','go-static','go-cgo','rust-msvc-static','rust-msvc-dynamic') {
+        foreach ($buildName in 'msvcrt','ucrt','libcxx','libstdcxx','go-static','go-cgo','rust-msvc-dynamic','rust-gnu') {
             try {
                 Invoke-MeasurementRounds "$folder/$buildName" $slots $buildName {
                     param($capture, $plan)

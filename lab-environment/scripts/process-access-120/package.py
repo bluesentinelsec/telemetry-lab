@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE.parent))
 from qualification_inputs import verified_tools
 
 RUNTIMES = {"msvcrt", "ucrt", "libstdcxx", "libcxx", "go-cgo", "go-static",
-            "rust-msvc-static", "rust-msvc-dynamic"}
+            "rust-msvc-dynamic", "rust-gnu"}
 CASE = "local_image_query"
 
 

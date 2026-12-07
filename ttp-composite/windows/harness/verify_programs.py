@@ -72,12 +72,13 @@ def verify_imports(imports,runtime,label):
         raise ValueError(f'{label}: pure-Go binary imports a C runtime')
     if runtime in ('go-cgo','go-static') and names & {'libstdc++-6.dll','libc++.dll'}:
         raise ValueError(f'{label}: unexpected C++ runtime in Go build')
-    if runtime.startswith('rust-msvc-'):
-        crt_dll=ucrt or msvcrt or any(n.startswith(('vcruntime','msvcp','libstdc++','libc++','libgcc','libwinpthread')) for n in names)
-        if runtime=='rust-msvc-static' and crt_dll:
-            raise ValueError(f'{label}: static Rust CRT imports runtime DLLs {imports}')
-        if runtime=='rust-msvc-dynamic' and not any(n.startswith('vcruntime') for n in names):
-            raise ValueError(f'{label}: dynamic Rust build lacks VCRUNTIME import')
+    if runtime=='rust-msvc-dynamic' and not any(n.startswith('vcruntime') for n in names):
+        raise ValueError(f'{label}: dynamic Rust build lacks VCRUNTIME import')
+    if runtime=='rust-gnu':
+        if not msvcrt or ucrt or any(n.startswith(('vcruntime','msvcp')) for n in names):
+            raise ValueError(f'{label}: wrong CRT {imports}')
+    if runtime in RUST_RUNTIMES and names & {'libstdc++-6.dll','libc++.dll'}:
+        raise ValueError(f'{label}: unexpected C++ runtime in Rust build')
     required={'libstdcxx':'libstdc++-6.dll','libcxx':'libc++.dll'}.get(runtime)
     if required:
         other='libc++.dll' if runtime=='libstdcxx' else 'libstdc++-6.dll'
@@ -96,18 +97,17 @@ def verify_go(info, symbols, runtime, label):
     return settings
 
 
-def verify_rust(data, metadata, runtime, label):
-    crt='static' if runtime=='rust-msvc-static' else 'dynamic'
-    if metadata.get('target')!='x86_64-pc-windows-msvc' or metadata.get('crt')!=crt:
+RUST_RUNTIMES={'rust-msvc-dynamic':('x86_64-pc-windows-msvc','ucrt'),'rust-gnu':('x86_64-pc-windows-gnu','msvcrt')}
+
+
+def verify_rust(metadata, runtime, label):
+    target,c_runtime=RUST_RUNTIMES[runtime]
+    if (metadata.get('target'),metadata.get('crt'),metadata.get('c_runtime'))!=(target,'dynamic',c_runtime):
         raise ValueError(f'{label}: incorrect Rust build metadata')
-    flag='+' if crt=='static' else '-'
-    if metadata.get('rustflags')!=f'-C target-feature={flag}crt-static':
-        raise ValueError(f'{label}: incorrect Rust CRT build flags')
-    if b'RUST_TARGET x86_64-pc-windows-msvc\n' not in data or f'RUST_CRT {crt}\n'.encode() not in data:
-        raise ValueError(f'{label}: compiled Rust target/CRT marker differs')
-    other='dynamic' if crt=='static' else 'static'
-    if f'RUST_CRT {other}\n'.encode() in data:
-        raise ValueError(f'{label}: mixed Rust CRT markers')
+    if '-C target-feature=-crt-static' not in metadata.get('rustflags',''):
+        raise ValueError(f'{label}: Rust CRT is not linked dynamically')
+    if 'host: ' not in metadata.get('rustc_verbose','') or 'release: 1.98.1' not in metadata['rustc_verbose']:
+        raise ValueError(f'{label}: unexpected Rust compiler')
 
 
 AMENDED_CASES = ("blocked_executable", "local_image_query")
@@ -121,7 +121,8 @@ def verify(directory, runtime, objdump='objdump', compiler='gcc', supplemental=F
     actual={p.stem for p in directory.glob('*.exe')}
     if actual != set(cases):
         raise ValueError(f'Roster differs: missing={set(cases)-actual}, extra={actual-set(cases)}')
-    rust_metadata=json.loads((directory/'rust-build.json').read_text(encoding='utf-8-sig')) if runtime.startswith('rust-msvc-') else None
+    rust_metadata=json.loads((directory/'rust-build.json').read_text(encoding='utf-8-sig')) if runtime in RUST_RUNTIMES else None
+    if rust_metadata:verify_rust(rust_metadata,runtime,'rust-build.json')
     programs=[]
     for case in cases:
         p=directory/(case+'.exe');data=p.read_bytes()
@@ -155,6 +156,8 @@ def verify(directory, runtime, objdump='objdump', compiler='gcc', supplemental=F
     for dll in sorted(directory.glob('*.dll')):
         imports=pe_imports(dll,objdump)
         names={n.lower() for n in imports}
+        if runtime=='rust-gnu' and any(n.startswith(('api-ms-win-crt-','ucrtbase','vcruntime')) for n in names):
+            raise ValueError(f'{dll.name}: dependency mixes runtime configurations')
         if runtime in ('libstdcxx','libcxx','go-cgo'):
             forbidden='libc++.dll' if runtime=='libstdcxx' else 'libstdc++-6.dll'
             if 'msvcrt.dll' in names or forbidden in names:
@@ -177,6 +180,6 @@ def verify(directory, runtime, objdump='objdump', compiler='gcc', supplemental=F
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('directory',type=Path)
-    parser.add_argument('runtime',choices=['ucrt','msvcrt','libstdcxx','libcxx','go-cgo','go-static','rust-msvc-dynamic','rust-msvc-static']);parser.add_argument('--objdump',default='objdump')
+    parser.add_argument('runtime',choices=['ucrt','msvcrt','libstdcxx','libcxx','go-cgo','go-static',*RUST_RUNTIMES]);parser.add_argument('--objdump',default='objdump')
     parser.add_argument('--compiler',default='gcc')
     a=parser.parse_args();verify(a.directory,a.runtime,a.objdump,a.compiler)
