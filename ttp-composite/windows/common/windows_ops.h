@@ -123,6 +123,11 @@ static int system_operation(const wchar_t *op, const wchar_t *arg, const wchar_t
             FreeAddrInfoW(addresses);
         }
         WSACleanup();
+        /* Sysmon names the process of a DNS query when the event is delivered, up to a few
+           seconds after the query. A program that has already exited is recorded as
+           <unknown process> with a zero ProcessGuid, which cannot be attributed. */
+        fflush(stdout);
+        Sleep(5000);
         return rc != 0;
     }
     if (wcscmp(op, L"library") == 0 || wcscmp(op, L"image_fixture") == 0 || wcscmp(op, L"component_image") == 0) {

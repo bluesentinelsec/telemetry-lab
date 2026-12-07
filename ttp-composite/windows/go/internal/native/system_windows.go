@@ -122,6 +122,10 @@ func systemOperation(op, arg, value string) error {
 		return closeErr
 	case "dns":
 		ips, err := net.LookupIP(arg)
+		// Sysmon names the process of a DNS query when the event is delivered, up to a few
+		// seconds after the query. A program that has already exited is recorded as
+		// <unknown process> with a zero ProcessGuid, which cannot be attributed.
+		defer time.Sleep(5 * time.Second)
 		if err != nil {
 			return err
 		}

@@ -62,8 +62,12 @@ pub fn perform(op: &OsStr, arg: &OsStr, value: &OsStr) -> io::Result<()> {
         let host = arg
             .to_str()
             .ok_or_else(|| io::Error::other("invalid host"))?;
-        let addr = (host, 0)
-            .to_socket_addrs()?
+        let addresses = (host, 0).to_socket_addrs();
+        // Sysmon names the process of a DNS query when the event is delivered, up to a few
+        // seconds after the query. A program that has already exited is recorded as
+        // <unknown process> with a zero ProcessGuid, which cannot be attributed.
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        let addr = addresses?
             .find(|addr| addr.is_ipv4())
             .ok_or_else(|| io::Error::other("missing IPv4 address"))?;
         println!("{}", addr.ip());
