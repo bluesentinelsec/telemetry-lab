@@ -109,6 +109,31 @@ class StatusTests(unittest.TestCase):
         self.assertIn('standard 100', rows[2][4])
 
 
+class StallTests(unittest.TestCase):
+    WHEN = campaign.datetime.datetime(2026, 12, 7, 12, 0, tzinfo=campaign.datetime.timezone.utc)
+
+    def beat(self, minutes_ago, idle_minutes=0, **extra):
+        stamp = lambda m: (self.WHEN - campaign.datetime.timedelta(minutes=m)).isoformat()
+        return dict(time=stamp(minutes_ago), last_progress=stamp(idle_minutes), queue='Running', **extra)
+
+    def test_finished_and_progressing_hosts_are_not_stalled(self):
+        self.assertIsNone(campaign.stall_reason('windows', dict(done={'complete': True}, state='stopped'), self.WHEN))
+        self.assertIsNone(campaign.stall_reason('windows', dict(done=None, state='running', heartbeat=self.beat(3, 20)), self.WHEN))
+        self.assertIsNone(campaign.stall_reason('windows', dict(done=None, state='running', heartbeat=None), self.WHEN))
+        linux = dict(done=None, state='running', status=dict(updated=(self.WHEN - campaign.datetime.timedelta(minutes=4)).isoformat()))
+        self.assertIsNone(campaign.stall_reason('linux', linux, self.WHEN))
+
+    def test_silent_idle_or_stopped_unfinished_hosts_are_stalled(self):
+        self.assertIn('no heartbeat', campaign.stall_reason('windows', dict(done=None, state='running', heartbeat=self.beat(40)), self.WHEN))
+        self.assertIn('no measurement progress', campaign.stall_reason(
+            'windows', dict(done=None, state='running', heartbeat=self.beat(2, 75)), self.WHEN))
+        self.assertIn('limit', campaign.stall_reason('windows', dict(done=None, state='running', heartbeat=self.beat(
+            2, 5, action='stalled: watchdog reboot limit reached')), self.WHEN))
+        self.assertEqual(campaign.stall_reason('linux', dict(done=None, state='stopped', status=None), self.WHEN), 'instance is stopped')
+        linux = dict(done=None, state='running', status=dict(updated=(self.WHEN - campaign.datetime.timedelta(minutes=30)).isoformat()))
+        self.assertIn('no heartbeat', campaign.stall_reason('linux', linux, self.WHEN))
+
+
 class HostScriptTests(unittest.TestCase):
     def test_linux_queue_is_valid_bash_and_never_skips_the_archive(self):
         script = HERE / 'campaign' / 'linux-host.sh'
@@ -125,6 +150,23 @@ class HostScriptTests(unittest.TestCase):
         self.assertIn('$prefix = "${KeyPrefix}studies/$StudyId"', text)
         self.assertIn('KeyPrefix=$KeyPrefix', text)
         self.assertEqual(len(re.findall(r'Clear-CompletedStages "\$root/stage-cleanup.jsonl"', text)), 2)
+
+    def test_only_the_windows_queue_reboots_and_only_after_marking_the_boot(self):
+        # EC2Launch once skipped the study after a reboot requested from inside its script list.
+        self.assertNotIn('Restart-Computer', (HERE / 'run-single-host-study.ps1').read_text())
+        queue = (HERE / 'single-host-queue.ps1').read_text()
+        self.assertEqual(queue.count('Restart-Computer'), 1)
+        self.assertLess(queue.index('Set-Content $rebooting'), queue.index('Restart-Computer'))
+        self.assertLess(queue.index('-Phase admin'), queue.index('-Phase version'))
+        self.assertLess(queue.index('-Phase version'), queue.index('windows-primitives.ps1'))
+
+    def test_windows_queue_restarts_itself_and_never_overlaps(self):
+        text = (HERE / 'install-single-host-queue.ps1').read_text()
+        self.assertIn('-MultipleInstances IgnoreNew', text)
+        self.assertIn("Register-Every 'TelemetryLab-Queue' 'single-host-queue.ps1' 5 -AtStartup", text)
+        self.assertIn("Register-Every 'TelemetryLab-Watch' 'single-host-watch.ps1' 10", text)
+        self.assertIn('NoAutoUpdate', text)
+        self.assertIn("TelemetryLab-Queue", campaign.WINDOWS_RESUME)
 
 
 if __name__ == '__main__':

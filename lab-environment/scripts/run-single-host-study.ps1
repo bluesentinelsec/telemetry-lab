@@ -1,4 +1,7 @@
-# Invoked by EC2Launch in the account assigned to this phase by CDK.
+# Invoked by the single-host queue (single-host-queue.ps1), a SYSTEM scheduled task that runs at
+# every boot and every few minutes. EC2Launch only calls it once, as the local administrator, with
+# -RegisterOnly to create the administrator task. When a build boundary needs a reboot, the admin
+# phase leaves reboot-<generation>.json for the current boot and returns; the queue reboots.
 [CmdletBinding(DefaultParameterSetName='Campaign')]
 param([Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetBucket,
       [Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetKey,
@@ -8,6 +11,8 @@ param([Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetBucket,
       [Parameter(Mandatory,ParameterSetName='Campaign')][ValidateSet('admin','version')][string]$Phase,
       # Optional key prefix (for example a campaign archive folder ending in '/') for all study objects.
       [Parameter(ParameterSetName='Campaign')][ValidatePattern('^$|^[A-Za-z0-9._/-]+/$')][string]$KeyPrefix = '',
+      # First boot only: register the administrator task as the administrator, then return.
+      [Parameter(ParameterSetName='Campaign')][switch]$RegisterOnly,
       [Parameter(Mandatory,ParameterSetName='Scheduled')][switch]$RunAdminRequest)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -62,19 +67,20 @@ if ($Phase -eq 'admin' -and !$RunAdminRequest) {
         if ($registered.Principal.UserId -notin $ids -or $registered.Principal.LogonType -ne 'S4U' -or
             @($registered.Actions).Count -ne 1 -or $registered.Actions[0].Execute -ne $exe -or
             $registered.Actions[0].Arguments -ne $arguments) {throw 'Unexpected administrator task definition'}
-        if ($registered.State -in 'Running','Queued') {throw 'The administrator task is already running'}
-        @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId; KeyPrefix=$KeyPrefix} |
-            ConvertTo-Json | Set-Content "$requestPath.tmp" -Encoding UTF8
-        Move-Item -Force -LiteralPath "$requestPath.tmp" -Destination $requestPath
-        Start-ScheduledTask -TaskName $task
+        if ($RegisterOnly) {return}
+        # A queue restarted while the study is still measuring waits for that same run.
+        if ($registered.State -notin 'Running','Queued') {
+            @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId; KeyPrefix=$KeyPrefix} |
+                ConvertTo-Json | Set-Content "$requestPath.tmp" -Encoding UTF8
+            Move-Item -Force -LiteralPath "$requestPath.tmp" -Destination $requestPath
+            Start-ScheduledTask -TaskName $task
+        }
         do {
             Start-Sleep -Seconds 3
             $state = (Get-ScheduledTask -TaskName $task).State
         } while ($state -in 'Running','Queued')
-        if ((Test-Path $rebootFile) -and (Get-Content $rebootFile -Raw | ConvertFrom-Json).boot -eq $boot) {
-            Restart-Computer -Force
-            return
-        }
+        # The caller (the queue) reboots; nothing else may run after the reboot is requested.
+        if ((Test-Path $rebootFile) -and (Get-Content $rebootFile -Raw | ConvertFrom-Json).boot -eq $boot) {return}
         if (!(Test-Path $terminal)) {
             $code = (Get-ScheduledTaskInfo -TaskName $task).LastTaskResult
             throw "Administrator task stopped without a terminal receipt (result $code)"
@@ -238,4 +244,4 @@ $complete = !$errText -and $failed.Count -eq 0 -and $planned -gt 0 -and $accepte
   planned=$planned; error=$errText; failed=$failed} | ConvertTo-Json -Depth 6 | Set-Content "$terminal.tmp" -Encoding UTF8
 Move-Item -LiteralPath "$terminal.tmp" -Destination $terminal
 Write-S3Object @publish -Key $key -File $terminal | Out-Null
-# EC2Launch must continue to the next phase even if some measurements need investigation.
+# The queue continues to the next phase even if some measurements need investigation.

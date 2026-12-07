@@ -55,7 +55,7 @@ python3 scripts/campaign.py destroy    # separate, explicit teardown; the archiv
 | Host | Queue (sequential, one program at a time) | Started by |
 |---|---|---|
 | Debian 13 | TTP primitives, then TTP composites (Falco, pinned collector fix) | `telemetry-lab-campaign.service` (systemd, survives reboots) |
-| Windows Server 2025 | five composite profiles (single-host study controller), then TTP primitives | EC2Launch tasks on every boot |
+| Windows Server 2025 | five composite profiles (single-host study controller), then TTP primitives | `TelemetryLab-Queue` (SYSTEM scheduled task at boot and every 5 min; survives reboots) |
 
 - **Repetitions are accepted measurements** per test x build x mode. Collector loss,
   failed attribution and other invalid attempts are retained under `suspect/` and
@@ -73,6 +73,14 @@ python3 scripts/campaign.py destroy    # separate, explicit teardown; the archiv
   runner summaries, inventories and `done.json`. Windows composite blocks stream to
   `windows/composites/studies/<study>/` as they finish.
 - When its queue finishes, each host stops itself once (`--keep-running` disables this).
+- **No stalls on Windows.** EC2Launch only runs the first-boot setup. It registers the
+  administrator study task and two SYSTEM scheduled tasks: `TelemetryLab-Queue` (at boot
+  and every 5 minutes, never overlapping) runs the phases in order and owns every planned
+  reboot; `TelemetryLab-Watch` (every 10 minutes) publishes `windows/heartbeat.json` and
+  reboots a host whose measurement files have not changed for 90 minutes (at most three
+  times per generation). Automatic Windows Update and Store updates are off. `status`
+  marks a host STALLED when its heartbeat is stale or its measurements stop changing,
+  and `resume` restarts a stopped queue or reboots a hung one.
   The stack and volumes remain until you run `destroy`.
 - Windows uses the qualified Server 2025 AMI in us-west-2 by default (hash-pinned
   fixtures); pass `--windows-ami-id` elsewhere. Debian uses the latest Debian 13 AMI.

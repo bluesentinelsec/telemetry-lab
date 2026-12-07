@@ -12,6 +12,7 @@ Windows host with CDK. It then returns: the hosts run their queues without this 
 
     Debian : TTP primitives -> TTP composites (systemd service; survives reboots)
     Windows: five composite profiles (single-host study controller) -> TTP primitives
+             (SYSTEM scheduled task queue + watchdog; survives reboots)
 
 Each test/build/mode collects the requested number of *accepted* measurements. Invalid
 attempts are kept and replaced (bounded); valid detection misses are never re-run. Every
@@ -371,11 +372,50 @@ def gather(state):
     for os_name in ('linux', 'windows'):
         host = dict(instance=ids[os_name], state=states.get(ids[os_name]),
                     status=aws.read(state['bucket'], f"{state['prefix']}/{os_name}/status.json"),
-                    done=aws.read(state['bucket'], f"{state['prefix']}/{os_name}/done.json"))
+                    done=aws.read(state['bucket'], f"{state['prefix']}/{os_name}/done.json"),
+                    heartbeat=aws.read(state['bucket'], f"{state['prefix']}/{os_name}/heartbeat.json"))
         report['hosts'][os_name] = host
     with tempfile.TemporaryDirectory() as tmp:
         report['hosts']['windows']['composites'] = windows_composites(aws, state, Path(tmp))
     return report
+
+
+# A host publishes a heartbeat every 5 (Linux) or 10 (Windows) minutes; the Windows watchdog
+# reboots a host whose measurements stop changing for 90 minutes.
+STALE_HEARTBEAT_MINUTES = 25
+IDLE_PROGRESS_MINUTES = 60
+
+
+def _age_minutes(stamp, when):
+    if not stamp:
+        return None
+    then = datetime.datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=datetime.timezone.utc)
+    return (when - then).total_seconds() / 60
+
+
+def stall_reason(os_name, host, when=None):
+    """Why an unfinished host looks stuck, or None while it is finished or making progress."""
+    when = when or now()
+    if host.get('done'):
+        return None
+    if host.get('state') not in (None, 'running'):
+        return f"instance is {host['state']}"
+    beat = host.get('heartbeat') if os_name == 'windows' else host.get('status')
+    stamp = (beat or {}).get('time' if os_name == 'windows' else 'updated')
+    age = _age_minutes(stamp, when)
+    if age is None:
+        return None  # still provisioning; the first heartbeat follows the first-boot setup
+    if age >= STALE_HEARTBEAT_MINUTES:
+        return f'no heartbeat for {age:.0f} min'
+    if os_name == 'windows':
+        if str(beat.get('action', '')).startswith('stalled'):
+            return beat['action']
+        idle = _age_minutes(beat.get('last_progress'), when)
+        if idle is not None and idle >= IDLE_PROGRESS_MINUTES:
+            return f"no measurement progress for {idle:.0f} min (queue task {beat.get('queue')})"
+    return None
 
 
 def cohort_rows(report):
@@ -417,11 +457,14 @@ def status(args):
         print(json.dumps(report, indent=2))
         return
     print(f"campaign {report['id']}   {state['repetitions']} repetitions   archive {report['archive']}")
+    stalled = {}
     for os_name, host in report['hosts'].items():
-        beat = (host['status'] or {}).get('updated') or '-'
+        beat = (host['heartbeat'] or {}).get('time') or (host['status'] or {}).get('updated') or '-'
+        stalled[os_name] = stall_reason(os_name, host)
         print(f"  {os_name:<8}{host['instance'] or '-'}  {host['state'] or '-':<9} heartbeat {beat}"
               + (f"  ERROR {host['status']['error']}" if (host['status'] or {}).get('error') else '')
-              + ('  DONE' if host['done'] else ''))
+              + ('  DONE' if host['done'] else '')
+              + (f'  STALLED: {stalled[os_name]}' if stalled[os_name] else ''))
     print()
     for os_name, cohort, accepted, planned, detail in cohort_rows(report):
         pct = 100.0 * accepted / planned if planned else 0
@@ -430,6 +473,7 @@ def status(args):
     complete = done and all(h['done'].get('complete') for h in report['hosts'].values())
     print('\n  ' + ('COMPLETE: every planned slot has an accepted measurement.' if complete else
                     'FINISHED with unresolved work; inspect the receipts, then `resume`.' if done else
+                    'STALLED: run `resume` to restart the stalled queue.' if any(stalled.values()) else
                     'running'))
 
 
@@ -461,7 +505,17 @@ echo 'queue restarted'
 WINDOWS_RESUME = r'''$ErrorActionPreference = 'Stop'
 $study = 'C:\lab\s-@STUDY@'
 $gen = [int](Get-Content "$study\generation.txt")
-if (!(Test-Path "$study\admin-$gen.json") -or !(Test-Path "$study\version-$gen.json")) {'composite phases still running'; return}
+$done = "C:\lab\campaign\done-$gen.json"
+if (!(Test-Path $done)) {
+    # Unfinished: make sure the queue is running. It resumes from its receipts; the watchdog
+    # reboots a host whose measurements stop changing.
+    if ((Get-ScheduledTask -TaskName 'TelemetryLab-Queue').State -eq 'Running') {'queue already running'; return}
+    Start-ScheduledTask -TaskName 'TelemetryLab-Queue'
+    'queue restarted'
+    return
+}
+# Finished with unresolved work: reopen the incomplete primitives and retry failed composite
+# blocks in a new generation (completed blocks and accepted measurements are reused).
 $s = 'C:\lab\campaign\evidence\primitives\summary.json'
 if ((Test-Path $s) -and !((Get-Content $s -Raw | ConvertFrom-Json).complete)) {Remove-Item 'C:\lab\campaign\state\primitives.done' -ErrorAction SilentlyContinue}
 Set-Content "$study\generation.txt" ($gen + 1)
@@ -478,16 +532,22 @@ def resume(args):
             print(f"Starting {os_name} host {host['instance']}")
             aws('ec2', 'start-instances', '--instance-ids', host['instance'])
             aws('ec2', 'wait', 'instance-status-ok', '--instance-ids', host['instance'])
+    # Unfinished hosts get their queue restarted if it stopped; finished hosts with unresolved
+    # work retry it. Complete hosts are left alone.
     linux = report['hosts']['linux']
-    if linux['done'] and not linux['done'].get('complete'):
+    if not (linux['done'] or {}).get('complete'):
         result = ssm(aws, linux['instance'], 'AWS-RunShellScript', LINUX_RESUME)
         print('linux:', result['Status'], result.get('StandardOutputContent', '').strip())
     windows = report['hosts']['windows']
-    if windows['done'] and not windows['done'].get('complete'):
+    if not (windows['done'] or {}).get('complete'):
         script = WINDOWS_RESUME.replace('@STUDY@', state['outputs']['WindowsStudyId'])
         result = ssm(aws, windows['instance'], 'AWS-RunPowerShellScript', script)
-        print('windows:', result['Status'], result.get('StandardOutputContent', '').strip())
-        if 'rebooting' in result.get('StandardOutputContent', ''):
+        output = result.get('StandardOutputContent', '').strip()
+        print('windows:', result['Status'], output)
+        # A running queue that has stopped making progress is hung: reboot, and it resumes at boot.
+        hung = 'already running' in output and 'progress' in (stall_reason('windows', windows) or '')
+        if 'rebooting' in output or hung:
+            print(f"Rebooting windows host {windows['instance']}")
             aws('ec2', 'reboot-instances', '--instance-ids', windows['instance'])
     print('Resume requested; completed blocks and accepted measurements are reused. Check `status`.')
 
