@@ -53,6 +53,9 @@ if (Get-Service -Name WinDefend -ErrorAction SilentlyContinue) {
 }
 $controller = Join-Path $PSScriptRoot 'run-single-host-study.ps1'
 $study_args = @{StudyId=$c.StudyId; AssetBucket=$c.AssetBucket; AssetKey=$c.AssetKey; Bucket=$c.Bucket; Region=$c.Region; KeyPrefix=[string]$c.KeyPrefix}
+# In a host pool this host runs its own share of the repetitions and starts the build rotation
+# at its own offset, so every build leads on some host.
+if ($c.Host) {$study_args.Repetitions = [int]$c.Host.Repetitions; $study_args.RuntimeOffset = [int]$c.Host.Index}
 try {
     Log "pass started (boot $boot, generation $generation)"
     Start-Service AmazonSSMAgent -ErrorAction SilentlyContinue
@@ -75,7 +78,9 @@ try {
             Read-S3Object -BucketName $c.CampaignKit.Bucket -Key $c.CampaignKit.Key -Region $c.Region -File "$kit\kit.zip" | Out-Null
             Expand-Archive -Force "$kit\kit.zip" $kit
         }
-        & "$kit\windows-primitives.ps1" -Config "$kit\campaign.json" -StudyId $c.StudyId
+        $tail = @{Config="$kit\campaign.json"; StudyId=$c.StudyId}
+        if ($c.Host) {$tail += @{HostPath=[string]$c.Host.Path; HostId=[string]$c.Host.Id; Repetitions=[int]$c.Host.Repetitions; Seed=[long]$c.Host.Seed}}
+        & "$kit\windows-primitives.ps1" @tail
     }
     Log 'pass finished'
 } catch {

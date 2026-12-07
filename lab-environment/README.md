@@ -49,8 +49,37 @@ cd lab-environment && npm ci
 python3 scripts/campaign.py start --release v0.4.0 --repetitions 200   # or --from-ci / --bundles DIR
 python3 scripts/campaign.py status     # progress from S3 + EC2, any time, from any machine with the state dir
 python3 scripts/campaign.py resume     # after an interruption: restart hosts, retry unresolved slots
+python3 scripts/campaign.py verify     # check every host against the plan; write the campaign index
 python3 scripts/campaign.py destroy    # separate, explicit teardown; the archive is kept
 ```
+
+### Host pools (finish sooner)
+
+A single host per OS runs every measurement one after another, so 200 repetitions take days.
+`--linux-hosts N --windows-hosts M` deploys a pool of identical hosts per OS that share the
+repetitions:
+
+```sh
+python3 scripts/campaign.py start --release v0.7.0 --repetitions 200 --linux-hosts 67 --windows-hosts 40
+python3 scripts/campaign.py status --hosts   # every host; without --hosts only hosts needing attention
+```
+
+- **Nothing runs concurrently on a host.** Speed comes only from more hosts: each one still runs
+  one program at a time, so telemetry and alert attribution are exactly as on a single host.
+- **Each host runs complete repetitions**: every case, build and mode, in its own randomized
+  order from a seed derived from the campaign seed. Differences between hosts are therefore
+  spread evenly over the builds. On Windows each host also starts the build rotation at its own
+  offset.
+- **Hosts are identical**: same image, instance type, subnet and release bundle; they differ
+  only in their share (`repetitions`, `seed`) recorded in `campaign.json` under `hosts`.
+- **Evidence per host**: `linux/hosts/NNN/` and `windows/hosts/NNN/` under the campaign prefix,
+  each with the same layout a single host writes under `linux/` and `windows/`. Every
+  measurement records its host id (`linux-003`). Repetition numbers are local to a host;
+  `verify` writes `index.json`, which lists each host's folder, instance, seed and the global
+  repetition numbers its local repetitions stand for, after checking every host's accepted
+  counts and archives against the plan.
+- The repetitions need not divide evenly: the first hosts take the remainder.
+- One campaign at a time per region still holds: the pool is one stack with one reservation.
 
 To validate a feature branch before merging, `start --from-ci --branch <branch>` uses that
 branch's green CI builds and main's for workflows the branch did not run; `campaign.json`

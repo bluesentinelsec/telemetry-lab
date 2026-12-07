@@ -408,6 +408,67 @@ describe('hands-off campaign', () => {
     }
   });
 
+  test('a host pool deploys identical hosts that each own a share of the repetitions', () => {
+    const host = (os: string, index: number, repetitions: number) => ({
+      id: `${os}-00${index}`, path: `${os}/hosts/00${index}`, index, repetitions, seed: 1000 + index});
+    const pooled = {...spec, hosts: {
+      linux: [host('linux', 0, 67), host('linux', 1, 67), host('linux', 2, 66)],
+      windows: [host('windows', 0, 100), host('windows', 1, 100)]}};
+    const template = Template.fromStack(new LabEnvironmentStack(new cdk.App(), 'Pool', {...options, campaign: pooled}));
+    const instances = template.findResources('AWS::EC2::Instance');
+    const named = (prefix: string) => Object.entries(instances).filter(([id]) => id.startsWith(prefix)).map(([, r]) => r);
+    expect(named('DebianHost')).toHaveLength(3);
+    expect(named('WindowsHost')).toHaveLength(2);
+    // One role, profile and security group per OS, and still one campaign reservation per OS.
+    template.resourceCountIs('AWS::IAM::Role', 2 + Object.keys(template.findResources('AWS::IAM::Role'))
+      .filter(id => !/PoolRole/.test(id)).length);
+    template.resourceCountIs('AWS::IAM::InstanceProfile', 2);
+    template.resourceCountIs('AWS::EC2::SecurityGroup', 2);
+    template.resourceCountIs('AWS::SSM::Parameter', 2);
+    const body = (r: any) => JSON.stringify(r.Properties.UserData);
+    const linux = named('DebianHost').map(body);
+    linux.forEach((data, index) => {
+      expect(data).toContain(`\\"path\\":\\"linux/hosts/00${index}\\"`);
+      expect(data).toContain('/etc/telemetry-lab/host.json');
+    });
+    expect(linux[2]).toContain('\\"repetitions\\":66');
+    const windows = named('WindowsHost').map(body);
+    windows.forEach((data, index) => {
+      expect(data).toContain(`KeyPrefix = '${spec.prefix}/windows/hosts/00${index}/composites/'`);
+      expect(data).toContain(`HeartbeatKey = '${spec.prefix}/windows/hosts/00${index}/heartbeat.json'`);
+      expect(data).toContain(`Host = @{Id = 'windows-00${index}'; Path = 'windows/hosts/00${index}'; Index = ${index}; Repetitions = 100; Seed = ${1000 + index}}`);
+      expect(data).not.toContain('@@TELEMETRY_LAB');
+    });
+    // Hosts differ only in their share: same image, type, subnet and volume.
+    for (const group of [named('DebianHost'), named('WindowsHost')]) {
+      const shape = (r: any) => JSON.stringify([r.Properties.ImageId, r.Properties.InstanceType, r.Properties.SubnetId,
+        r.Properties.BlockDeviceMappings, r.Properties.IamInstanceProfile, r.Properties.SecurityGroupIds]);
+      expect(new Set(group.map(shape)).size).toBe(1);
+    }
+    for (const instance of Object.values(instances)) {
+      const data = (instance as any).Properties.UserData['Fn::Base64'];
+      const text = typeof data === 'string' ? data :
+        data['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
+      expect(Buffer.byteLength(text)).toBeLessThanOrEqual(16384);
+    }
+    expect(Object.keys(template.toJSON().Outputs)).not.toContain('DebianInstanceId');
+    const tags = named('DebianHost').map((r: any) => r.Properties.Tags.find((t: any) => t.Key === 'TelemetryLabHost').Value);
+    expect(tags.sort()).toEqual(['linux-000', 'linux-001', 'linux-002']);
+  });
+
+  test('a host pool must cover the campaign repetitions exactly', () => {
+    const host = (index: number, repetitions: number) => ({
+      id: `linux-00${index}`, path: `linux/hosts/00${index}`, index, repetitions, seed: 1});
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pool-')), 'campaign.json');
+    const single = [{id: 'windows', path: 'windows', index: 0, repetitions: 200, seed: 1}];
+    fs.writeFileSync(file, JSON.stringify({...spec, hosts: {linux: [host(0, 100), host(1, 99)], windows: single}}));
+    expect(() => readCampaign(file)).toThrow(/share exactly 200/);
+    fs.writeFileSync(file, JSON.stringify({...spec, hosts: {linux: [host(0, 100), {...host(1, 100), path: 'linux'}], windows: single}}));
+    expect(() => readCampaign(file)).toThrow(/malformed/);
+    fs.writeFileSync(file, JSON.stringify({...spec, hosts: {linux: [host(0, 100), host(1, 100)], windows: single}}));
+    expect(readCampaign(file).hosts?.linux).toHaveLength(2);
+  });
+
   test('the campaign requires the paired single-host study and a well-formed description', () => {
     expect(() => new LabEnvironmentStack(new cdk.App(), 'NoSerial', {...options, singleHostCampaign: false}))
       .toThrow('single-host Windows campaign');
