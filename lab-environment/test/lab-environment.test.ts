@@ -370,9 +370,18 @@ describe('hands-off campaign', () => {
   const options = {env: {account: '123456789012', region: 'us-west-2'}, windowsQualificationOnly: true,
     singleHostCampaign: true, uncommonPortFixture: true, natEgress: true,
     qualificationPayload: path.join(__dirname, '../scripts/KeePassFixture.cs'), campaign: spec};
+  // Campaign hosts launch from one template per OS, which carries the user data.
   const userData = (template: Template, name: string) => {
-    const [host] = Object.entries(template.findResources('AWS::EC2::Instance')).filter(([id]) => id.startsWith(name)).map(([, r]) => r);
-    return JSON.stringify(host.Properties.UserData);
+    const [shared] = Object.entries(template.findResources('AWS::EC2::LaunchTemplate'))
+      .filter(([id]) => id.startsWith(name.replace('Host', 'CampaignTemplate'))).map(([, r]) => r);
+    return JSON.stringify(shared.Properties.LaunchTemplateData.UserData);
+  };
+
+  // The EC2Launch script list inside the Windows user data.
+  const windowsInputs = (template: Template) => {
+    const encoded = JSON.parse(userData(template, 'WindowsHost'))['Fn::Base64'];
+    return JSON.parse(typeof encoded === 'string' ? encoded :
+      encoded['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'token').join('')).tasks[0].inputs;
   };
 
   test('both hosts queue the whole matrix without an operator and archive under the campaign prefix', () => {
@@ -384,16 +393,18 @@ describe('hands-off campaign', () => {
     // A campaign measures its frozen bundle, never whatever release is latest at boot.
     expect(linux).not.toContain('releases/latest');
     const windows = userData(template, 'WindowsHost');
-    expect(windows).toContain(`KeyPrefix = '${spec.prefix}/windows/composites/'`);
     expect(windows).toContain(`Bucket = '${spec.bucket}'`);
-    expect(windows).toContain(`HeartbeatKey = '${spec.prefix}/windows/heartbeat.json'`);
     expect(windows).toContain('CampaignKit = @{Bucket = ');
     // One first-boot script; the SYSTEM queue task, not EC2Launch, carries the study across reboots.
-    const encoded = JSON.parse(windows)['Fn::Base64'];
-    const ec2Launch = JSON.parse(typeof encoded === 'string' ? encoded :
-      encoded['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'token').join(''));
-    const inputs = ec2Launch.tasks[0].inputs;
+    const inputs = windowsInputs(template);
     expect(inputs).toHaveLength(1);
+    // Each host archives under the folder named in its own instance tag (windows for a single host).
+    expect(inputs[0].content).toContain(`KeyPrefix = "${spec.prefix}/$($h.path)/composites/"`);
+    expect(inputs[0].content).toContain(`HeartbeatKey = "${spec.prefix}/$($h.path)/heartbeat.json"`);
+    const tagged = Object.values(template.findResources('AWS::EC2::Instance')).map(
+      (r: any) => JSON.parse(r.Properties.Tags.find((t: any) => t.Key === 'TelemetryLabHostSpec').Value));
+    expect(tagged.map(h => h.path).sort()).toEqual(['linux', 'windows']);
+    expect(tagged.map(h => h.repetitions)).toEqual([200, 200]);
     expect(inputs[0]).toMatchObject({frequency: 'once', runAs: 'admin'});
     expect(inputs[0].content.indexOf('-RegisterOnly')).toBeLessThan(inputs[0].content.indexOf('install-single-host-queue.ps1'));
     template.hasOutput('CampaignId', {Value: spec.id});
@@ -401,7 +412,9 @@ describe('hands-off campaign', () => {
     expect(policies).toContain(`:s3:::${spec.bucket}/${spec.prefix}/*`);
     for (const instance of Object.values(template.findResources('AWS::EC2::Instance'))) {
       expect(instance.Properties.BlockDeviceMappings[0].Ebs.VolumeSize).toBe(300);
-      const data = instance.Properties.UserData['Fn::Base64'];
+    }
+    for (const shared of Object.values(template.findResources('AWS::EC2::LaunchTemplate'))) {
+      const data = shared.Properties.LaunchTemplateData.UserData['Fn::Base64'];
       const body = typeof data === 'string' ? data :
         data['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
       expect(Buffer.byteLength(body)).toBeLessThanOrEqual(16384);
@@ -425,31 +438,36 @@ describe('hands-off campaign', () => {
     template.resourceCountIs('AWS::IAM::InstanceProfile', 2);
     template.resourceCountIs('AWS::EC2::SecurityGroup', 2);
     template.resourceCountIs('AWS::SSM::Parameter', 2);
-    const body = (r: any) => JSON.stringify(r.Properties.UserData);
-    const linux = named('DebianHost').map(body);
-    linux.forEach((data, index) => {
-      expect(data).toContain(`\\"path\\":\\"linux/hosts/00${index}\\"`);
-      expect(data).toContain('/etc/telemetry-lab/host.json');
-    });
-    expect(linux[2]).toContain('\\"repetitions\\":66');
-    const windows = named('WindowsHost').map(body);
-    windows.forEach((data, index) => {
-      expect(data).toContain(`KeyPrefix = '${spec.prefix}/windows/hosts/00${index}/composites/'`);
-      expect(data).toContain(`HeartbeatKey = '${spec.prefix}/windows/hosts/00${index}/heartbeat.json'`);
-      expect(data).toContain(`Host = @{Id = 'windows-00${index}'; Path = 'windows/hosts/00${index}'; Index = ${index}; Repetitions = 100; Seed = ${1000 + index}}`);
-      expect(data).not.toContain('@@TELEMETRY_LAB');
-    });
+    // The hosts of an OS share one launch template: user data and metadata options are
+    // identical, and each host reads its share from its own instance tag.
+    template.resourceCountIs('AWS::EC2::LaunchTemplate', 2);
+    for (const data of Object.values(template.findResources('AWS::EC2::LaunchTemplate'))) {
+      expect(data.Properties.LaunchTemplateData.MetadataOptions).toEqual({HttpTokens: 'required', InstanceMetadataTags: 'enabled'});
+    }
+    const share = (r: any) => JSON.parse(r.Properties.Tags.find((t: any) => t.Key === 'TelemetryLabHostSpec').Value);
+    expect(named('DebianHost').map(share)).toEqual(pooled.hosts.linux);
+    expect(named('WindowsHost').map(share)).toEqual(pooled.hosts.windows);
+    for (const instance of Object.values(instances)) {
+      expect(instance.Properties.UserData).toBeUndefined();
+      expect(Object.keys(instance.Properties.LaunchTemplate)).toEqual(['LaunchTemplateId', 'Version']);
+    }
+    const linux = userData(template, 'DebianHost');
+    expect(linux).toContain('meta-data/tags/instance/TelemetryLabHostSpec -o /etc/telemetry-lab/host.json');
+    const windows = userData(template, 'WindowsHost');
+    expect(windows).toContain('meta-data/tags/instance/TelemetryLabHostSpec');
+    expect(windowsInputs(template)[0].content).toContain('Host = @{Id = [string]$h.id; Path = [string]$h.path; Index = [int]$h.index; Repetitions = [int]$h.repetitions; Seed = [long]$h.seed}');
+    // The stack must fit CloudFormation's limits at the full pool size (1 MB, 500 resources).
+    const many = (os: string, n: number) => Array.from({length: n}, (_, i) => ({
+      id: `${os}-${String(i).padStart(3, '0')}`, path: `${os}/hosts/${String(i).padStart(3, '0')}`, index: i, repetitions: 1, seed: i}));
+    const full = Template.fromStack(new LabEnvironmentStack(new cdk.App(), 'Full', {...options,
+      campaign: {...spec, hosts: {linux: many('linux', 100), windows: many('windows', 100)}}})).toJSON();
+    expect(Object.keys(full.Resources).length).toBeLessThan(400);
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(600_000);
     // Hosts differ only in their share: same image, type, subnet and volume.
     for (const group of [named('DebianHost'), named('WindowsHost')]) {
       const shape = (r: any) => JSON.stringify([r.Properties.ImageId, r.Properties.InstanceType, r.Properties.SubnetId,
         r.Properties.BlockDeviceMappings, r.Properties.IamInstanceProfile, r.Properties.SecurityGroupIds]);
       expect(new Set(group.map(shape)).size).toBe(1);
-    }
-    for (const instance of Object.values(instances)) {
-      const data = (instance as any).Properties.UserData['Fn::Base64'];
-      const text = typeof data === 'string' ? data :
-        data['Fn::Join'][1].map((part: unknown) => typeof part === 'string' ? part : 'x'.repeat(63)).join('');
-      expect(Buffer.byteLength(text)).toBeLessThanOrEqual(16384);
     }
     expect(Object.keys(template.toJSON().Outputs)).not.toContain('DebianInstanceId');
     const tags = named('DebianHost').map((r: any) => r.Properties.Tags.find((t: any) => t.Key === 'TelemetryLabHost').Value);

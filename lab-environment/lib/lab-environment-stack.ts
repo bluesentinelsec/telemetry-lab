@@ -49,15 +49,11 @@ export const SINGLE_HOST_SCRIPTS = ['run-single-host-study.ps1', 'single-host-qu
 
 const DEBIAN_AMI_OWNER = '136693071363';
 
-// Placeholders in the shared provisioning commands, replaced for each host of a campaign pool.
-const HOST_JSON = '@@TELEMETRY_LAB_HOST_JSON@@';
-const HOST_PATH = '@@TELEMETRY_LAB_HOST_PATH@@';
-const HOST_PS = '@@TELEMETRY_LAB_HOST_PS@@';
-function forHost(commands: string[], host: CampaignHost): string[] {
-  const json = JSON.stringify(host);
-  const ps = `@{Id = '${host.id}'; Path = '${host.path}'; Index = ${host.index}; Repetitions = ${host.repetitions}; Seed = ${host.seed}}`;
-  return commands.map(c => c.split(HOST_JSON).join(json).split(HOST_PATH).join(host.path).split(HOST_PS).join(ps));
-}
+// Every host of a campaign pool launches from one template per OS, so the stack stays small
+// however many hosts it has. A host learns its own share of the campaign (see CampaignHost)
+// from this instance tag, which the instance metadata service serves at boot.
+const HOST_TAG = 'TelemetryLabHostSpec';
+const IMDS = 'http://169.254.169.254/latest';
 
 /**
  * SSM public parameter that always resolves to the latest Windows Server 2025
@@ -443,7 +439,10 @@ export class LabEnvironmentStack extends cdk.Stack {
       debianCommands.push(
         `mkdir -p /etc/telemetry-lab ${kit}`,
         // This host's share of the campaign (see CampaignHost); the queue reads it at every start.
-        `echo '${HOST_JSON}' > /etc/telemetry-lab/host.json`,
+        `for attempt in $(seq 1 30); do TOKEN=$(curl -sf -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' ${IMDS}/api/token) && ` +
+          `curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" ${IMDS}/meta-data/tags/instance/${HOST_TAG} -o /etc/telemetry-lab/host.json && break; ` +
+          '[ "$attempt" -lt 30 ] || exit 1; sleep 2; done',
+        `python3 -c 'import json; json.load(open("/etc/telemetry-lab/host.json"))["repetitions"]'`,
         `aws s3 cp --region ${this.region} s3://${campaignKit.s3BucketName}/${campaignKit.s3ObjectKey} /tmp/campaign-kit.zip --only-show-errors`,
         `python3 -m zipfile -e /tmp/campaign-kit.zip ${kit}`,
         `install -m 0644 ${kit}/campaign.json /etc/telemetry-lab/campaign.json`,
@@ -483,6 +482,21 @@ export class LabEnvironmentStack extends cdk.Stack {
       role: new iam.Role(this, os + 'PoolRole', { assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com') }),
     }) : undefined;
     const suffix = (host: CampaignHost, count: number) => count > 1 ? String(host.index).padStart(3, '0') : '';
+    // Campaign hosts take their user data and metadata options from one launch template per OS.
+    const sharedTemplate = (os: string, userData: ec2.UserData) => new ec2.CfnLaunchTemplate(this, os + 'CampaignTemplate', {
+      launchTemplateData: {
+        userData: cdk.Fn.base64(userData.render()),
+        metadataOptions: { httpTokens: 'required', instanceMetadataTags: 'enabled' },
+      },
+    });
+    const launchFrom = (instance: ec2.Instance, template: ec2.CfnLaunchTemplate, host: CampaignHost) => {
+      const resource = instance.node.defaultChild as ec2.CfnInstance;
+      resource.addPropertyDeletionOverride('UserData');
+      resource.addPropertyOverride('LaunchTemplate', {
+        LaunchTemplateId: template.ref, Version: template.attrLatestVersionNumber,
+      });
+      cdk.Tags.of(instance).add(HOST_TAG, JSON.stringify(host));
+    };
     if (!props.windowsOnly) {
       const linuxPool = pool('linux');
       const profile = sharedProfile('Debian', linuxPool.length);
@@ -498,9 +512,10 @@ export class LabEnvironmentStack extends cdk.Stack {
           state: ['available'],
         },
       });
+      const userData = ec2.UserData.forLinux();
+      userData.addCommands(...debianCommands);
+      const template = campaign ? sharedTemplate('Debian', userData) : undefined;
       for (const host of linuxPool) {
-        const userData = ec2.UserData.forLinux();
-        userData.addCommands(...forHost(debianCommands, host));
         const debian = new ec2.Instance(this, 'DebianHost' + suffix(host, linuxPool.length), {
           vpc,
           vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[0]] },
@@ -509,9 +524,10 @@ export class LabEnvironmentStack extends cdk.Stack {
           securityGroup,
           blockDevices: [{ deviceName: '/dev/xvda', volume: rootVolume() }],
           userData,
-          requireImdsv2: true,
+          requireImdsv2: !template,
           ...(profile ? { instanceProfile: profile } : {}),
         });
+        if (template) launchFrom(debian, template, host);
         if (useNat) debian.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
         cdk.Tags.of(debian).add('Name', 'lab-debian-13' + (linuxPool.length > 1 ? '-' + suffix(host, linuxPool.length) : ''));
         cdk.Tags.of(debian).add('TelemetryLabHost', host.id);
@@ -604,18 +620,30 @@ export class LabEnvironmentStack extends cdk.Stack {
             );
             // A campaign writes composite evidence straight into its permanent archive.
             const resultsBucket = campaign ? campaign.bucket : dataBucket.bucketName;
-            const keyPrefix = campaign ? `${campaign.prefix}/${HOST_PATH}/composites/` : '';
-            const heartbeatKey = campaign ? `${campaign.prefix}/${HOST_PATH}/heartbeat.json` : `studies/${studyId}/campaign/heartbeat.json`;
+            // $h is this host's share of the campaign, read from its instance tag below.
+            const keyPrefix = campaign ? `${campaign.prefix}/$($h.path)/composites/` : '';
+            const heartbeatKey = campaign ? `${campaign.prefix}/$($h.path)/heartbeat.json` : `studies/${studyId}/campaign/heartbeat.json`;
             const kit = campaign && campaignKit
-              ? `; Host = ${HOST_PS}; CampaignKit = @{Bucket = '${campaignKit.s3BucketName}'; Key = '${campaignKit.s3ObjectKey}'}` : '';
+              ? '; Host = @{Id = [string]$h.id; Path = [string]$h.path; Index = [int]$h.index; Repetitions = [int]$h.repetitions; Seed = [long]$h.seed}' +
+                `; CampaignKit = @{Bucket = '${campaignKit.s3BucketName}'; Key = '${campaignKit.s3ObjectKey}'}` : '';
+            if (campaign) {
+              windowsCommands.push(
+                '$deadline = (Get-Date).AddMinutes(2)',
+                `do { try { $t = Invoke-RestMethod -Method Put -Uri '${IMDS}/api/token' -Headers @{'X-aws-ec2-metadata-token-ttl-seconds'='60'}; ` +
+                  `$h = Invoke-RestMethod -Uri '${IMDS}/meta-data/tags/instance/${HOST_TAG}' -Headers @{'X-aws-ec2-metadata-token'=$t}; break } ` +
+                  'catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 2 } } while ($true)',
+                "if ($h -is [string]) { $h = $h | ConvertFrom-Json }",
+                "if (!$h.path -or [int]$h.repetitions -lt 1) { throw 'This host has no campaign share' }",
+              );
+            }
             windowsCommands.push(
               `New-Item -Force -ItemType Directory '${dir}' | Out-Null`,
               '$deadline = (Get-Date).AddMinutes(4)',
               `do { try { Read-S3Object -BucketName '${serialRunner.s3BucketName}' -Key '${serialRunner.s3ObjectKey}' -Region '${this.region}' -File '${dir}\\runner.zip' -ErrorAction Stop | Out-Null; break } catch { if ((Get-Date) -ge $deadline) { throw }; Start-Sleep 5 } } while ($true)`,
               `Expand-Archive -Force '${dir}\\runner.zip' '${dir}'`,
               `$studyArgs = @{StudyId = '${studyId}'; AssetBucket = '${qualificationPayload.s3BucketName}'; AssetKey = '${qualificationPayload.s3ObjectKey}'; ` +
-                `Bucket = '${resultsBucket}'; Region = '${this.region}'; KeyPrefix = '${keyPrefix}'}`,
-              `($studyArgs + @{HeartbeatKey = '${heartbeatKey}'${kit}}) | ConvertTo-Json | Set-Content '${dir}\\queue.json' -Encoding UTF8`,
+                `Bucket = '${resultsBucket}'; Region = '${this.region}'; KeyPrefix = "${keyPrefix}"}`,
+              `($studyArgs + @{HeartbeatKey = "${heartbeatKey}"${kit}}) | ConvertTo-Json | Set-Content '${dir}\\queue.json' -Encoding UTF8`,
               `& '${dir}\\run-single-host-study.ps1' @studyArgs -Phase admin -RegisterOnly`,
               `& '${dir}\\install-single-host-queue.ps1'`,
             );
@@ -710,17 +738,17 @@ export class LabEnvironmentStack extends cdk.Stack {
       const machineImage = props.windowsAmiId
         ? ec2.MachineImage.genericWindows({ [this.region]: props.windowsAmiId })
         : ec2.MachineImage.fromSsmParameter(WINDOWS_2025_SSM_PARAM, { os: ec2.OperatingSystemType.WINDOWS });
+      const defaultUserData = ec2.UserData.forWindows();
+      defaultUserData.addCommands(...windowsCommands);
+      // EC2Launch supplies the account at boot. Only the dedicated version-query runner inherits SYSTEM.
+      const windowsUserData = systemVersionQuery || serialRunner ? ec2.UserData.custom(JSON.stringify({
+        version: '1.1', tasks: [{task: 'executeScript', inputs: [
+          {frequency: 'once', type: 'powershell', runAs: 'admin', content: windowsCommands.join('\n')},
+          ...(systemVersionQuery ? [{frequency: 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery}] : []),
+        ]}],
+      })) : defaultUserData;
+      const template = campaign ? sharedTemplate('Windows', windowsUserData) : undefined;
       for (const host of windowsPool) {
-        const commands = forHost(windowsCommands, host);
-        const defaultUserData = ec2.UserData.forWindows();
-        defaultUserData.addCommands(...commands);
-        // EC2Launch supplies the account at boot. Only the dedicated version-query runner inherits SYSTEM.
-        const windowsUserData = systemVersionQuery || serialRunner ? ec2.UserData.custom(JSON.stringify({
-          version: '1.1', tasks: [{task: 'executeScript', inputs: [
-            {frequency: 'once', type: 'powershell', runAs: 'admin', content: commands.join('\n')},
-            ...(systemVersionQuery ? [{frequency: 'once', type: 'powershell', runAs: 'localSystem', content: systemVersionQuery}] : []),
-          ]}],
-        })) : defaultUserData;
         const windows = new ec2.Instance(this, 'WindowsHost' + suffix(host, windowsPool.length), {
           vpc,
           vpcSubnets: { subnetType: hostSubnet, availabilityZones: [vpc.availabilityZones[0]] },
@@ -730,9 +758,10 @@ export class LabEnvironmentStack extends cdk.Stack {
           blockDevices: [{ deviceName: '/dev/sda1', volume: rootVolume() }],
           userData: windowsUserData,
           userDataCausesReplacement: props.windowsQualificationOnly && !props.singleHostCampaign,
-          requireImdsv2: true,
+          requireImdsv2: !template,
           ...(profile ? { instanceProfile: profile } : {}),
         });
+        if (template) launchFrom(windows, template, host);
         if (useNat) windows.node.addDependency(vpc.selectSubnets({ subnetType: hostSubnet }).internetConnectivityEstablished);
         cdk.Tags.of(windows).add('Name', 'lab-windows-2025' + (windowsPool.length > 1 ? '-' + suffix(host, windowsPool.length) : ''));
         cdk.Tags.of(windows).add('TelemetryLabHost', host.id);
