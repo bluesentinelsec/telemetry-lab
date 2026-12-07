@@ -14,7 +14,7 @@ sys.path.insert(0, str(HARNESS))
 import blocked_executable_case as executable
 
 RUNTIMES = {"ucrt", "msvcrt", "libcxx", "libstdcxx", "go-cgo", "go-static",
-            "rust-msvc-static", "rust-msvc-dynamic"}
+            "rust-msvc-dynamic", "rust-gnu"}
 PINS = {
     "detector": "4d304cc5baaa750ed08cc24b7b89c58ea058740c7e344502d7b82554637543a8",
     "python": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",

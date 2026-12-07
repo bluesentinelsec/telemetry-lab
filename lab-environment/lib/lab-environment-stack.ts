@@ -176,7 +176,7 @@ export class LabEnvironmentStack extends cdk.Stack {
     if (useNat && props.windowsOfflineQualification) throw new Error('Offline qualification is incompatible with NAT egress');
     const defaultSubnet = props.windowsOfflineQualification ? ec2.SubnetType.PRIVATE_ISOLATED : ec2.SubnetType.PUBLIC;
     const hostSubnet = useNat ? ec2.SubnetType.PRIVATE_WITH_EGRESS : defaultSubnet;
-    const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-static', 'rust-msvc-dynamic'];
+    const isolatedRuntimes = ['msvcrt', 'ucrt', 'libstdcxx', 'libcxx', 'go-static', 'go-cgo', 'rust-msvc-dynamic', 'rust-gnu'];
     if (props.windowsRuntimeIsolation || (props.hostPairs ?? 1) !== 1) {
       throw new Error('The lab supports at most one Windows and one Linux measurement host');
     }

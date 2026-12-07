@@ -13,8 +13,8 @@ RUNTIMES = (
     "libcxx",
     "go-static",
     "go-cgo",
-    "rust-msvc-static",
     "rust-msvc-dynamic",
+    "rust-gnu",
 )
 CASES = {"uncommon_port", "office_network", "azure_hostname"}
 

@@ -78,7 +78,7 @@ def extract_trial(archive_path, runtime, folder):
 def summarize(directory, workspace):
     rows = []
     expected = {"msvcrt", "ucrt", "libcxx", "libstdcxx", "go-cgo", "go-static",
-                "rust-msvc-dynamic", "rust-msvc-static"}
+                "rust-msvc-dynamic", "rust-gnu"}
     for runtime in sorted(expected):
         archive = directory / runtime / "evidence.zip"
         folder = workspace / runtime
