@@ -26,11 +26,17 @@ for key in sys.argv[2:]:
 print(str(value).lower() if isinstance(value, bool) else value)
 PY
 }
+# In a host pool every host runs its own share of the repetitions, in its own randomized
+# order, and archives under its own folder (see CampaignHost in the CDK stack).
+HOST_CONFIG=${CAMPAIGN_HOST_CONFIG:-/etc/telemetry-lab/host.json}
+host() { CONFIG=$HOST_CONFIG cfg "$@"; }
 BUCKET=$(cfg bucket)
-PREFIX="$(cfg prefix)/linux"
 REGION=$(cfg region)
-REPS=$(cfg repetitions)
-SEED=$(cfg seed)
+if [ -f "$HOST_CONFIG" ]; then
+  HOST_ID=$(host id); PREFIX="$(cfg prefix)/$(host path)"; REPS=$(host repetitions); SEED=$(host seed)
+else
+  HOST_ID=linux; PREFIX="$(cfg prefix)/linux"; REPS=$(cfg repetitions); SEED=$(cfg seed)
+fi
 BUNDLE_KEY=$(cfg linux key)
 BUNDLE_SHA=$(cfg linux sha256)
 STOP_WHEN_DONE=$(cfg stop_when_done)
@@ -143,7 +149,7 @@ run_cohort() {  # run_cohort <cohort> [runner args...]
     touch "state/$cohort.pass-$(date -u +%Y%m%dT%H%M%SZ)"
     log "$cohort pass $pass ${resume[*]}"
     python3 bundle/experiment/run.py bundle "$out" --cohort "$cohort" --repetitions "$REPS" --seed "$SEED" \
-      --host-id linux --inventory inventory.json "$@" "${resume[@]}" >> "logs/$cohort.log" 2>&1 || rc=$?
+      --host-id "$HOST_ID" --inventory inventory.json "$@" "${resume[@]}" >> "logs/$cohort.log" 2>&1 || rc=$?
     [ -f "$out/summary.json" ] || fail "$cohort runner exited $rc without a summary"
     [ "$(summary_field "$out/summary.json" complete)" = True ] && break
     if [ -n "$(summary_field "$out/summary.json" aborted)" ]; then

@@ -118,16 +118,61 @@ class StatusTests(unittest.TestCase):
             extra.write_text(json.dumps({'extra_complete': True}))
             self.assertTrue(campaign_status.build('windows', root, 'done', ['primitives'], extra)['complete'])
 
+    EXPECTED = {'linux': {'primitives': 104, 'composites': 1080}, 'windows': {'composites': 896, 'primitives': 72}}
+
     def test_controller_table_reads_both_hosts(self):
-        report = dict(expected={'linux': {'primitives': 104, 'composites': 1080}, 'windows': {'composites': 896, 'primitives': 72}},
-                      hosts={'linux': {'status': {'cohorts': {'primitives': {'state': 'complete', 'accepted': 104}}}},
-                             'windows': {'status': None, 'composites': {'accepted': 100, 'by_profile': {'standard': 100},
-                                                                        'receipts': {}}}})
+        report = dict(expected=self.EXPECTED, hosts={
+            'linux': [dict(id='linux', expected=self.EXPECTED['linux'],
+                           status={'cohorts': {'primitives': {'state': 'complete', 'accepted': 104}}})],
+            'windows': [dict(id='windows', expected=self.EXPECTED['windows'], status=None,
+                             composites={'accepted': 100, 'by_profile': {'standard': 100}, 'receipts': {}})]})
         rows = campaign.cohort_rows(report)
         self.assertEqual([(r[0], r[1]) for r in rows], [('linux', 'primitives'), ('linux', 'composites'),
                                                        ('windows', 'composites'), ('windows', 'primitives')])
         self.assertEqual(rows[0][2:4], (104, 104))
         self.assertIn('standard 100', rows[2][4])
+
+    def test_controller_table_sums_a_host_pool(self):
+        share = {'primitives': 52, 'composites': 540}
+        hosts = [dict(id=f'linux-{i:03d}', expected=share,
+                      status={'cohorts': {'primitives': {'state': state, 'accepted': n}}})
+                 for i, (state, n) in enumerate([('complete', 52), ('running', 20)])]
+        windows = [dict(id='windows', expected=self.EXPECTED['windows'], status=None, composites={})]
+        rows = campaign.cohort_rows(dict(expected=self.EXPECTED, hosts={'linux': hosts, 'windows': windows}))
+        self.assertEqual(rows[0][2:], (72, 104, '1 complete, 1 running'))
+        self.assertEqual(rows[1][2:], (0, 1080, '2 pending'))
+
+
+class PoolTests(unittest.TestCase):
+    def test_a_single_host_keeps_the_original_layout_and_seed(self):
+        self.assertEqual(campaign.plan_hosts('linux', 1, 200, 7),
+                         [dict(id='linux', path='linux', index=0, repetitions=200, seed=7)])
+
+    def test_a_pool_shares_every_repetition_with_distinct_seeds_and_folders(self):
+        hosts = campaign.plan_hosts('windows', 40, 200, 7)
+        self.assertEqual(sum(h['repetitions'] for h in hosts), 200)
+        self.assertEqual({h['repetitions'] for h in hosts}, {5})
+        uneven = campaign.plan_hosts('linux', 67, 200, 7)
+        self.assertEqual(sum(h['repetitions'] for h in uneven), 200)
+        self.assertEqual(sorted({h['repetitions'] for h in uneven}), [2, 3])
+        self.assertEqual(len({h['seed'] for h in uneven}), 67)
+        self.assertEqual(uneven[3], dict(uneven[3], id='linux-003', path='linux/hosts/003', index=3))
+        self.assertEqual(uneven, campaign.plan_hosts('linux', 67, 200, 7))  # reproducible from the campaign seed
+        self.assertNotEqual(uneven[0]['seed'], campaign.plan_hosts('windows', 67, 200, 7)[0]['seed'])
+
+    def test_a_pool_cannot_have_idle_hosts(self):
+        for count in (0, 11, 201):
+            with self.assertRaises(SystemExit):
+                campaign.plan_hosts('linux', count, 10, 1)
+
+    def test_each_host_expects_its_share_of_the_plan(self):
+        expected = {'linux': {'primitives': 104 * 200, 'composites': 1432 * 200}}
+        share = campaign.host_expected(expected, 'linux', dict(repetitions=3), 200)
+        self.assertEqual(share, {'primitives': 312, 'composites': 4296})
+
+    def test_campaigns_that_predate_pools_have_one_host_per_os(self):
+        hosts = campaign.state_hosts(dict(repetitions=10))
+        self.assertEqual([h['path'] for h in hosts['linux'] + hosts['windows']], ['linux', 'windows'])
 
 
 class StallTests(unittest.TestCase):
@@ -178,6 +223,36 @@ class HostScriptTests(unittest.TestCase):
         script = (HERE / 'campaign' / 'linux-host.sh').read_text()
         self.assertLess(script.index('flock -n 9'), script.index('cloud-init status --wait'))
         self.assertLess(script.index('docker rm -f $stale'), script.index('run_cohort composites'))
+
+    def test_pool_hosts_run_their_own_share_under_their_own_folder(self):
+        linux = (HERE / 'campaign' / 'linux-host.sh').read_text()
+        self.assertIn('PREFIX="$(cfg prefix)/$(host path)"', linux)
+        self.assertIn('--host-id "$HOST_ID"', linux)
+        self.assertNotIn('--host-id linux', linux)
+        queue = (HERE / 'single-host-queue.ps1').read_text()
+        self.assertIn('$study_args.Repetitions = [int]$c.Host.Repetitions', queue)
+        self.assertIn('$study_args.RuntimeOffset = [int]$c.Host.Index', queue)
+        controller = (HERE / 'run-single-host-study.ps1').read_text()
+        self.assertIn('$runs[($i+$block+$RuntimeOffset) % $runs.Count]', controller)
+        self.assertNotIn('$manifest.repetitions;', controller)
+        self.assertEqual(controller.count('$manifest.repetitions'), 1)  # only the default for a single host
+        tail = (HERE / 'campaign' / 'windows-primitives.ps1').read_text()
+        self.assertIn('$prefix = "$($c.prefix)/$HostPath"', tail)
+        self.assertIn("'--host-id', $HostId", tail)
+
+    def test_an_image_holds_no_campaign_and_provisions_again_at_first_boot(self):
+        linux, windows = campaign.LINUX_BAKE, campaign.WINDOWS_BAKE
+        subprocess.run(['bash', '-n'], input=linux, text=True, check=True)
+        for path in ('/opt/campaign', '/etc/telemetry-lab', '/usr/local/lib/telemetry-lab-campaign'):
+            self.assertIn(path, linux[linux.index('rm -rf'):linux.index('systemctl daemon-reload')])
+        self.assertIn('cloud-init clean', linux)
+        self.assertNotIn('rm -rf /opt/telemetry-lab', linux)  # the built collector fix is the point of the image
+        for text in ("'s-*'", 'C:\\lab\\campaign', 'TelemetryLabStudy', 'EC2Launch.exe" reset'):
+            self.assertIn(text, windows)
+        self.assertLess(windows.index('WinDefend'), windows.index('Remove-Item'))
+        # Images only skip Windows provisioning when baked from the same commands.
+        stack = (HERE.parent / 'lib' / 'lab-environment-stack.ts').read_text()
+        self.assertIn("provisioned.txt -ErrorAction SilentlyContinue) -ne '${provisioned}'", stack)
 
     def test_windows_controller_routes_every_object_through_the_key_prefix(self):
         text = (HERE / 'run-single-host-study.ps1').read_text()

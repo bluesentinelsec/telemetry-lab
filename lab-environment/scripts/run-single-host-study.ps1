@@ -11,6 +11,10 @@ param([Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetBucket,
       [Parameter(Mandatory,ParameterSetName='Campaign')][ValidateSet('admin','version')][string]$Phase,
       # Optional key prefix (for example a campaign archive folder ending in '/') for all study objects.
       [Parameter(ParameterSetName='Campaign')][ValidatePattern('^$|^[A-Za-z0-9._/-]+/$')][string]$KeyPrefix = '',
+      # Host pool: this host's share of the repetitions (0 = the payload's count) and its
+      # starting position in the build rotation.
+      [Parameter(ParameterSetName='Campaign')][ValidateRange(0,100000)][int]$Repetitions = 0,
+      [Parameter(ParameterSetName='Campaign')][ValidateRange(0,100000)][int]$RuntimeOffset = 0,
       # First boot only: register the administrator task as the administrator, then return.
       [Parameter(ParameterSetName='Campaign')][switch]$RegisterOnly,
       [Parameter(Mandatory,ParameterSetName='Scheduled')][switch]$RunAdminRequest)
@@ -26,6 +30,8 @@ if ($RunAdminRequest) {
     $Region = $request.Region
     $StudyId = $request.StudyId
     $KeyPrefix = [string]$request.KeyPrefix
+    $Repetitions = [int]$request.Repetitions
+    $RuntimeOffset = [int]$request.RuntimeOffset
     $Phase = 'admin'
 }
 $root = "C:\lab\s-$StudyId"
@@ -70,7 +76,8 @@ if ($Phase -eq 'admin' -and !$RunAdminRequest) {
         if ($RegisterOnly) {return}
         # A queue restarted while the study is still measuring waits for that same run.
         if ($registered.State -notin 'Running','Queued') {
-            @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId; KeyPrefix=$KeyPrefix} |
+            @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId; KeyPrefix=$KeyPrefix;
+              Repetitions=$Repetitions; RuntimeOffset=$RuntimeOffset} |
                 ConvertTo-Json | Set-Content "$requestPath.tmp" -Encoding UTF8
             Move-Item -Force -LiteralPath "$requestPath.tmp" -Destination $requestPath
             Start-ScheduledTask -TaskName $task
@@ -146,6 +153,7 @@ try {
     }
     if ((Get-Content "$root/inputs.ready") -ne $AssetKey) {throw 'Existing study uses a different CDK payload'}
     $manifest = Get-Content "$root/input/campaign.json" -Raw | ConvertFrom-Json
+    $repetitions = if ($Repetitions -gt 0) {$Repetitions} else {[int]$manifest.repetitions}
     $env:TELEMETRY_STUDY_PREFIX = $prefix
     $env:TELEMETRY_RESULTS_BUCKET = $Bucket
     $env:TELEMETRY_RESULTS_REGION = $Region
@@ -164,14 +172,14 @@ try {
         if ($name -eq 'blocking') {$runs = @('all')}
         $perRep = $profile.cases.Count * 2
         if ($name -eq 'blocking') {$perRep *= $manifest.runtimes.Count}
-        $planned += $perRep * $runs.Count * $manifest.repetitions
-        for ($first = 1; $first -le $manifest.repetitions; $first += $manifest.block_size) {
-            $count = [Math]::Min($manifest.block_size, $manifest.repetitions - $first + 1)
+        $planned += $perRep * $runs.Count * $repetitions
+        for ($first = 1; $first -le $repetitions; $first += $manifest.block_size) {
+            $count = [Math]::Min($manifest.block_size, $repetitions - $first + 1)
             $env:TELEMETRY_STUDY_FIRST = "$first"
             $env:TELEMETRY_STUDY_COUNT = "$count"
             $block = [int](($first - 1) / $manifest.block_size)
             for ($i = 0; $i -lt $runs.Count; $i++) {
-                $runtime = $runs[($i+$block) % $runs.Count]
+                $runtime = $runs[($i+$block+$RuntimeOffset) % $runs.Count]
                 $work = "$root/work/$name/$runtime"
                 $checkpoint = "$work/block-$first.json"
                 if (Test-Path $checkpoint) {

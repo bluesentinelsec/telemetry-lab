@@ -4,13 +4,20 @@
 # runs the TTP primitives to the requested accepted repetitions, archives the evidence to
 # the permanent bucket, publishes a done receipt and optionally stops the instance once.
 param([Parameter(Mandatory)][string]$Config,
-      [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{24}$')][string]$StudyId)
+      [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{24}$')][string]$StudyId,
+      # Host pool: this host's evidence folder, recorded id, repetitions and seed.
+      [ValidatePattern('^[a-z0-9/-]+$')][string]$HostPath = 'windows',
+      [ValidatePattern('^[a-z0-9-]+$')][string]$HostId = 'windows',
+      [int]$Repetitions = 0,
+      [long]$Seed = -1)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $c = Get-Content -LiteralPath $Config -Raw | ConvertFrom-Json
 $study = "C:\lab\s-$StudyId"
 $root = 'C:\lab\campaign'
-$prefix = "$($c.prefix)/windows"
+$prefix = "$($c.prefix)/$HostPath"
+$repetitions = if ($Repetitions -gt 0) {$Repetitions} else {[int]$c.repetitions}
+$seed = if ($Seed -ge 0) {$Seed} else {[long]$c.seed}
 $publish = @{BucketName = $c.bucket; Region = $c.region}
 $maxPasses = 3
 foreach ($dir in 'state', 'logs', 'evidence') {[void][IO.Directory]::CreateDirectory("$root\$dir")}
@@ -72,7 +79,7 @@ try {
         Publish-Status primitives
         for ($pass = 1; $pass -le $maxPasses; $pass++) {
             $runnerArgs = @('-B', "$bundle\experiment\run.py", $bundle, $out, '--cohort', 'primitives',
-                            '--repetitions', "$($c.repetitions)", '--seed', "$($c.seed)", '--host-id', 'windows',
+                            '--repetitions', "$repetitions", '--seed', "$seed", '--host-id', $HostId,
                             '--inventory', "$root\inventory.json")
             if (Test-Path "$out\plan.json") {$runnerArgs += '--resume'}
             New-Item -ItemType File "state\primitives.pass-$((Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ'))" | Out-Null
