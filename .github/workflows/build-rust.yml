@@ -169,11 +169,14 @@ jobs:
       # bundle_runtime.py copies the import closure found in --runtime-bin only
       # (VCRUNTIME140.dll for MSVC; MSYS2 DLLs, if any, for GNU); UCRT and
       # msvcrt.dll are Windows system DLLs and are never copied.
+      # Same redistributable lookup as the Rust composites (windows-native.yml).
+      - if: matrix.config == 'windows-rust-msvc-dynamic'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Bundle runtime DLLs
         if: matrix.config == 'windows-rust-msvc-dynamic'
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64" -Directory -Filter '*.CRT' | Sort-Object FullName | Select-Object -Last 1
+          $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter '*.CRT' | Select-Object -First 1
           if (!$crt) { throw 'Cannot locate the MSVC redistributable' }
           python ttp-composite/windows/harness/bundle_runtime.py dist/${{ matrix.config }} --runtime-bin $crt.FullName
           if ($LASTEXITCODE) { throw 'bundling failed' }
