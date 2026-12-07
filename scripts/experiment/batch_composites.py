@@ -29,7 +29,10 @@ class LinuxBatch(LinuxComposites):
         write_json(batch/'slots.json',slots)
 
     def execute_batch(self,slots,folders,batch):
-        c=self.cov;containers=[];pending=[];results=[]
+        # Each slot is one harness Measurement: the same container options, host fixtures,
+        # network peer and child-container attribution as the single path. Only the detector
+        # health check, journal cursor and drain are shared across the batch.
+        c=self.cov;measurements=[];pending=[];results=[]
         try:
             before=c.detector_state()
             write_json(batch/'health-before.json',before)
@@ -46,18 +49,17 @@ class LinuxBatch(LinuxComposites):
                 row=dict(native_started=False,case=case['id'],config=slot['config'],control=case['control'],
                          target_rule=case.get('rule'),container_id=None,batch=str(batch.relative_to(folder.parent.parent)))
                 run=None
+                m=c.Measurement(case,slot['config'],dest,self.image,name='full-'+uuid.uuid4().hex[:16])
+                measurements.append(m)
                 try:
-                    options=c.container_options(case,dest)
-                    cid=c.command(['docker','create','--name','full-'+uuid.uuid4().hex[:16],*options,self.image])
-                    containers.append(cid);row['container_id']=cid
-                    c.command(['docker','start',cid])
-                    c.prepare_container(cid,slot['config'],case)
+                    row['container_id']=m.create()
+                    m.prepare();row['peer_container_id']=m.peer
                     # Timestamp boundary excludes fixture activity even if delivered later.
-                    exe=f"/opt/coverage/{slot['config']}/coverage/"+case['id']
+                    exe=c.measured_executable(slot['config'],case)
                     row.update(started_ns=time.time_ns(),executable=exe,native_started=True)
                     write_json(dest/'execution.json',row)
                     try:
-                        argv=c.execution_command(cid,slot['config'],case)
+                        argv=c.execution_command(m.cid,slot['config'],case)
                         run=subprocess.run(argv,
                                            capture_output=True,text=True,timeout=20)
                         row.update(returncode=run.returncode,timed_out=False,stdout=run.stdout,stderr=run.stderr)
@@ -68,10 +70,10 @@ class LinuxBatch(LinuxComposites):
                     row['ended_ns']=time.time_ns()
                     write_json(dest/'execution.json',row)
                     (dest/'stdout.txt').write_text(row['stdout']);(dest/'stderr.txt').write_text(row['stderr'])
-                except (OSError,subprocess.SubprocessError) as error:
+                except (OSError,RuntimeError,subprocess.SubprocessError) as error:
                     row['infrastructure_error']=repr(error)
                     write_json(dest/'execution.json',row)
-                pending.append((slot,case,dest,row,run))
+                pending.append((slot,case,dest,row,run,m))
             # Keep containers alive until all asynchronous delivery is drained.
             time.sleep(3);error=None
             try:after=c.detector_state();healthy=c.health_ok(before,after)
@@ -81,9 +83,18 @@ class LinuxBatch(LinuxComposites):
             (batch/'journal.jsonl').write_text(log+'\n')
             health=dict(before=before,after=after,healthy=healthy,error=error)
             write_json(batch/'health.json',health)
-            for slot,case,dest,row,run in pending:
-                alerts=([e for e in c.attributed_alerts(log,row['container_id']) if event_ns(e)>=row.get('started_ns',2**64)]
-                        if row['container_id'] else [])
+            shared=set().union(*(m.containers() for m in measurements))
+            for slot,case,dest,row,run,m in pending:
+                alerts,children,peer_alerts=[],[],None
+                if row.get('started_ns'):
+                    # Children are found in this run's own window; other measured containers and peers are never children.
+                    window=(c.utc_iso(row['started_ns']),c.utc_iso(row.get('ended_ns')))
+                    alerts,children,peer_alerts=m.attribute(log,*window,exclude=shared)
+                    alerts=[e for e in alerts if event_ns(e)>=row['started_ns']]
+                    if peer_alerts is not None:
+                        peer_alerts=[e for e in peer_alerts if event_ns(e)>=row['started_ns']]
+                row['child_container_ids']=children
+                if m.peer:write_json(dest/'peer-alerts.json',peer_alerts or [])
                 write_json(dest/'alerts.json',alerts);write_json(dest/'health.json',health)
                 if run is None:
                     result=(dict(status='behavior-failure',reason='Native execution timed out; requires investigation') if row.get('timed_out') else
@@ -96,13 +107,12 @@ class LinuxBatch(LinuxComposites):
                 self.verify(slot);write_json(dest/'result.json',result);results.append(result)
             return results
         finally:
-            errors=[]
-            for cid in containers:
-                try:
-                    clean=subprocess.run(['docker','rm','-f',cid],capture_output=True,text=True,timeout=30)
-                    if clean.returncode:errors.append(dict(container=cid,stderr=clean.stderr))
-                except Exception as error:errors.append(dict(container=cid,error=repr(error)))
-            write_json(batch/'cleanup.json',dict(containers=containers,errors=errors))
+            errors=[];shared=set().union(*(m.containers() for m in measurements))
+            for m in measurements:
+                try:m.teardown(exclude=shared)
+                except Exception as error:errors.append(dict(container=m.cid,peer=m.peer,case=m.case['id'],error=repr(error)))
+            write_json(batch/'cleanup.json',dict(containers=[m.cid for m in measurements if m.cid],
+                                                 peers=[m.peer for m in measurements if m.peer],errors=errors))
             if errors:raise IntegrityError('Container cleanup failed; inspect batch evidence')
 
 

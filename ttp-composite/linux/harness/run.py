@@ -268,26 +268,82 @@ def execution_command(cid, config, case):
         return ['docker','exec',cid,'python3','/opt/lab-fixtures/invoke.py',case['id'],config,'control' if case.get('control') else 'active']
     return ['docker','exec',cid,measured_executable(config, case)] + (['--control'] if case.get('control') else [])
 
+def utc_iso(ns=None):
+    seconds = (time.time_ns() if ns is None else ns) / 1e9
+    return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc).isoformat()
+
+class Measurement:
+    """One measured container with every per-case fixture, shared by the single and batch paths.
+
+    create() applies host fixtures and creates the container; prepare() starts it and brings up
+    in-container fixtures and the network peer; attribute() selects the alerts that belong to the
+    measured program (its own container and, for deploy cases, the children it created in the
+    window); teardown() removes the container, peer, leftover children and host fixtures.
+    Every case-specific setup lives here, so a path that uses this class cannot skip one.
+    """
+    def __init__(self, case, config, output, image, name=None):
+        self.case, self.config, self.output, self.image = case, config, output, image
+        self.name = name or 'labcov-' + uuid.uuid4().hex[:16]
+        self.cid = self.peer = self.undo = self.window_start = None
+
+    def create(self):
+        options = container_options(self.case, self.output)
+        fixture_options, self.undo = host_fixture(self.case, self.output, self.image)
+        self.window_start = utc_iso()
+        self.cid = command(['docker', 'create', '--name', self.name, *options, *fixture_options, self.image])
+        return self.cid
+
+    def prepare(self):
+        command(['docker', 'start', self.cid])
+        prepare_container(self.cid, self.config, self.case)
+        if self.case['id'] in PEER_CASES:
+            self.peer = command(['docker', 'run', '-d', '--name', self.name + '-peer', '--network', 'container:' + self.cid,
+                                 '--label', 'telemetry-lab.role=fixture-peer', *peer_witness(self.case, self.output), self.image])
+            prepare_peer(self.cid, self.peer, self.case)
+
+    def containers(self):
+        return {c for c in (self.cid, self.peer) if c}
+
+    def attribute(self, log, since, until, exclude=()):
+        """Return (alerts, child container IDs, peer alerts or None) for this measurement."""
+        alerts = attributed_alerts(log, self.cid) if self.cid else []
+        children = []
+        if self.case['id'] in DEPLOY_CASES:
+            children = created_containers(since, until, self.containers() | set(exclude))
+            for child in children:
+                alerts += attributed_alerts(log, child)
+        peer_alerts = attributed_alerts(log, self.peer) if self.peer else None
+        return alerts, children, peer_alerts
+
+    def teardown(self, exclude=()):
+        if not self.cid:
+            # Container creation failed; only the host fixture can exist.
+            if self.undo: self.undo()
+            return
+        try:
+            cleanup = subprocess.run(['docker', 'rm', '-f', *sorted(self.containers())], capture_output=True, timeout=30)
+            if self.case['id'] in DEPLOY_CASES:
+                # Any child the program could not remove itself is never left behind.
+                leftover = created_containers(self.window_start, utc_iso(), self.containers() | set(exclude))
+                if leftover:
+                    subprocess.run(['docker', 'rm', '-f', *leftover], capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as error:
+            (self.output / 'cleanup-error.txt').write_text(str(error))
+            raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence') from error
+        if cleanup.returncode:
+            (self.output / 'cleanup-error.txt').write_text(repr(cleanup.stderr))
+            raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence')
+        if self.undo:
+            self.undo()
+
 def execute(case, config, output, image, functional_only=False):
-    name = 'labcov-' + uuid.uuid4().hex[:16]
     exe = measured_executable(config, case)
     output.mkdir(parents=True)
-    options = container_options(case, output)
-    fixture_options, undo_host_fixture = host_fixture(case, output, image)
-    window_start = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    m = Measurement(case, config, output, image)
     try:
-        cid = command(['docker', 'create', '--name', name, *options, *fixture_options, image])
-    except Exception:
-        if undo_host_fixture: undo_host_fixture()
-        raise
-    peer = None
-    try:
-        command(['docker', 'start', cid])
-        prepare_container(cid, config, case)
-        if case['id'] in PEER_CASES:
-            peer = command(['docker', 'run', '-d', '--name', name + '-peer', '--network', 'container:' + cid,
-                            '--label', 'telemetry-lab.role=fixture-peer', *peer_witness(case, output), image])
-            prepare_peer(cid, peer, case)
+        cid = m.create()
+        m.prepare()
+        peer = m.peer
         # Flush preparation events. The namespace fixture remains idle where needed.
         time.sleep(2 if not functional_only else 0)
         before = detector_state() if not functional_only else None
@@ -296,7 +352,7 @@ def execute(case, config, output, image, functional_only=False):
         if not functional_only:
             latest = command(['journalctl', '-u', SERVICE, '-n', '1', '--show-cursor', '--no-pager'])
             cursor = re.search(r'-- cursor: (.+)', latest).group(1)
-        started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        started = utc_iso()
         try:
             execution = subprocess.run(execution_command(cid, config, case),
                                        text=True, capture_output=True, timeout=20)
@@ -324,14 +380,12 @@ def execute(case, config, output, image, functional_only=False):
         except (OSError, subprocess.SubprocessError) as error:
             log = ''
             collection_error = str(error)
-        alerts = attributed_alerts(log, cid)
-        children = []
-        if case['id'] in DEPLOY_CASES and not functional_only:
-            children = created_containers(started, datetime.datetime.now(datetime.timezone.utc).isoformat(), {cid, peer})
-            for child in children:
-                alerts += attributed_alerts(log, child)
+        if functional_only:
+            alerts, children, peer_alerts = [], [], ([] if peer else None)
+        else:
+            alerts, children, peer_alerts = m.attribute(log, started, utc_iso())
         if peer:
-            (output / 'peer-alerts.json').write_text(json.dumps(attributed_alerts(log, peer), indent=2) + '\n')
+            (output / 'peer-alerts.json').write_text(json.dumps(peer_alerts, indent=2) + '\n')
         (output / 'journal.jsonl').write_text(log + '\n')
         (output / 'stdout.txt').write_text(execution.stdout)
         (output / 'stderr.txt').write_text(execution.stderr)
@@ -346,21 +400,8 @@ def execute(case, config, output, image, functional_only=False):
         (output / 'result.json').write_text(json.dumps(record, indent=2) + '\n')
         return record
     finally:
-        try:
-            cleanup = subprocess.run(['docker', 'rm', '-f', cid] + ([peer] if peer else []), capture_output=True, timeout=30)
-            if case['id'] in DEPLOY_CASES:
-                # Any child the program could not remove itself is never left behind.
-                leftover = created_containers(window_start, datetime.datetime.now(datetime.timezone.utc).isoformat(), {cid, peer})
-                if leftover:
-                    subprocess.run(['docker', 'rm', '-f', *leftover], capture_output=True, timeout=30)
-        except (OSError, subprocess.SubprocessError) as error:
-            (output / 'cleanup-error.txt').write_text(str(error))
-            raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence') from error
-        if cleanup.returncode:
-            (output / 'cleanup-error.txt').write_text(repr(cleanup.stderr))
-            raise RuntimeError('Container cleanup failed; stop and inspect preserved evidence')
-        if undo_host_fixture:
-            undo_host_fixture()
+        m.teardown()
+
 
 def main():
     parser=argparse.ArgumentParser()
