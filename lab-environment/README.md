@@ -141,6 +141,11 @@ records which run (and branch) each component came from.
   times per generation). Automatic Windows Update and Store updates are off. `status`
   marks a host STALLED when its heartbeat is stale or its measurements stop changing,
   and `resume` restarts a stopped queue or reboots a hung one.
+- **Execution order is random on both operating systems.** Each host has its own seed, derived
+  from the campaign seed and recorded in the campaign index. The Linux runner and the Windows
+  primitive runner shuffle their plans with it. For the Windows composites the seed draws the
+  order of the builds in each block and the order of the cases and modes in each capture; every
+  `plan-N.json` records the order that ran and `started.jsonl` records the seed.
 - **A Windows host retries unresolved work itself.** When a generation finishes with
   unresolved slots, the host reopens them, advances the generation and reboots, up to three
   generations (`max_generations` in the campaign description). Later generations reuse every

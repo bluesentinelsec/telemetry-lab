@@ -112,6 +112,27 @@ function Invoke-RepeatedRuntime($Harness, $Programs, $Destination, $Detector, $C
     }
 }
 
+# Slots run in a random order so that position effects (what ran just before, how long the host
+# has been measuring) are not confounded with the case or the mode. The order is reproducible:
+# it is drawn from the campaign's seed for this host and the label of the capture, and every
+# plan-N.json records the order that ran. A run started without a seed draws one and records it.
+function Get-StudySeed {
+    if (!$env:TELEMETRY_STUDY_SEED) {$env:TELEMETRY_STUDY_SEED = "$([Random]::new().Next())"}
+    return $env:TELEMETRY_STUDY_SEED
+}
+function Get-SeededOrder([object[]]$Items, [string]$Label) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {$digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$(Get-StudySeed)/$Label"))}
+    finally {$sha.Dispose()}
+    $rng = [Random]::new([BitConverter]::ToInt32($digest, 0))
+    $order = @($Items)
+    for ($i = $order.Count - 1; $i -gt 0; $i--) {
+        $j = $rng.Next($i + 1)
+        $order[$i], $order[$j] = $order[$j], $order[$i]
+    }
+    return $order
+}
+
 function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock]$Score) {
     $expected = @{}
     foreach ($slot in $Slots) {
@@ -143,8 +164,10 @@ function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock
         $capture = Join-Path $Destination $captureName
         $plan = Join-Path $Destination "plan-$($number-1).json"
         $started = [DateTime]::UtcNow.ToString('o')
+        # $pending is in case and mode order here, so the draw depends only on the seed and the label.
+        $pending = @(Get-SeededOrder $pending "$env:TELEMETRY_STUDY_PROFILE/$BuildName/$rep/$number")
         ConvertTo-Json -InputObject $pending | Set-Content $plan -Encoding UTF8
-        @{runtime=$BuildName; repetition=$rep; attempt=$number; started_utc=$started; slots=$pending; capture=$captureName} |
+        @{runtime=$BuildName; repetition=$rep; attempt=$number; started_utc=$started; slots=$pending; capture=$captureName; order_seed=(Get-StudySeed)} |
             ConvertTo-Json -Depth 4 -Compress | Add-Content "$Destination/started.jsonl" -Encoding UTF8
         $rows = @{}
         $failure = $null
@@ -176,7 +199,8 @@ function Invoke-MeasurementRounds($Destination, $Slots, $BuildName, [scriptblock
                 $accepted[$key] = $row
             }
         }
-        $pending = @($pending | Where-Object {!$accepted.ContainsKey("$($_.case_id)/$($_.mode)")})
+        $pending = @($pending | Where-Object {!$accepted.ContainsKey("$($_.case_id)/$($_.mode)")} |
+            Sort-Object { $_.case_id },{ $_.mode })
         @{expected=$expected.Count; attempts=@($accepted.Values); unresolved=$pending} |
             ConvertTo-Json -Depth 12 | Set-Content "$index.tmp" -Encoding UTF8
         if ([IO.File]::Exists($index)) {[IO.File]::Replace("$index.tmp", $index, "$index.bak"); Remove-Item -LiteralPath "$index.bak"}
