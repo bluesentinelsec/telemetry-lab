@@ -2,6 +2,9 @@ use std::{
     env, fs,
     process::{self, Command},
 };
+// Sysmon sometimes misreports this consumer's creation as a second filter event, and the
+// attempt is then rejected and retried after a reboot. That is a sensor fault, not a defect
+// here: see "Known sensor fault: misreported WMI events" in harness/README.md.
 pub fn run(id: &str, active_marker: &str) {
     let args: Vec<_> = env::args().skip(1).collect();
     if args == ["--id"] {

@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// Sysmon sometimes misreports this consumer's creation as a second filter event, and the
+// attempt is then rejected and retried after a reboot. That is a sensor fault, not a defect
+// here: see "Known sensor fault: misreported WMI events" in harness/README.md.
 func Run(id, activeMarker string) int {
 	a := os.Args[1:]
 	if len(a) == 1 && a[0] == "--id" {

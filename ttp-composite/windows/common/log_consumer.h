@@ -4,6 +4,9 @@
 #include <wchar.h>
 #include <process.h>
 
+/* Sysmon sometimes misreports this consumer's creation as a second filter event, and the
+   attempt is then rejected and retried after a reboot. That is a sensor fault, not a defect
+   here: see "Known sensor fault: misreported WMI events" in harness/README.md. */
 /* Only the hexadecimal attempt ID and a fixed filename marker enter the log-only schema. */
 static int register_log_consumer(const wchar_t *id, const char *marker) {
     char token[33];
