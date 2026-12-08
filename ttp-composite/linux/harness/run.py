@@ -285,6 +285,7 @@ class Measurement:
         self.case, self.config, self.output, self.image = case, config, output, image
         self.name = name or 'labcov-' + uuid.uuid4().hex[:16]
         self.cid = self.peer = self.undo = self.window_start = None
+        self.children, self.children_read = set(), False
 
     def create(self):
         options = container_options(self.case, self.output)
@@ -304,12 +305,25 @@ class Measurement:
     def containers(self):
         return {c for c in (self.cid, self.peer) if c}
 
+    def find_children(self, since, until, exclude=()):
+        """Record the containers a deploy case created in the window; call it as soon as the run ends.
+
+        The Docker daemon keeps only its most recent events (256 in current releases). A capture
+        that runs many programs before it reads the history can push a run's create event out,
+        and the alert on its child would then be attributed to nobody.
+        """
+        if self.case['id'] in DEPLOY_CASES:
+            self.children |= set(created_containers(since, until, self.containers() | set(exclude)))
+            self.children_read = True
+        return sorted(self.children)
+
     def attribute(self, log, since, until, exclude=()):
         """Return (alerts, child container IDs, peer alerts or None) for this measurement."""
         alerts = attributed_alerts(log, self.cid) if self.cid else []
         children = []
         if self.case['id'] in DEPLOY_CASES:
-            children = created_containers(since, until, self.containers() | set(exclude))
+            # A capture that read them when the run ended does not ask the history again.
+            children = sorted(self.children) if self.children_read else self.find_children(since, until, exclude)
             for child in children:
                 alerts += attributed_alerts(log, child)
         peer_alerts = attributed_alerts(log, self.peer) if self.peer else None
@@ -324,7 +338,8 @@ class Measurement:
             cleanup = subprocess.run(['docker', 'rm', '-f', *sorted(self.containers())], capture_output=True, timeout=30)
             if self.case['id'] in DEPLOY_CASES:
                 # Any child the program could not remove itself is never left behind.
-                leftover = created_containers(self.window_start, utc_iso(), self.containers() | set(exclude))
+                found = created_containers(self.window_start, utc_iso(), self.containers() | set(exclude))
+                leftover = sorted(set(found) | self.children)  # the history may no longer hold them
                 if leftover:
                     subprocess.run(['docker', 'rm', '-f', *leftover], capture_output=True, timeout=30)
         except (OSError, subprocess.SubprocessError) as error:

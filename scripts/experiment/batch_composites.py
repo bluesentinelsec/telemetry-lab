@@ -68,6 +68,12 @@ class LinuxBatch(LinuxComposites):
                         row.update(returncode=None,timed_out=True,stdout=partial(error.stdout),stderr=partial(error.stderr))
                         run=None
                     row['ended_ns']=time.time_ns()
+                    if case['id'] in c.DEPLOY_CASES:
+                        # Read the children now: the daemon's short event history may not hold
+                        # this run's create event by the time the capture ends.
+                        try:m.find_children(c.utc_iso(row['started_ns']),c.utc_iso(row['ended_ns']),
+                                            exclude=set().union(*(x.containers() for x in measurements)))
+                        except (OSError,RuntimeError,subprocess.SubprocessError) as error:row['child_lookup_error']=repr(error)
                     write_json(dest/'execution.json',row)
                     (dest/'stdout.txt').write_text(row['stdout']);(dest/'stderr.txt').write_text(row['stderr'])
                 except (OSError,RuntimeError,subprocess.SubprocessError) as error:

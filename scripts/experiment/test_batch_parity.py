@@ -45,7 +45,10 @@ class FakeHost:
         elif args[:3] == ['docker', 'image', 'inspect']:
             out = 'sha256:base'
         elif args[:2] == ['docker', 'events']:
-            out = '\n'.join(list(self.ids) + self.children)
+            self.event_reads = getattr(self, 'event_reads', 0) + 1
+            # A daemon whose history has rolled over no longer reports the earlier children.
+            forgotten = getattr(self, 'history_reads', None) is not None and self.event_reads > self.history_reads
+            out = '\n'.join(list(self.ids) + ([] if forgotten else self.children))
         elif args[0] == 'journalctl':
             out = self.log if '--after-cursor' in args else '-- cursor: c'
         elif args[:2] == ['modinfo', '-n']:
@@ -187,6 +190,36 @@ class BatchParityTests(unittest.TestCase):
             self.assertEqual(cleanup['peers'], [ids['peer']])
             removed = {a for call in host.calls if call[:3] == ['docker', 'rm', '-f'] for a in call[3:]}
             self.assertLessEqual({ids['deploy'], ids['peer'], ids['other'], child}, removed)
+
+    def test_children_are_read_before_the_daemon_history_rolls_over(self):
+        # Docker keeps only its latest events. A sixteen-run capture can push an early run's
+        # create event out before the capture ends, so the child is read as soon as its run ends.
+        cov = self.cov
+        adapter = batch_adapter(cov, self.manifest)
+        rule = {c['id']: c.get('rule') for c in self.manifest['cases']}
+        child = 'c' * 64
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            host = FakeHost(root, cov, children=[child])
+            host.history_reads = 1  # only the read made right after the run still sees the child
+            host.cases = sorted(adapter.cases, key=len, reverse=True)
+            slots = [dict(case=c, config='linux-c-glibc', mode='active', repetition=1) for c in ('root_container_launch', 'dev_file')]
+            folders = []
+            for slot in slots:
+                folder = root/'runs'/slot['case']; folder.mkdir(parents=True); folders.append(folder)
+            batch = root/'batches'/'b'; batch.mkdir(parents=True)
+            host.log = json.dumps({'rule': rule['root_container_launch'], 'time': FUTURE, 'output_fields': {'container.id': child[:12]}})
+            mocks = self.patched(host, root)
+            for m in mocks: m.start()
+            try:
+                results = adapter.execute_batch(slots, folders, batch)
+            finally:
+                for m in mocks: m.stop()
+            deploy = results[0]['measurement']
+            self.assertTrue(deploy['target_fired'])
+            self.assertEqual(deploy['child_container_ids'], [child])
+            removed = {a for call in host.calls if call[:3] == ['docker', 'rm', '-f'] for a in call[3:]}
+            self.assertIn(child, removed)  # cleanup does not depend on the history either
 
 
 if __name__ == '__main__':
