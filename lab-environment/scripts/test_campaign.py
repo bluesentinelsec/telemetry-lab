@@ -315,6 +315,10 @@ class HostScriptTests(unittest.TestCase):
         self.assertIn('$env:TELEMETRY_STUDY_SEED = "$Seed"', controller)
         # Build order: drawn per profile and block, so a reboot or a retry meets the same order.
         self.assertIn('Get-SeededOrder $runs "$Seed/$name/$block"', controller)
+        # A profile with one run (blocking) must keep a one-item list: an `if` expression would
+        # unroll it into a string, and indexing that names the run by its first letter.
+        self.assertIn('[object[]]$order = @(Get-SeededOrder $runs "$Seed/$name/$block")', controller)
+        self.assertNotIn('$order = if (', controller)
         harness = (HERE.parents[1] / 'ttp-composite/windows/harness/qualification-trials.ps1').read_text()
         rounds = harness[harness.index('function Invoke-MeasurementRounds'):]
         draw = rounds.index('Get-SeededOrder $pending "$env:TELEMETRY_STUDY_PROFILE/$BuildName/$rep/$number"')

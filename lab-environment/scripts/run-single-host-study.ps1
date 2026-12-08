@@ -200,7 +200,10 @@ try {
             $env:TELEMETRY_STUDY_FIRST = "$first"
             $env:TELEMETRY_STUDY_COUNT = "$count"
             $block = [int](($first - 1) / $manifest.block_size)
-            $order = if ($Seed -ge 0) {@(Get-SeededOrder $runs "$Seed/$name/$block")} else {$null}
+            # Assigned as a statement: an `if` used as an expression unrolls a one-item list
+            # into its item, and indexing that string would yield a character.
+            $order = $null
+            if ($Seed -ge 0) {[object[]]$order = @(Get-SeededOrder $runs "$Seed/$name/$block")}
             for ($i = 0; $i -lt $runs.Count; $i++) {
                 $runtime = if ($order) {$order[$i]} else {$runs[($i+$block+$RuntimeOffset) % $runs.Count]}
                 $work = "$root/work/$name/$runtime"
