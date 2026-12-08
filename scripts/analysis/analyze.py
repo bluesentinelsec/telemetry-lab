@@ -185,7 +185,7 @@ F['windows_detection'] = dict(
     rules=len(pcs), active_runs=len(wact), control_runs=sum(r['mode'] == 'control' for r in WC), outcomes=dict(co.Counter(r['outcome'] for r in WC)),
     by_profile=dict(co.Counter(r['profile'] for r in WC)), differing={k: dict(alerts=v, chi2_p=chi[k]) for k, v in wdiff.items()},
     rules_uniform_all_alert=sum(all(out[(p, c, b)][0] == out[(p, c, b)][1] for b in WB) for p, c in pcs), control_non_pass=sum(r['outcome'] != 'control-pass' for r in WC if r['mode'] == 'control'),
-    recovery_rows=sum(r['recovery'] for r in WC), later_capture_rows=sum((r['capture'] or 0) > 0 for r in WC), incidental_rule_differences=incd,
+    recovery_rows=sum(r['recovery'] for r in WC), recovery_hosts=len({r['host'] for r in WC if r['recovery']}), recovery_cases=sorted({r['case'] for r in WC if r['recovery']}), later_capture_rows=sum((r['capture'] or 0) > 0 for r in WC), incidental_rule_differences=incd,
     rule_ids={f'{p}/{c}': next(r['rule_id'] for r in wact if r['profile'] == p and r['case'] == c) for p, c in pcs if f'{p}/{c}' in wdiff})
 F['sysmon'] = dict(by_build=sysm, ratio=round(max(v['events_per_run'] for v in sysm.values()) / min(v['events_per_run'] for v in sysm.values()), 2),
     cv=dict(median=float(np.median(cvw)), p90=float(np.percentile(cvw, 90))), target_primary_event_id=dict(co.Counter(primary.values())),

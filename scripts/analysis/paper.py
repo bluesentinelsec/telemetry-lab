@@ -1,7 +1,7 @@
-"""Stage 4 of the campaign analysis: the v0.7.1 paper (PDF) from facts.json, mechanisms.json and the figures.
+"""Stage 4 of the campaign analysis: the paper (PDF) from facts.json, mechanisms.json and the figures.
 
-The prose is specific to campaign 20261207T220637Z-v0-7-1; every number in it is read from facts.json and every
-mechanism statement from mechanisms.json, so nothing is carried over from another campaign.
+The prose is specific to the campaign named in RELEASE and CAMPAIGN below; every number in it is read from facts.json
+and every mechanism statement from mechanisms.json, so nothing is carried over from another campaign.
 usage: paper.py <out dir with facts.json, mechanisms.json and fig/> <pdf path>
 """
 import json, sys
@@ -17,6 +17,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, Image, Table, TableStyle,
                                 PageBreak, KeepTogether, ListFlowable, ListItem)
 R = Path(sys.argv[1]); PDF = sys.argv[2]
+RELEASE, CAMPAIGN, DATE = 'v0.8.0', '20261208T173458Z-v0-8-0', '8 December 2026'
 F = json.load(open(R / 'facts.json')); M = json.load(open(R / 'mechanisms.json'))
 fd = Path(matplotlib.get_data_path()) / 'fonts/ttf'
 for name, file in [('DV', 'DejaVuSans.ttf'), ('DV-B', 'DejaVuSans-Bold.ttf'), ('DV-I', 'DejaVuSans-Oblique.ttf'), ('DV-BI', 'DejaVuSans-BoldOblique.ttf'), ('DVM', 'DejaVuSansMono.ttf')]:
@@ -58,7 +59,7 @@ def box(flow, title=None, tint=PALE, edge=ACCENT):
 def bullets(items, style='body'):
     return ListFlowable([ListItem(P(i, style), leftIndent=14, value='•') for i in items], bulletType='bullet', start='•', bulletFontName='DV', bulletFontSize=8, leftIndent=14)
 
-LP, WP, W1, W2 = F['linux_primitives'], F['windows_primitives'], F['windows_first_primitives'], F['windows_second_primitives']
+LP, WP = F['linux_primitives'], F['windows_primitives']
 LD, WD, SY = F['linux_detection'], F['windows_detection'], F['sysmon']
 LB = LP['builds']; SB = WP['builds']
 fl = LP['floor']; bpe_l = LP['bytes_per_event']; bpe_w = WP['bytes_per_event']
@@ -66,9 +67,22 @@ spe = [SY['by_build'][b]['bytes_per_event'] for b in SB]
 wazuh = WD['incidental_rule_differences']['Potential Wazuh Security Platform DLL Sideloading']
 cobalt = WD['differing']['standard/local_identity']['alerts']
 FR = F['windows_first_run_effect']
-heavier = [b for b, v in FR.items() if v['first'] > 1.05 * v['second']]; same = [b for b in FR if b not in heavier]
-first_gain = [round(100 * (FR[b]['first'] / FR[b]['second'] - 1)) for b in heavier]
-first_only = sorted({m for b in heavier for m in FR[b]['modules_only_on_first']})
+# A host's first execution of a primitive against its second, per build: the median ratio over the primitives.
+order_ratio = [v['ratio_all_cases'][1] for v in FR.values()]
+first_only = sorted({m for v in FR.values() for m in v['modules_only_on_first']})
+N = F['repetitions']
+# Linux rules whose outcome differs by build: never fired on some build (build-dependent) or missed a few runs (stray).
+ldiff = LD['differing_rules']
+blind = {c: v for c, v in ldiff.items() if min(v['fired'].values()) == 0}
+stray = {c: v for c, v in ldiff.items() if c not in blind}
+stray_runs = sum(N - n for v in stray.values() for n in v['fired'].values())
+stray_note = (f' ({stray_runs} of {LD["active_runs"]:,} active runs missed otherwise: ' + '; '.join(f'<i>{v["rule"]}</i>, {", ".join(f"{b} {n}/{N}" for b, n in v["fired"].items() if n < N)}' for v in stray.values()) + ')') if stray else ''
+assert sorted(blind) == ['java_class_download', 'reverse_shell'] and all(v['fired']['Go static'] == v['fired']['Go cgo'] == 0 for v in blind.values()), 'the prose names these two rules and the Go builds'
+other = [n for b, n in cobalt.items() if not b.startswith('Rust')]
+cobalt_other = f'{min(other)}/{N}' if min(other) == max(other) else f'{min(other)}–{max(other)} of {N}'
+assert cobalt['Rust gnu'] == cobalt['Rust msvc-dynamic'] == 0, 'the prose says both Rust builds never alert'
+td = {b: sorted(int(k) for k in LP['teardown_empty'][b]) for b in ('Go static', 'Go cgo')}
+go_teardown = f'{min(td["Go static"] + td["Go cgo"])}–{max(td["Go static"] + td["Go cgo"])}'
 # The shell command line each build's local_identity program produced, from the campaign's own Sysmon process-creation records.
 shell = {}
 for build, rows in M['command_lines']['local_identity'].items():
@@ -80,8 +94,8 @@ wz_modules = sorted({r['module'] for rows in wz['by_build'].values() for r in ro
 story = []
 story += [P('Runtime configuration as a hidden variable in endpoint telemetry', 'title'),
           P('A 200-repetition measurement of how build configuration shapes host telemetry and detection, with behavior held constant. '
-            'Telemetry Lab v0.7.1 — every experiment on Linux and Windows, 200 repetitions, 100 measurement hosts per OS '
-            '(campaign 20261207T220637Z-v0-7-1, 7 December 2026).', 'sub')]
+            f'Telemetry Lab {RELEASE} — every experiment on Linux and Windows, 200 repetitions, 100 measurement hosts per OS '
+            f'(campaign {CAMPAIGN}, {DATE}).', 'sub')]
 story.append(box([bullets([
  f'<b>The runtime, not the behavior, sets most of the telemetry.</b> A program that does nothing emits {fl["C musl"]:.0f} Linux kernel events as C/musl '
  f'and {fl["Go cgo"]:.0f} as Go/cgo — a {LP["floor_ratio"]}× spread for identical (empty) behavior. Across the 13 behaviors the heaviest build emits '
@@ -89,8 +103,8 @@ story.append(box([bullets([
  f'<b>The differences are repeatable.</b> Over 200 runs per build, {LP["cv"]["zero_variance_cells"]} of {LP["cv"]["cells"]} Linux build×behavior cells had '
  f'zero run-to-run variation; the median coefficient of variation was {LP["cv"]["median"]*100:.1f}%. {LP["separated_pairs"][0]} of {LP["separated_pairs"][1]} '
  'build pairs are separated with no overlap at all across 200 runs. The telemetry signature of a runtime is a stable, measurable fingerprint.',
- f'<b>Detection outcomes change for specific off-the-shelf rules.</b> Of 89 Linux Falco rules, {LD["rules_uniform_all_fire"]} fire identically on all builds; '
- '2 (container reverse shell; Java class download) are evaded by <i>both</i> Go builds on all 200 runs. On Windows, a Sigma Cobalt Strike '
+ f'<b>Detection outcomes change for specific off-the-shelf rules.</b> Of 89 Linux Falco rules, {LD["rules_uniform_all_fire"]} fire on every run of every build; '
+ '2 (container reverse shell; Java class download) are evaded by <i>both</i> Go builds on all 200 runs' + (f', and {len(stray)} missed {stray_runs} run{"s" if stray_runs != 1 else ""} in all' if stray else '') + '. On Windows, a Sigma Cobalt Strike '
  'process-pattern rule fails to fire for <i>both</i> Rust builds, and a DLL-sideloading rule fires on 100% of <i>benign</i> runs of the two MinGW C++ builds.',
  f'<b>The detection sensor compresses, but does not erase, the difference.</b> Sysmon volume varies only {SY["ratio"]}× across the eight Windows builds '
  '(versus the raw ETW floor), and nearly all of that is DLL image-load events — but the evasions above still pass straight through it.',
@@ -138,7 +152,7 @@ story.append(P('<b>Supported, strongly.</b> Across 200 repetitions on 100 indepe
  f'(Kruskal–Wallis across builds, every behavior, p &lt; 1e-150; rank effect size ε² ≥ {LP["kruskal"]["epsilon2_min"]:.2f} on Linux). '
  f'Composition differs too: the syscall-category mix (Figure 3) and the loaded-DLL set are build-specific. A nearest-centroid classifier trained on the '
  f'event-name histogram of one set of hosts identified the build of a single unseen run on held-out hosts with {LP["fingerprint"]["histogram_accuracy"]*100:.0f}% accuracy on Linux '
- f'and {W1["fingerprint"]["histogram_accuracy"]*100:.1f}% on Windows — i.e. the runtime is recoverable from the telemetry of one run.', 'body'))
+ f'and {WP["fingerprint"]["histogram_accuracy"]*100:.0f}% on Windows — i.e. the runtime is recoverable from the telemetry of one run.', 'body'))
 story.append(P('<b>Hypothesis 2 — Runtime-induced telemetry differences can change detection outcomes in specific, unmodified, off-the-shelf detection rules.</b>', 'h2'))
 story.append(P('<b>Supported.</b> Holding the technique and the rule set constant and varying only the build flips published rules between alert and silence '
  '(Section 4.3, Figure 6). The effect is narrow and mechanism-specific rather than general — most rules are unaffected — which is exactly what the '
@@ -154,17 +168,17 @@ story.append(P(f'At the extreme (the <i>empty</i> program) the Linux floor runs 
  f'{WP["floor_ratio"]}×; composition (Figure 3) and the DLL set differ in step. Per-behavior medians are in Figure 1; every number is in facts.json in the archive.', 'body'))
 story.append(P('4.2 Measure runtime startup and teardown telemetry across configurations.', 'h2'))
 story.append(P('The <i>empty</i> program isolates exactly this: it does nothing but start and exit, so all of its telemetry is runtime startup plus teardown. '
- f'Figure 2 shows the result. On Linux, teardown is a fixed 2 events for C, C++ and Rust, but Go emits 4–7 teardown events, and startup '
+ f'Figure 2 shows the result. On Linux, teardown is a fixed 2 events for C, C++ and Rust, but varies from run to run for Go ({go_teardown} events), and startup '
  f'ranges {fl["C musl"]:.0f}→{fl["Go cgo"]:.0f} events. Crucially, startup/teardown is not a rounding error: it is a median of '
  f'{min(LP["floor_share_pct"].values()):.0f}–{max(LP["floor_share_pct"].values()):.0f}% of each behavior\'s total kernel events (Figure 7, left) — for the heavier runtimes, '
  'the program spends most of its observable footprint just existing.', 'body'))
-story.append(fig('f2_floor.png', 6.7, 'Figure 2. Startup + teardown telemetry (the empty program). Left: Linux, median with the full 200-run min–max. Right: Windows, where a host\'s first execution is heavier than its second for five builds (filled vs open markers), see Section 5.'))
+story.append(fig('f2_floor.png', 6.7, 'Figure 2. Startup + teardown telemetry (the empty program). Left: Linux, median with the full 200-run min–max. Right: Windows, with a host\'s first and second execution drawn separately (filled vs open markers); they coincide, see Section 5.'))
 story.append(P('4.3 Test whether runtime-induced telemetry differences change alert outcomes for selected, unmodified, off-the-shelf detection rules.', 'h2'))
-story.append(P(f'Yes, for specific rules. Of 89 Linux Falco rules, {LD["rules_uniform_all_fire"]} fired on every build in all 200 runs. Two did not: the container '
+story.append(P(f'Yes, for specific rules. Of 89 Linux Falco rules, {LD["rules_uniform_all_fire"]} fired on every build in all 200 runs{stray_note}. Two depend on the build: the container '
  '<i>reverse-shell</i> rule and the <i>Java class download</i> rule each fired 200/200 for C, C++ and Rust and <b>0/200 for both Go builds</b> (Figure 6, top). '
  'The Linux composite evidence keeps Falco\'s alerts but not a syscall trace of those runs, so this data set shows <i>that</i> the Go builds do not trigger '
  'these two rules, not <i>why</i>; the mechanism is an open question for a follow-up measurement. On Windows, the Sigma <i>Potential CobaltStrike Process Patterns</i> '
- f'rule alerted on {cobalt["C msvcrt"]}/{F["repetitions"]} C, {cobalt["C++ libstdcxx"]}–{cobalt["C++ libcxx"]} C++ and {cobalt["Go static"]} Go runs but <b>{cobalt["Rust gnu"]}/{F["repetitions"]} for both Rust builds</b>. '
+ f'rule alerted on {cobalt_other} runs of each C, C++ and Go build but <b>0/{N} for both Rust builds</b>. '
  'Here the mechanism is visible in the Sysmon process-creation records of the same runs (Table 2): every program asks for the same command, but the Rust builds\' '
  'standard library writes the shell path in quotation marks, and those are the only builds the rule does not match.', 'body'))
 story.append(table([['Builds', 'Command line recorded for the shell the program started', 'Rule outcome']] + [[b, P(c, 'cell'), o] for b, c, o in shell_rows], [1.9, 3.6, 0.9]))
@@ -185,12 +199,12 @@ story.append(P('A single run cannot separate a real runtime difference from run-
  f'identical counts across all 200 runs, the median coefficient of variation was {LP["cv"]["median"]*100:.1f}% (90th percentile {LP["cv"]["p90"]*100:.1f}%), and '
  f'{LP["separated_pairs"][0]}/{LP["separated_pairs"][1]} build pairs never overlap. The build-vs-build differences are not artifacts (Figure 4).', 'body'))
 story.append(fig('f4_repeatability.png', 6.7, 'Figure 4. Every one of 200 runs for three Linux behaviors (one dot per run; log scale). Builds form tight, well-separated clusters; the only visible scatter is in the Go builds.'))
-story.append(P('The repetitions also surfaced an order effect that one run would have hidden. Each Windows host ran every primitive twice. For '
- f'{len(heavier)} of the 8 builds ({", ".join(heavier)}) the host\'s <b>first</b> execution of the empty program emitted {min(first_gain)}–{max(first_gain)}% more ETW events than its second; '
- f'for the other {len(same)} ({", ".join(same)}) the two were within 1%. The extra events on the first execution are the same in kind for all affected builds: '
- f'about 35 registry operations, 10–21 file operations, additional system calls, and one extra image load — <code>{", ".join(first_only)}</code>, which is loaded on the first execution '
- 'and not on the second. What is measured is this association with execution order per host; this data set does not establish its cause, and it does not show whether '
- 'the effect is per boot or per executable. We therefore report the Windows floor split by execution order (Figure 2, right) rather than averaging the two.', 'body'))
+story.append(P('Execution order is controlled rather than assumed. Every host runs its experiments in a random order drawn from its own seed, on both operating systems, '
+ 'and each Windows host ran every primitive twice. Windows does extra one-time work the first time it starts a given executable file, so before the measured runs the harness loads each '
+ 'primitive executable once without running it (the process is created suspended and terminated); that load is not an experiment and is not in the data. With it, a host\'s '
+ f'first and second execution of a primitive are indistinguishable: the median first-to-second ratio of ETW events is {min(order_ratio):.3f}–{max(order_ratio):.3f} across the eight builds'
+ + (f', and <code>{", ".join(first_only)}</code> is loaded only on the first execution' if first_only else ', and no module is loaded only on the first execution')
+ + f'. The Windows floor in Figure 2 (right) therefore does not depend on execution order; the two executions are drawn separately to show it.', 'body'))
 
 story.append(P('6. Implications by discipline', 'h1'))
 story.append(P('6.1 Detection engineering', 'h2'))
@@ -213,7 +227,7 @@ story.append(bullets([
 story.append(P('6.3 Threat intelligence', 'h2'))
 story.append(bullets([
  f'The runtime is recoverable from telemetry: a single run\'s event-name histogram identifies the build at {LP["fingerprint"]["histogram_accuracy"]*100:.0f}% (Linux) / '
- f'{W1["fingerprint"]["histogram_accuracy"]*100:.1f}% (Windows) accuracy. Toolchain is a usable attribution and clustering feature, independent of payload content.',
+ f'{WP["fingerprint"]["histogram_accuracy"]*100:.0f}% (Windows) accuracy. Toolchain is a usable attribution and clustering feature, independent of payload content.',
  'The loaded-DLL set and syscall-category mix are stable per runtime, so telemetry can corroborate or contradict a claimed implementation language even when the '
  'binary is unavailable — useful for tracking a toolkit\'s migration across languages (the cross-language malware trend this lab was built to study).',
  'Because the signature is in the runtime scaffolding rather than the malicious logic, it survives recompilation of the payload.',
@@ -251,24 +265,27 @@ story.append(box([P('<b>A concrete reduction policy.</b> Because the build-to-bu
 story.append(PageBreak())
 story.append(P('7. Method, scope and caveats', 'h1'))
 story.append(bullets([
- f'<b>Design.</b> Release v0.7.1, run as campaign 20261207T220637Z-v0-7-1 on 100 Linux and 100 Windows measurement hosts, 200 repetitions per experiment '
+ f'<b>Design.</b> Release {RELEASE}, run as campaign {CAMPAIGN} on 100 Linux and 100 Windows measurement hosts, 200 repetitions per experiment '
  f'({F["rows"]["linux_primitives"]+F["rows"]["windows_primitives"]+F["rows"]["linux_composites"]+F["rows"]["windows_composites"]:,} accepted runs). Host is thus a factor in the data; '
- 'per-host seeds randomize execution order. Linux ground truth is eBPF (tmon); Windows primitives are ETW; Windows composites are Sysmon scored by Hayabusa.',
+ 'per-host seeds randomize execution order on both operating systems. Linux ground truth is eBPF (tmon); Windows primitives are ETW; Windows composites are Sysmon scored by Hayabusa.',
  '<b>Compiler is held constant, versions are current-stable, not pinned.</b> The runtime/C-library is the independent variable; the compiler is fixed across it, '
  'but toolchain versions are whatever was current at build time and are captured by a per-build provenance manifest that travels with the data. Results describe '
  'these runtime configurations at these versions, not language constants for all time.',
  '<b>Rule sets are off-the-shelf and unmodified</b> (Falco default ruleset on Linux; 54 Sigma rules via Hayabusa plus two local checks on Windows). '
  '"Detection outcome" means whether the shipped rule alerted; it is a bounded secondary measurement, not a claim about any product\'s full detection capability.',
- f'<b>Container-launch rules on Linux.</b> The harness recorded a miss for {LD["rescored_container_runs"]:,} runs of the container-launch rules because Falco attributed the alert to the '
- f'container the program launched rather than the one it ran in. The analysis re-scores those runs from the batch\'s Falco journal; all {LD["rescored_recovered"]:,} had the alert, '
- f'leaving {LD["misses_after_rescore"]:,} genuine misses in the whole Linux data set (the Go runs of the two rules in Section 4.3). The detection figures above are after re-scoring.',
- '<b>Windows execution order.</b> A host\'s first execution is heavier for five builds (Section 5); Windows floors are reported split by execution order and the cause is not established. '
- '<b>Resilience.</b> One <code>resume</code> pass was needed for 20 Windows hosts where repetitions were left unresolved on the first pass, almost all in the two WMI composite cases; '
- 'all slots are present and accepted in the final data.',
+ f'<b>Container-launch rules on Linux.</b> Falco attributes a container-launch alert to the container the program launched rather than the one it ran in. The harness reads the launched '
+ f'containers as soon as each run ends and scores the alert then; the analysis also re-scores any recorded miss of these rules from the batch\'s Falco journal, and {LD["rescored_container_runs"] or "no"} run{"" if LD["rescored_container_runs"] < 2 else "s"} needed it. '
+ f'The Linux data set holds {LD["misses_after_rescore"]:,} misses in {LD["active_runs"]:,} active runs: the Go runs of the two rules in Section 4.3'
+ + (f' and {stray_runs} other' if stray else '') + '.',
+ f'<b>Windows first execution.</b> The warm-up load described in Section 5 runs before the Windows primitives on every host. It removes a one-time cost of starting a new executable file; '
+ 'the bench test that identified it is documented with the experiment runner (scripts/experiment/README.md) and is not part of this data set.',
+ f'<b>Resilience.</b> The campaign ran from start to finish with no operator action. {WD["recovery_hosts"]} of 100 Windows hosts left repetitions unresolved on their first pass, all in '
+ f'{len(WD["recovery_cases"])} composite cases ({", ".join(WD["recovery_cases"])}); each host rebooted and re-ran those repetitions itself ({WD["recovery_rows"]} accepted runs come from that second pass). '
+ 'All slots are present and accepted in the final data.',
  '<b>Mechanisms.</b> Statements about why a rule\'s outcome differs are limited to what this campaign\'s own evidence shows (Table 2 and the sideloading alerts, from sampled hosts). '
  'Nothing in this report is taken from an earlier campaign.',
  '<b>Reproducibility.</b> Raw evidence, the frozen inputs, and this analysis (code, facts.json, figures) are archived under '
- 'campaigns/20261207T220637Z-v0-7-1/ in the versioned lab archive bucket. Numbers in this report are generated directly from the accepted runs.',
+ f'campaigns/{CAMPAIGN}/ in the versioned lab archive bucket. Numbers in this report are generated directly from the accepted runs.',
 ]))
 story.append(Spacer(1, 6))
 story.append(P('Bottom line: with behavior and rule set held fixed and only the build varied, runtime configuration is a large, repeatable, and recoverable driver '
@@ -277,7 +294,7 @@ story.append(P('Bottom line: with behavior and rule set held fixed and only the 
 
 def pagefn(c, doc):
     c.saveState(); c.setFont('DV', 7); c.setFillColor(INK2)
-    c.drawString(0.8 * inch, 0.5 * inch, 'Telemetry Lab v0.7.1 · campaign 20261207T220637Z-v0-7-1 · runtime configuration as a hidden variable in endpoint telemetry')
+    c.drawString(0.8 * inch, 0.5 * inch, f'Telemetry Lab {RELEASE} · campaign {CAMPAIGN} · runtime configuration as a hidden variable in endpoint telemetry')
     c.drawRightString(7.7 * inch, 0.5 * inch, f'{doc.page}')
     c.restoreState()
 doc = BaseDocTemplate(PDF, pagesize=letter, leftMargin=0.8*inch, rightMargin=0.8*inch, topMargin=0.7*inch, bottomMargin=0.8*inch)

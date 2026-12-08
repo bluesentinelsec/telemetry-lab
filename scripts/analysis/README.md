@@ -33,7 +33,7 @@ The 200-repetition campaign takes about 6 minutes to measure on the default `c7i
 | `mechanisms.py` | Sysmon captures from a few sampled Windows hosts | `mechanisms.json`: the fields a build-dependent rule reads, per build |
 | `analyze.py` | the per-run rows | `facts.json` and `fig.pkl` |
 | `figs.py` | `facts.json`, `fig.pkl` | seven figures |
-| `paper.py` | `facts.json`, `mechanisms.json`, figures | the paper for campaign 20261207T220637Z-v0-7-1 (v0.7.1) |
+| `paper.py` | `facts.json`, `mechanisms.json`, figures | the paper for campaign 20261208T173458Z-v0-8-0 (v0.8.0) |
 
 `measure.py`, `analyze.py` and `figs.py` take the repetition and host counts from the data. `paper.py` is
 the prose for one campaign: it reads every number from that campaign's facts, but its text names the rules
@@ -44,8 +44,10 @@ that differed in that campaign and must be reviewed before it is reused for anot
 - Linux primitives: counts kernel events per run from `telemetry.jsonl` by syscall category, with bytes,
   teardown events and the event-name histogram.
 - Linux composites: reads each run's recorded outcome and alerts. For the container-launch rules, Falco
-  attributes the alert to the container the program launched, so the harness records a miss; the reader
-  re-scores those runs from the batch's Falco journal and keeps both the recorded and re-scored result.
+  attributes the alert to the container the program launched. Since v0.8.0 the harness reads the launched
+  containers as each run ends and records the alert; in older campaigns it could record a miss, so the
+  reader still re-scores any recorded miss of those rules from the batch's Falco journal and keeps both
+  the recorded and re-scored result.
 - Windows primitives: counts ETW kernel events per run by kind.
 - Windows composites: attributes Sysmon events to the measured program by process GUID and counts them by
   event ID, with the records and alerts the target rule matched. The `local` and `blocking` profiles keep
