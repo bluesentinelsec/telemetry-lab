@@ -26,6 +26,28 @@ raw.write_text('{broken' if n==1 else json.dumps({'record':'event'})+'\\n'+json.
             summary=campaign(root/'out',[dict(config='linux-c-glibc',case='empty',repetition=1)],adapter,retry_delay=0)
             self.assertTrue(summary['complete']);self.assertEqual(summary['retries'],1)
 
+    def test_windows_warm_up_loads_every_planned_executable_once_and_linux_does_nothing(self):
+        plan=[dict(config=c,case=k,repetition=r) for r in (1,2) for c in ('windows-c-ucrt','windows-go-static') for k in ('empty','file_io')]
+        loaded=[]
+        warmed=Primitives(Path('bundle'),'windows','test',lambda slot:None).warm_up(plan,load=loaded.append)
+        self.assertEqual(warmed,['windows-c-ucrt/empty.exe','windows-c-ucrt/file_io.exe','windows-go-static/empty.exe','windows-go-static/file_io.exe'])
+        self.assertEqual(loaded,[Path('bundle')/'ttp-primitives'/Path(name) for name in warmed])
+        def refuse(path):raise AssertionError('Linux has no warm-up')
+        self.assertEqual(Primitives(Path('bundle'),'linux','test',lambda slot:None).warm_up(plan,load=refuse),[])
+
+    def test_a_program_loaded_for_warm_up_never_runs(self):
+        import os,sys
+        if os.name!='nt':self.skipTest('Creates a suspended Windows process')
+        from primitives import load_without_running
+        with tempfile.TemporaryDirectory() as temp:
+            marker=Path(temp)/'ran.txt'
+            # The interpreter would write the marker as soon as it ran; started suspended and terminated, it cannot.
+            script=Path(temp)/'sitecustomize.py';script.write_text(f'open({str(marker)!r},"w").close()\n')
+            with patch.dict(os.environ,{'PYTHONPATH':temp}):
+                load_without_running(sys.executable)
+            self.assertFalse(marker.exists())
+            with self.assertRaises(OSError):load_without_running(Path(temp)/'missing.exe')
+
     def test_behavior_failure_survives_simultaneous_falco_error(self):
         class Fake:
             def execute(self,case,config,dest,image):

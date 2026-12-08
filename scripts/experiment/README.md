@@ -60,6 +60,34 @@ the same Windows VM. Completed blocks and accepted trials are reused.
 configuration receives the requested repetitions per case and mode. Linux also
 has a standalone negative control per configuration.
 
+## Warm-up before the Windows primitives
+
+Windows checks every executable file against its application-compatibility database the
+first time the file is started, and caches the answer. That first start loads `apphelp.dll`
+into the new process and adds about 35 registry operations plus file and system-call
+activity that later starts do not have. In the v0.7.1 campaign this made a host's first
+measurement of a primitive up to 1.5 times as large as its second for five of the eight
+builds, and with two repetitions per host half of all measurements were first starts.
+
+Before the first measurement the runner therefore creates every primitive executable of
+the plan as a suspended process and terminates it. No instruction of the program runs, so
+the warm-up is not an execution of any primitive; Windows has only seen the file. It is
+repeated on every start of the runner, including a resume. `provenance.json` records it
+under `warm_up`.
+
+Evidence, from one lab host (Windows Server 2025, the v0.7.1 Go static build):
+
+| Condition | Events, first run | Events, second run |
+|---|---|---|
+| `empty`, no warm-up | 886 | 686 |
+| `empty`, after flushing the cache (`rundll32 apphelp.dll,ShimFlushCache`) | 900 | 680 |
+| a copy of `empty.exe` under a new name | 884 | 686 |
+| `memory_allocate`, created suspended and terminated first | 855 | 858 |
+
+Linux needs no warm-up: first and second runs agree within 0.3% for every build. The
+Windows composites are measured by Sysmon, whose event counts did not differ between a
+host's first and second repetition.
+
 ## Acceptance and retry
 
 - Default: nine total attempts in three rounds. A pending slot waits 60 seconds before attempts four and seven. Configure with

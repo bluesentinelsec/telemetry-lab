@@ -166,7 +166,10 @@ create, start, wait (exit status 0 required) and delete.
   mount list rather than `<NA>`. The rule does not discriminate here.
 - **Attribution.** Children are found from the Docker daemon's create events in the
   window and listed in `child_container_ids`. Their alerts are attributed to the
-  execution. Any child left behind is removed after capture.
+  execution. Any child left behind is removed after capture. The daemon keeps only its
+  most recent events (256), so a capture of several runs reads each run's children as
+  soon as that run ends; read at the end of a sixteen-run capture, an early run's create
+  event may already be gone and its alert would be recorded as a miss.
 - **Collateral alerts.** Every child runs as root, so *Container Run as Root User*
   also fires for the other deploy cases. A privileged child is also excessively
   capable.
