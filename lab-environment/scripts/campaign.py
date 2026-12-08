@@ -92,11 +92,22 @@ class Aws:
                                 capture_output=True, text=True)
         return json.loads(result.stdout.lstrip('\ufeff')) if result.returncode == 0 and result.stdout.strip() else None
 
-    def put(self, path, bucket, key):
-        self('s3', 'cp', str(path), f's3://{bucket}/{key}', '--only-show-errors')
-        remote = self.json('s3api', 'head-object', '--bucket', bucket, '--key', key)['ContentLength']
-        if remote != Path(path).stat().st_size:
-            raise RuntimeError(f'Upload size mismatch for s3://{bucket}/{key}')
+    def put(self, path, bucket, key, attempts=4, pause=10):
+        """Upload one file and confirm its size. A dropped connection must not end a launch, so a failed
+        upload is repeated; the last failure is raised."""
+        for attempt in range(1, attempts + 1):
+            try:
+                self('s3', 'cp', str(path), f's3://{bucket}/{key}', '--only-show-errors')
+                remote = self.json('s3api', 'head-object', '--bucket', bucket, '--key', key)['ContentLength']
+                if remote != Path(path).stat().st_size:
+                    raise RuntimeError(f'Upload size mismatch for s3://{bucket}/{key}')
+                return
+            except RuntimeError as error:
+                if attempt == attempts:
+                    raise
+                print(f'Upload of {Path(path).name} failed (attempt {attempt} of {attempts}); retrying in '
+                      f'{pause * attempt} s: {str(error).splitlines()[0][:200]}', flush=True)
+                time.sleep(pause * attempt)
 
 
 # --------------------------------------------------------------------------- planning

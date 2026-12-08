@@ -30,6 +30,50 @@ def write_cohort(root, cohort, planned, attempts, accepted, summary=None, done=F
         (root / 'state' / f'{cohort}.done').touch()
 
 
+class UploadTests(unittest.TestCase):
+    """A dropped connection during the input upload must not end a launch."""
+
+    def upload(self, results, size=5):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'inputs.zip'; path.write_bytes(b'x' * size)
+            aws = campaign.Aws('us-west-2'); copies = []
+
+            def call(*args, check=True):
+                if args[:2] == ('s3', 'cp'):
+                    copies.append(args)
+                    outcome = results[len(copies) - 1]
+                    if outcome == 'drop':
+                        raise RuntimeError('aws s3 cp x failed: Connection was closed')
+                    return ''
+                return json.dumps({'ContentLength': results[len(copies) - 1]})
+            with mock.patch.object(campaign.Aws, '__call__', side_effect=call, autospec=False), \
+                    mock.patch.object(campaign.time, 'sleep') as sleep, mock.patch('builtins.print') as shown:
+                try:
+                    aws.put(path, 'bucket', 'key')
+                    error = None
+                except RuntimeError as raised:
+                    error = raised
+            return len(copies), sleep.call_count, shown.call_count, error
+
+    def test_a_failed_upload_is_repeated_until_it_succeeds(self):
+        copies, pauses, shown, error = self.upload(['drop', 5])
+        self.assertIsNone(error)
+        self.assertEqual((copies, pauses, shown), (2, 1, 1))
+
+    def test_an_upload_of_the_wrong_size_is_repeated(self):
+        copies, _, _, error = self.upload([3, 5])
+        self.assertIsNone(error)
+        self.assertEqual(copies, 2)
+
+    def test_an_upload_that_succeeds_is_not_repeated(self):
+        self.assertEqual(self.upload([5]), (1, 0, 0, None))
+
+    def test_the_last_failure_is_raised(self):
+        copies, pauses, _, error = self.upload(['drop'] * 4)
+        self.assertEqual((copies, pauses), (4, 3))
+        self.assertIn('Connection was closed', str(error))
+
+
 class PlanningTests(unittest.TestCase):
     def test_campaign_id_matches_the_cdk_contract(self):
         cid = campaign.campaign_id('v0.4.0')
