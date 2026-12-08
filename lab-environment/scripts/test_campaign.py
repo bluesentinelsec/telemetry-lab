@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -254,6 +255,56 @@ class HostScriptTests(unittest.TestCase):
         stack = (HERE.parent / 'lib' / 'lab-environment-stack.ts').read_text()
         self.assertIn("provisioned.txt -ErrorAction SilentlyContinue) -ne '${provisioned}'", stack)
 
+    def test_windows_host_retries_unresolved_work_itself_before_reporting_done(self):
+        tail = (HERE / 'campaign' / 'windows-primitives.ps1').read_text()
+        retry = tail.index('$generation -lt $maxGenerations')
+        # The retry decision reads the final status, and comes before the done receipt and the stop.
+        self.assertLess(tail.index('Publish-Status done'), retry)
+        self.assertLess(retry, tail.index('Copy-Item "$root\\status.json" "$root\\done-$generation.json"'))
+        self.assertLess(retry, tail.index('Stop-Computer'))
+        block = tail[retry:tail.index('Copy-Item "$root\\status.json" "$root\\done-$generation.json"')]
+        for step in ("Remove-Item 'state\\primitives.done'", 'Publish-Status retrying', 'Set-Content $generationFile ($generation + 1)',
+                     "Set-Content 'state\\retry-boot.txt'", 'return'):
+            self.assertIn(step, block)
+        self.assertNotIn('Restart-Computer', tail)  # the queue owns every reboot
+        queue = (HERE / 'single-host-queue.ps1').read_text()
+        after_tail = queue[queue.index('windows-primitives.ps1" @tail'):]
+        self.assertLess(after_tail.index('retry-boot.txt'), after_tail.index('Restart-Computer -Force'))
+        self.assertIn('(Get-Content $retry) -eq "$boot"', after_tail)  # one reboot per request, never a loop
+        self.assertLess(after_tail.index('Set-Content $rebooting'), after_tail.index('Restart-Computer -Force'))
+
+    def test_a_retrying_windows_host_is_reported_as_retrying(self):
+        receipts = dict(admin=dict(complete=False, accepted=1596, planned=1600, error=None), version=dict(complete=True, accepted=32, planned=32))
+        host = dict(status=dict(phase='retrying', cohorts={}), done=None, expected=dict(composites=1792, primitives=192),
+                    composites=dict(accepted=1788, by_profile={}, receipts=receipts))
+        self.assertEqual(campaign.host_rows('windows', host)[0][3], 'retrying unresolved work')
+        host['status']['phase'] = 'done'
+        self.assertTrue(campaign.host_rows('windows', host)[0][3].startswith('incomplete: admin 1596/1600'))
+
+    def test_resume_waits_for_the_agent_of_a_host_that_just_started(self):
+        calls = []
+
+        class Aws:
+            def json(self, *args):
+                calls.append(args[1])
+                if args[1] == 'send-command':
+                    if calls.count('send-command') < 3:
+                        raise RuntimeError('aws ssm send-command failed: An error occurred (InvalidInstanceId): Instances not in a valid state')
+                    return {'Command': {'CommandId': 'c'}}
+                return {'Status': 'Success', 'StandardOutputContent': 'ok'}
+        with mock.patch.object(campaign.time, 'sleep'):
+            self.assertEqual(campaign.ssm(Aws(), 'i-1', 'doc', 'script')['Status'], 'Success')
+            self.assertEqual(calls.count('send-command'), 3)
+            calls.clear()
+            with mock.patch.object(campaign.time, 'monotonic', side_effect=[0, 700]), self.assertRaises(RuntimeError):
+                campaign.ssm(Aws(), 'i-1', 'doc', 'script')
+
+            class Denied:
+                def json(self, *args):
+                    raise RuntimeError('aws ssm send-command failed: AccessDenied')
+            with self.assertRaises(RuntimeError):
+                campaign.ssm(Denied(), 'i-1', 'doc', 'script')
+
     def test_windows_controller_routes_every_object_through_the_key_prefix(self):
         text = (HERE / 'run-single-host-study.ps1').read_text()
         self.assertIn('$prefix = "${KeyPrefix}studies/$StudyId"', text)
@@ -264,8 +315,8 @@ class HostScriptTests(unittest.TestCase):
         # EC2Launch once skipped the study after a reboot requested from inside its script list.
         self.assertNotIn('Restart-Computer', (HERE / 'run-single-host-study.ps1').read_text())
         queue = (HERE / 'single-host-queue.ps1').read_text()
-        # Two planned reboots (Defender removal, build boundary), each after marking the boot.
-        self.assertEqual(queue.count('Restart-Computer'), 2)
+        # Three planned reboots (Defender removal, build boundary, retry of unresolved work), each after marking the boot.
+        self.assertEqual(queue.count('Restart-Computer'), 3)
         for reboot in re.finditer('Restart-Computer', queue):
             self.assertIn('Set-Content $rebooting', queue[queue.rindex('if (', 0, reboot.start()):reboot.start()])
         self.assertLess(queue.index('Get-Service -Name WinDefend'), queue.index('-Phase admin'))

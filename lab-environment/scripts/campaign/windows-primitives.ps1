@@ -20,6 +20,9 @@ $repetitions = if ($Repetitions -gt 0) {$Repetitions} else {[int]$c.repetitions}
 $seed = if ($Seed -ge 0) {$Seed} else {[long]$c.seed}
 $publish = @{BucketName = $c.bucket; Region = $c.region}
 $maxPasses = 3
+# A generation that finishes with unresolved work is retried after a reboot, as `campaign.py resume`
+# does, up to this many generations in all. Later generations reuse every accepted measurement.
+$maxGenerations = if ($c.max_generations) {[int]$c.max_generations} else {3}
 foreach ($dir in 'state', 'logs', 'evidence') {[void][IO.Directory]::CreateDirectory("$root\$dir")}
 Set-Location $root
 function Log([string]$Message) {
@@ -109,6 +112,22 @@ try {
         New-Item -ItemType File 'state\primitives.done' | Out-Null
     }
     Publish-Status done
+    if (!(Get-Content "$root\status.json" -Raw | ConvertFrom-Json).complete -and $generation -lt $maxGenerations) {
+        # Unresolved slots have so far been a sensor fault that a reboot clears (Sysmon reporting a
+        # WMI consumer as a stale filter). Reopen incomplete primitives, advance the generation and
+        # ask the queue, which owns every reboot, to restart the computer.
+        $summary = "$out\summary.json"
+        if ((Test-Path $summary) -and !((Get-Content $summary -Raw | ConvertFrom-Json).complete)) {
+            Remove-Item 'state\primitives.done' -ErrorAction SilentlyContinue
+        }
+        Publish-Status retrying
+        Set-Content $generationFile ($generation + 1)
+        $boot = (Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-General'; Id=12} -MaxEvents 1).RecordId
+        "$boot" | Set-Content 'state\retry-boot.txt'
+        Log "Generation $generation finished with unresolved work; retrying it in generation $($generation + 1) after a reboot"
+        Upload "$root\logs\queue.log" 'queue.log'
+        return
+    }
     Copy-Item "$root\status.json" "$root\done-$generation.json" -Force
     Upload "$root\done-$generation.json" 'done.json'
     Log "Campaign queue finished for generation $generation"

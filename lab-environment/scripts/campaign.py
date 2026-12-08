@@ -510,7 +510,8 @@ def host_rows(os_name, host):
     receipts = comp.get('receipts') or {}
     if receipts.get('admin') and receipts.get('version'):
         done = all(r.get('complete') for r in receipts.values())
-        detail = 'complete' if done else 'incomplete: ' + '; '.join(
+        retrying = status.get('phase') == 'retrying' and not host['done']
+        detail = 'complete' if done else 'retrying unresolved work' if retrying else 'incomplete: ' + '; '.join(
             f"{p} {r.get('accepted')}/{r.get('planned')} {r.get('error') or ''}".strip() for p, r in receipts.items())
     else:
         detail = 'running' if comp.get('accepted') else 'pending'
@@ -642,9 +643,19 @@ def verify(args):
     print(f"VERIFIED: {hosts} host(s) complete; index at s3://{state['bucket']}/{state['prefix']}/index.json")
 
 
-def ssm(aws, instance, document, script):
-    command = aws.json('ssm', 'send-command', '--instance-ids', instance, '--document-name', document,
-                       '--parameters', json.dumps({'commands': [script]}))['Command']['CommandId']
+def ssm(aws, instance, document, script, patience=600):
+    # A host that has just started passes its EC2 status checks before its agent registers; until
+    # then send-command answers InvalidInstanceId. Wait for the agent instead of failing.
+    deadline = time.monotonic() + patience
+    while True:
+        try:
+            command = aws.json('ssm', 'send-command', '--instance-ids', instance, '--document-name', document,
+                               '--parameters', json.dumps({'commands': [script]}))['Command']['CommandId']
+            break
+        except RuntimeError as error:
+            if 'InvalidInstanceId' not in str(error) or time.monotonic() >= deadline:
+                raise
+            time.sleep(10)
     while True:
         time.sleep(5)
         result = aws.json('ssm', 'get-command-invocation', '--command-id', command, '--instance-id', instance)

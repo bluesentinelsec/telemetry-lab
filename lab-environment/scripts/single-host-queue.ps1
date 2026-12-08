@@ -81,6 +81,14 @@ try {
         $tail = @{Config="$kit\campaign.json"; StudyId=$c.StudyId}
         if ($c.Host) {$tail += @{HostPath=[string]$c.Host.Path; HostId=[string]$c.Host.Id; Repetitions=[int]$c.Host.Repetitions; Seed=[long]$c.Host.Seed}}
         & "$kit\windows-primitives.ps1" @tail
+        # The tail advanced the generation to retry unresolved work: reboot, and the next boot runs it.
+        $retry = 'C:\lab\campaign\state\retry-boot.txt'
+        if ((Test-Path $retry) -and (Get-Content $retry) -eq "$boot") {
+            "$boot" | Set-Content $rebooting
+            Log 'unresolved work: rebooting to retry it in the next generation'
+            Restart-Computer -Force
+            return
+        }
     }
     Log 'pass finished'
 } catch {
