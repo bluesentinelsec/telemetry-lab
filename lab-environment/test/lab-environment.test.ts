@@ -405,6 +405,10 @@ describe('hands-off campaign', () => {
       (r: any) => JSON.parse(r.Properties.Tags.find((t: any) => t.Key === 'TelemetryLabHostSpec').Value));
     expect(tagged.map(h => h.path).sort()).toEqual(['linux', 'windows']);
     expect(tagged.map(h => h.repetitions)).toEqual([200, 200]);
+    // A one-host pool gives each instance its own role; IAM rejects the JSON value as a role tag.
+    for (const role of Object.values(template.findResources('AWS::IAM::Role'))) {
+      expect((role.Properties.Tags ?? []).map((t: any) => t.Key)).not.toContain('TelemetryLabHostSpec');
+    }
     expect(inputs[0]).toMatchObject({frequency: 'once', runAs: 'admin'});
     expect(inputs[0].content.indexOf('-RegisterOnly')).toBeLessThan(inputs[0].content.indexOf('install-single-host-queue.ps1'));
     template.hasOutput('CampaignId', {Value: spec.id});

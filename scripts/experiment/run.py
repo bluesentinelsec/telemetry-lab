@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 from engine import DEFAULT_RETRIES, IntegrityError, campaign, write_json
-from primitives import Primitives
+from primitives import Primitives, WARM_UP
 from composites import LinuxComposites, WindowsComposites
 from batch_composites import LinuxBatch, WindowsBatch
 
@@ -161,7 +161,11 @@ def main():
         provenance=dict(bundle=str(a.bundle),files_sha256=expected,external_sha256=external,
                    seed=a.seed,host=a.host_id,python=sys.version,platform=platform.platform(),
                    image_id=getattr(adapter,'image',None),image_binary_inventory=getattr(adapter,'binary_inventory',None),
-                   falco=getattr(adapter,'expected',None))
+                   falco=getattr(adapter,'expected',None),
+                   warm_up=WARM_UP if a.cohort=='primitives' and os_name=='windows' else None)
+        if a.cohort=='primitives':
+            warmed=adapter.warm_up(plan)
+            if warmed:print(json.dumps(dict(warm_up=len(warmed))),flush=True)
         summary=campaign(a.output,plan,adapter,0 if a.no_retry else a.max_retries,a.retry_delay,
                          provenance=provenance,inventory=inventory,batch_size=a.batch_size,resume=a.resume)
     print(json.dumps(summary,indent=2))

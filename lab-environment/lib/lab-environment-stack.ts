@@ -496,7 +496,9 @@ export class LabEnvironmentStack extends cdk.Stack {
       resource.addPropertyOverride('LaunchTemplate', {
         LaunchTemplateId: template.ref, Version: template.attrLatestVersionNumber,
       });
-      cdk.Tags.of(instance).add(HOST_TAG, JSON.stringify(host));
+      // On the instance resource only: a one-host pool gives the instance its own role, and IAM
+      // rejects the JSON punctuation of this value as a role tag.
+      cdk.Tags.of(resource).add(HOST_TAG, JSON.stringify(host));
     };
     if (!props.windowsOnly) {
       const linuxPool = pool('linux');
