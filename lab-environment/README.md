@@ -141,6 +141,14 @@ records which run (and branch) each component came from.
   times per generation). Automatic Windows Update and Store updates are off. `status`
   marks a host STALLED when its heartbeat is stale or its measurements stop changing,
   and `resume` restarts a stopped queue or reboots a hung one.
+- **A Windows host retries unresolved work itself.** When a generation finishes with
+  unresolved slots, the host reopens them, advances the generation and reboots, up to three
+  generations (`max_generations` in the campaign description). Later generations reuse every
+  accepted measurement, so a retry runs only the unresolved slots. `status` shows such a host
+  as `retrying unresolved work`; it publishes `done.json` only for its last generation. In the
+  v0.7.1 200-repetition campaign 20 of 100 hosts needed this once: Sysmon reported the WMI
+  consumer of two cases as a filter event carrying an earlier object's name until a reboot
+  (issue #156).
 - **No antivirus in the measurement.** First-boot setup excludes the lab paths, turns off
   Defender's real-time and behavior monitoring and removes the feature; the queue reboots
   once to finish the removal and refuses to measure while the `WinDefend` service exists.
