@@ -91,6 +91,10 @@ def driver_load_record(attempt, events, start, end):
     return None
 
 
+# The one event 20 that records this attempt's consumer. Sysmon sometimes logs the creation as
+# a second event 19 instead, so no record is found and the attempt is rejected as
+# attribution-incomplete. That is a sensor fault that a reboot clears; do not relax this join
+# to work around it. See "Known sensor fault: misreported WMI events" in README.md.
 def log_registration_records(attempt, events, start):
     name = attempt.get('consumer_name')
     destination = attempt.get('log_destination')

@@ -1,4 +1,9 @@
-"""Read back a fixed log-only WMI subscription and release its three named objects."""
+"""Read back a fixed log-only WMI subscription and release its three named objects.
+
+Sysmon sometimes misreports the consumer's creation (a second event 19, no event 20). The
+attempt is then rejected and the host retries after a reboot. It is a sensor fault, not a
+defect in these cases: see "Known sensor fault: misreported WMI events" in README.md.
+"""
 import base64
 from datetime import datetime, timezone
 import os

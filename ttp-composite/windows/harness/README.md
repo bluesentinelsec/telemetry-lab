@@ -58,3 +58,46 @@ On the disposable CDK qualification host, each attempt receives its own working 
 Named actors run beside links to the build's verified runtime DLLs. Each runtime records its
 stage path in `stage-lifetime.json`. CDK stack teardown and Windows instance termination
 remove these staging files. Registry fixtures retain their per-attempt cleanup.
+
+## Known sensor fault: misreported WMI events
+
+The two WMI cases (`wmi_log_text`, `wmi_log_encoded`) are the only cases that depend on
+Sysmon's WMI events (19 filter, 20 consumer, 21 binding). Sysmon sometimes records them
+wrongly, and this is a fault in the sensor, not in the test programs or the harness. We do
+not own Sysmon and cannot fix it; this section exists so the fault is not rediscovered.
+
+**What happens.** Each attempt creates one filter, one log-file consumer and one binding, and
+the harness accepts the attempt only when it finds exactly one event 20 for that attempt's
+consumer name and destination (`log_registration_records` in `analyze.py`). On an affected
+host Sysmon writes the consumer's creation as a second event 19 that carries the name of an
+earlier object, and no event 20 appears. Every attempt is then scored
+`attribution-incomplete`, all nine attempts of the repetition fail the same way, and the
+repetition stays unresolved.
+
+**How to recognise it.** Count events 19, 20 and 21 in one capture of the two cases:
+
+| State | Event 19 | Event 20 | Event 21 |
+|---|---|---|---|
+| Healthy | 8 | 8 | 8 |
+| Faulty (usual) | 16 | 0 | 8 |
+| Faulty (seen less often) | 16 | 8 | 0 |
+| Faulty (seen less often) | 24 | 0 | 0 |
+
+**How often.** In the v0.7.1 campaign (200 repetitions, 100 Windows hosts, Sysmon binary
+SHA-256 `83d31f24...a4352`) 20 hosts had 30 repetitions fail on their first pass; 27 showed
+this signature. It was not tied to a build, to a block boundary or to a sensor-policy reload,
+and one host showed it across four consecutive blocks. In a later 40-repetition pilot 2 of 20
+hosts met it.
+
+**What clears it.** A reboot, on every host observed so far. The campaign queue therefore
+reboots a host that finishes with unresolved work and retries that work, up to three
+generations (`max_generations`), without an operator.
+
+**What it means for the data.** A misreported attempt is never scored as an alert or a miss.
+It is rejected, and the slot is measured again after the reboot, so accepted WMI measurements
+come only from captures in which Sysmon recorded event 20 correctly. In v0.7.1 both cases
+alerted in every accepted run on all eight builds.
+
+**What is not known.** Why Sysmon does this. Two further v0.7.1 repetitions failed on the WMI
+cases with a different event pattern and are unexplained. A fault that outlasts three reboots
+would still leave a host incomplete.
