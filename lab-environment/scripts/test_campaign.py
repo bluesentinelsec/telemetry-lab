@@ -305,6 +305,28 @@ class HostScriptTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 campaign.ssm(Denied(), 'i-1', 'doc', 'script')
 
+    def test_windows_composites_run_in_an_order_drawn_from_the_host_seed(self):
+        queue = (HERE / 'single-host-queue.ps1').read_text()
+        self.assertIn('$study_args.Seed = [long]$c.Host.Seed', queue)
+        controller = (HERE / 'run-single-host-study.ps1').read_text()
+        # The seed survives the hand-off to the administrator task and reaches the harness.
+        self.assertIn('RuntimeOffset=$RuntimeOffset; Seed=$Seed}', controller)
+        self.assertIn('$Seed = if ($null -eq $request.Seed) {-1} else {[long]$request.Seed}', controller)
+        self.assertIn('$env:TELEMETRY_STUDY_SEED = "$Seed"', controller)
+        # Build order: drawn per profile and block, so a reboot or a retry meets the same order.
+        self.assertIn('Get-SeededOrder $runs "$Seed/$name/$block"', controller)
+        # A profile with one run (blocking) must keep a one-item list: an `if` expression would
+        # unroll it into a string, and indexing that names the run by its first letter.
+        self.assertIn('[object[]]$order = @(Get-SeededOrder $runs "$Seed/$name/$block")', controller)
+        self.assertNotIn('$order = if (', controller)
+        harness = (HERE.parents[1] / 'ttp-composite/windows/harness/qualification-trials.ps1').read_text()
+        rounds = harness[harness.index('function Invoke-MeasurementRounds'):]
+        draw = rounds.index('Get-SeededOrder $pending "$env:TELEMETRY_STUDY_PROFILE/$BuildName/$rep/$number"')
+        self.assertLess(draw, rounds.index('Set-Content $plan'))  # the plan records the order that ran
+        self.assertIn('order_seed=(Get-StudySeed)', rounds)
+        # Each attempt draws from the same canonical order, whatever was accepted before.
+        self.assertEqual(rounds.count('Sort-Object { $_.case_id },{ $_.mode }'), 2)
+
     def test_windows_controller_routes_every_object_through_the_key_prefix(self):
         text = (HERE / 'run-single-host-study.ps1').read_text()
         self.assertIn('$prefix = "${KeyPrefix}studies/$StudyId"', text)

@@ -6,6 +6,7 @@ on:
       - 'scripts/assemble-release.sh'
       - 'ttp-composite/**/coverage/**'
       - 'ttp-composite/linux/harness/**'
+      - 'ttp-composite/windows/harness/**'
       - '.github/workflows/test-experiment.yml'
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - 'scripts/experiment/**'
       - 'ttp-composite/**/coverage/**'
       - 'ttp-composite/linux/harness/**'
+      - 'ttp-composite/windows/harness/**'
 jobs:
   contract:
     strategy:
@@ -39,6 +41,10 @@ jobs:
             $failures+=@($errors)
           }
           if($failures.Count){$failures | Format-List;throw 'PowerShell parse failed'}
+      - name: Check the seeded slot order
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./ttp-composite/windows/harness/test_slot_order.ps1
       - name: Exercise native Windows image-lock cleanup
         if: runner.os == 'Windows'
         shell: powershell

@@ -53,9 +53,9 @@ if (Get-Service -Name WinDefend -ErrorAction SilentlyContinue) {
 }
 $controller = Join-Path $PSScriptRoot 'run-single-host-study.ps1'
 $study_args = @{StudyId=$c.StudyId; AssetBucket=$c.AssetBucket; AssetKey=$c.AssetKey; Bucket=$c.Bucket; Region=$c.Region; KeyPrefix=[string]$c.KeyPrefix}
-# In a host pool this host runs its own share of the repetitions and starts the build rotation
-# at its own offset, so every build leads on some host.
-if ($c.Host) {$study_args.Repetitions = [int]$c.Host.Repetitions; $study_args.RuntimeOffset = [int]$c.Host.Index}
+# In a host pool this host runs its own share of the repetitions, and its own seed draws the
+# order of the builds and of the cases, so no two hosts run the composites in the same order.
+if ($c.Host) {$study_args.Repetitions = [int]$c.Host.Repetitions; $study_args.RuntimeOffset = [int]$c.Host.Index; $study_args.Seed = [long]$c.Host.Seed}
 try {
     Log "pass started (boot $boot, generation $generation)"
     Start-Service AmazonSSMAgent -ErrorAction SilentlyContinue

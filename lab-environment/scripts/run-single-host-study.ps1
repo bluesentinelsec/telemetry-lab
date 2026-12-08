@@ -15,6 +15,9 @@ param([Parameter(Mandatory,ParameterSetName='Campaign')][string]$AssetBucket,
       # starting position in the build rotation.
       [Parameter(ParameterSetName='Campaign')][ValidateRange(0,100000)][int]$Repetitions = 0,
       [Parameter(ParameterSetName='Campaign')][ValidateRange(0,100000)][int]$RuntimeOffset = 0,
+      # Host pool: this host's seed. It draws the order of the builds in each block and, in the
+      # harness, the order of the cases in each capture. Without one the builds rotate.
+      [Parameter(ParameterSetName='Campaign')][long]$Seed = -1,
       # First boot only: register the administrator task as the administrator, then return.
       [Parameter(ParameterSetName='Campaign')][switch]$RegisterOnly,
       [Parameter(Mandatory,ParameterSetName='Scheduled')][switch]$RunAdminRequest)
@@ -32,6 +35,7 @@ if ($RunAdminRequest) {
     $KeyPrefix = [string]$request.KeyPrefix
     $Repetitions = [int]$request.Repetitions
     $RuntimeOffset = [int]$request.RuntimeOffset
+    $Seed = if ($null -eq $request.Seed) {-1} else {[long]$request.Seed}
     $Phase = 'admin'
 }
 $root = "C:\lab\s-$StudyId"
@@ -77,7 +81,7 @@ if ($Phase -eq 'admin' -and !$RunAdminRequest) {
         # A queue restarted while the study is still measuring waits for that same run.
         if ($registered.State -notin 'Running','Queued') {
             @{AssetBucket=$AssetBucket; AssetKey=$AssetKey; Bucket=$Bucket; Region=$Region; StudyId=$StudyId; KeyPrefix=$KeyPrefix;
-              Repetitions=$Repetitions; RuntimeOffset=$RuntimeOffset} |
+              Repetitions=$Repetitions; RuntimeOffset=$RuntimeOffset; Seed=$Seed} |
                 ConvertTo-Json | Set-Content "$requestPath.tmp" -Encoding UTF8
             Move-Item -Force -LiteralPath "$requestPath.tmp" -Destination $requestPath
             Start-ScheduledTask -TaskName $task
@@ -112,6 +116,22 @@ function Clear-CompletedStages([string]$Log) {
         catch {$row.removed = $false; $row.error = $_.Exception.Message}
         Add-Content -LiteralPath $Log -Value ($row | ConvertTo-Json -Compress) -Encoding UTF8
     }
+}
+# The builds of a block run in an order drawn from the host's seed, so no build always follows
+# the same build. The draw depends only on the seed, the profile and the block, so a host that
+# reboots or retries meets the same order and skips what it has already finished.
+function Get-SeededOrder([object[]]$Items, [string]$Label) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {$digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Label))}
+    finally {$sha.Dispose()}
+    $rng = [Random]::new([BitConverter]::ToInt32($digest, 0))
+    if (!$Items) {return @()}
+    $order = $Items.Clone()  # never reorder the caller's array
+    for ($i = $order.Count - 1; $i -gt 0; $i--) {
+        $j = $rng.Next($i + 1)
+        $order[$i], $order[$j] = $order[$j], $order[$i]
+    }
+    return $order
 }
 $mutex = [Threading.Mutex]::new($false, 'Global\TelemetryLabExperiment')
 try {$owned = $mutex.WaitOne(0)} catch [Threading.AbandonedMutexException] {$owned = $true}
@@ -157,6 +177,8 @@ try {
     $env:TELEMETRY_STUDY_PREFIX = $prefix
     $env:TELEMETRY_RESULTS_BUCKET = $Bucket
     $env:TELEMETRY_RESULTS_REGION = $Region
+    # The harness draws the order of the cases in each capture from the same seed.
+    if ($Seed -ge 0) {$env:TELEMETRY_STUDY_SEED = "$Seed"} else {Remove-Item Env:TELEMETRY_STUDY_SEED -ErrorAction SilentlyContinue}
     $tools = "$root/tools"
     $env:Path = "$tools/python;$initialPath"
     :campaign foreach ($profile in $manifest.profiles) {
@@ -178,8 +200,12 @@ try {
             $env:TELEMETRY_STUDY_FIRST = "$first"
             $env:TELEMETRY_STUDY_COUNT = "$count"
             $block = [int](($first - 1) / $manifest.block_size)
+            # Assigned as a statement: an `if` used as an expression unrolls a one-item list
+            # into its item, and indexing that string would yield a character.
+            $order = $null
+            if ($Seed -ge 0) {[object[]]$order = @(Get-SeededOrder $runs "$Seed/$name/$block")}
             for ($i = 0; $i -lt $runs.Count; $i++) {
-                $runtime = $runs[($i+$block+$RuntimeOffset) % $runs.Count]
+                $runtime = if ($order) {$order[$i]} else {$runs[($i+$block+$RuntimeOffset) % $runs.Count]}
                 $work = "$root/work/$name/$runtime"
                 $checkpoint = "$work/block-$first.json"
                 if (Test-Path $checkpoint) {
