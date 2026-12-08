@@ -7,9 +7,11 @@ $slots = @(foreach ($case in 'a','b','c','d','e','f','g','h','i','j','k','l') {f
 
 $env:TELEMETRY_STUDY_SEED = '12345'
 $first = @(Get-SeededOrder $slots 'standard/ucrt/1/1')
+$sorted = Keys $slots
 Assert ($first.Count -eq $slots.Count) 'The order must keep every slot'
-Assert ((Keys ($first | Sort-Object { $_.case_id },{ $_.mode })) -eq (Keys $slots)) 'The order must be a permutation of the slots'
-Assert ((Keys $first) -ne (Keys $slots)) 'The order must not be the sorted order'
+Assert ((Keys $slots) -eq $sorted) 'The input must not be reordered'
+Assert ((Keys ($first | Sort-Object { $_.case_id },{ $_.mode })) -eq $sorted) 'The order must be a permutation of the slots'
+Assert ((Keys $first) -ne $sorted) 'The order must not be the sorted order'
 Assert ((Keys $first) -eq (Keys @(Get-SeededOrder $slots 'standard/ucrt/1/1'))) 'The same seed and label must give the same order'
 Assert ((Keys $first) -ne (Keys @(Get-SeededOrder $slots 'standard/ucrt/2/1'))) 'Another repetition must give another order'
 Assert ((Keys $first) -ne (Keys @(Get-SeededOrder $slots 'standard/msvcrt/1/1'))) 'Another build must give another order'

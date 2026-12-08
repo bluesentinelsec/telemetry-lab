@@ -125,7 +125,8 @@ function Get-SeededOrder([object[]]$Items, [string]$Label) {
     try {$digest = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Label))}
     finally {$sha.Dispose()}
     $rng = [Random]::new([BitConverter]::ToInt32($digest, 0))
-    $order = @($Items)
+    if (!$Items) {return @()}
+    $order = $Items.Clone()  # never reorder the caller's array
     for ($i = $order.Count - 1; $i -gt 0; $i--) {
         $j = $rng.Next($i + 1)
         $order[$i], $order[$j] = $order[$j], $order[$i]
