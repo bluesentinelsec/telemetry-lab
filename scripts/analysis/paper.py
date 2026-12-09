@@ -17,7 +17,12 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, Image, Table, TableStyle,
                                 PageBreak, KeepTogether, ListFlowable, ListItem)
 R = Path(sys.argv[1]); PDF = sys.argv[2]
-RELEASE, CAMPAIGN, DATE = 'v0.8.0', '20261208T173458Z-v0-8-0', '8 December 2026'
+RELEASE, CAMPAIGN, DATE = 'v0.9.0', '20261209T040353Z-v0-9-0', '9 December 2026'
+
+
+def acc(x):
+    """An accuracy as a percentage; only a perfect score prints as 100%."""
+    return '100%' if x == 1 else f'{min(x * 100, 99.99):.2f}%'
 F = json.load(open(R / 'facts.json')); M = json.load(open(R / 'mechanisms.json'))
 fd = Path(matplotlib.get_data_path()) / 'fonts/ttf'
 for name, file in [('DV', 'DejaVuSans.ttf'), ('DV-B', 'DejaVuSans-Bold.ttf'), ('DV-I', 'DejaVuSans-Oblique.ttf'), ('DV-BI', 'DejaVuSans-BoldOblique.ttf'), ('DVM', 'DejaVuSansMono.ttf')]:
@@ -151,8 +156,8 @@ story.append(P('<b>Supported, strongly.</b> Across 200 repetitions on 100 indepe
  f'{LP["total_ratio"]}× (Linux) and {WP["floor_ratio"]}× at the Windows floor, with the differences larger between builds than within a build by orders of magnitude '
  f'(Kruskal–Wallis across builds, every behavior, p &lt; 1e-150; rank effect size ε² ≥ {LP["kruskal"]["epsilon2_min"]:.2f} on Linux). '
  f'Composition differs too: the syscall-category mix (Figure 3) and the loaded-DLL set are build-specific. A nearest-centroid classifier trained on the '
- f'event-name histogram of one set of hosts identified the build of a single unseen run on held-out hosts with {LP["fingerprint"]["histogram_accuracy"]*100:.0f}% accuracy on Linux '
- f'and {WP["fingerprint"]["histogram_accuracy"]*100:.0f}% on Windows — i.e. the runtime is recoverable from the telemetry of one run.', 'body'))
+ f'event-name histogram of one set of hosts identified the build of a single unseen run on held-out hosts with {acc(LP["fingerprint"]["histogram_accuracy"])} accuracy on Linux '
+ f'and {acc(WP["fingerprint"]["histogram_accuracy"])} on Windows — i.e. the runtime is recoverable from the telemetry of one run.', 'body'))
 story.append(P('<b>Hypothesis 2 — Runtime-induced telemetry differences can change detection outcomes in specific, unmodified, off-the-shelf detection rules.</b>', 'h2'))
 story.append(P('<b>Supported.</b> Holding the technique and the rule set constant and varying only the build flips published rules between alert and silence '
  '(Section 4.3, Figure 6). The effect is narrow and mechanism-specific rather than general — most rules are unaffected — which is exactly what the '
@@ -176,8 +181,10 @@ story.append(fig('f2_floor.png', 6.7, 'Figure 2. Startup + teardown telemetry (t
 story.append(P('4.3 Test whether runtime-induced telemetry differences change alert outcomes for selected, unmodified, off-the-shelf detection rules.', 'h2'))
 story.append(P(f'Yes, for specific rules. Of 89 Linux Falco rules, {LD["rules_uniform_all_fire"]} fired on every build in all 200 runs{stray_note}. Two depend on the build: the container '
  '<i>reverse-shell</i> rule and the <i>Java class download</i> rule each fired 200/200 for C, C++ and Rust and <b>0/200 for both Go builds</b> (Figure 6, top). '
- 'The Linux composite evidence keeps Falco\'s alerts but not a syscall trace of those runs, so this data set shows <i>that</i> the Go builds do not trigger '
- 'these two rules, not <i>why</i>; the mechanism is an open question for a follow-up measurement. On Windows, the Sigma <i>Potential CobaltStrike Process Patterns</i> '
+ 'Both misses follow from how Go\'s standard library performs the operation, read against each rule\'s condition. The reverse-shell rule matches a <i>dup</i> of a '
+ 'network socket onto standard input, output or error; Go\'s <i>os/exec</i>, given a network connection for a child\'s standard streams, relays the data through pipes, so no socket is '
+ 'duplicated. The class-download rule matches a <i>recvfrom</i> on the socket; Go\'s network reads use <i>read</i>. The Linux composite evidence keeps Falco\'s alerts '
+ 'but not a syscall trace of those runs, so this explanation rests on the rule text and the programs\' source, not on a trace from this data set. On Windows, the Sigma <i>Potential CobaltStrike Process Patterns</i> '
  f'rule alerted on {cobalt_other} runs of each C, C++ and Go build but <b>0/{N} for both Rust builds</b>. '
  'Here the mechanism is visible in the Sysmon process-creation records of the same runs (Table 2): every program asks for the same command, but the Rust builds\' '
  'standard library writes the shell path in quotation marks, and those are the only builds the rule does not match.', 'body'))
@@ -226,8 +233,8 @@ story.append(bullets([
 ]))
 story.append(P('6.3 Threat intelligence', 'h2'))
 story.append(bullets([
- f'The runtime is recoverable from telemetry: a single run\'s event-name histogram identifies the build at {LP["fingerprint"]["histogram_accuracy"]*100:.0f}% (Linux) / '
- f'{WP["fingerprint"]["histogram_accuracy"]*100:.0f}% (Windows) accuracy. Toolchain is a usable attribution and clustering feature, independent of payload content.',
+ f'The runtime is recoverable from telemetry: a single run\'s event-name histogram identifies the build at {acc(LP["fingerprint"]["histogram_accuracy"])} (Linux) / '
+ f'{acc(WP["fingerprint"]["histogram_accuracy"])} (Windows) accuracy. Toolchain is a usable attribution and clustering feature, independent of payload content.',
  'The loaded-DLL set and syscall-category mix are stable per runtime, so telemetry can corroborate or contradict a claimed implementation language even when the '
  'binary is unavailable — useful for tracking a toolkit\'s migration across languages (the cross-language malware trend this lab was built to study).',
  'Because the signature is in the runtime scaffolding rather than the malicious logic, it survives recompilation of the payload.',
