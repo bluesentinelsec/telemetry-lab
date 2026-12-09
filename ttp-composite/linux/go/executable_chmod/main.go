@@ -1,5 +1,18 @@
-// Target rule: Container Drift Detected (chmod)
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: executable_chmod
+//
+// Rule under test
+//   Name:     Container Drift Detected (chmod)
+//   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//   Fires on: A chmod inside a container that adds an execute bit (owner,
+//             group, or other) to a file and succeeds.
+//
+// Behavior
+//   1. Change the mode of /tmp/lab/executable-mode to 0700, adding the
+//      owner-execute bit.
+//
+// Remarks
+//   Relies on the fixture file prepared by the harness.
+
 package main
 
 import (

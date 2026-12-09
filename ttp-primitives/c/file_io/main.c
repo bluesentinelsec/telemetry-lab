@@ -1,10 +1,23 @@
-/* file_io primitive: write a temporary file and read it back.
+/*
+ * TTP primitive: file_io
  *
- * Self-contained and deterministic: it creates its own temp file, so it needs
- * no arguments and no ambient state. tmpfile() is C-standard and portable across
- * Linux and Windows. The file work exercises the file-I/O telemetry family
- * (open/write/read/close) and links the C runtime naturally, so no substrate
- * anchor is required. Always exits 0 on success. */
+ *   Write a temporary file and read it back, exercising the file-I/O telemetry
+ *   family.
+ *
+ * Behavior
+ *   1. Create a file in the system temporary directory.
+ *   2. Write the 14 bytes "telemetry-lab\n" to it.
+ *   3. Read the contents back.
+ *   4. Delete the file.
+ *
+ * Remarks
+ *   The primitive creates its own file, so it takes no arguments and depends
+ *   on no existing state. Uses tmpfile(), so the file name is chosen by the C
+ *   library and the library, not the program, deletes the file. Reads back
+ *   through the same open stream after rewind (one fread of up to 32 bytes)
+ *   instead of closing and reopening the file.
+ */
+
 #include <stdio.h>
 
 int main(void) {

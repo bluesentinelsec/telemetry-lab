@@ -1,5 +1,20 @@
-// Target rule: Search Private Keys or Passwords
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: search_private_keys
+ *
+ * Rule under test
+ *   Name:     Search Private Keys or Passwords
+ *   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+ *   Fires on: A grep process is launched with an argument containing a
+ *             private-key or password marker such as BEGIN PRIVATE.
+ *
+ * Behavior
+ *   1. Execute /usr/bin/grep with arguments "BEGIN PRIVATE" and
+ *      /tmp/lab/key-search.
+ *
+ * Remarks
+ *   /tmp/lab/key-search is a synthetic text fixture staged by the harness.
+ */
+
 #include "../internal/common.hpp"
 #include "../internal/launch_fixture.h"
 

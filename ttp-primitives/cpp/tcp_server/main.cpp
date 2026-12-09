@@ -1,15 +1,30 @@
-// tcp_server primitive: accept a TCP connection and receive data.
-//
-// The measured behaviour is the server path: socket -> bind -> listen -> accept
-// -> recv -> send. A loopback client on 127.0.0.1 and an ephemeral port drives
-// the connection so the primitive is self-contained and offline. The exchange
-// is single-threaded: the client connects into the listen backlog, then the
-// server accepts, receives the request, and sends a reply. The client is
-// scaffolding; tcp_client is the primitive that emphasises it.
-//
-// Sockets are raw platform API (BSD sockets on POSIX, Winsock on Windows) and
-// touch no C++ stdlib type, so the namespace-scope std::string below anchors
-// libstdc++/libc++ into the binary; see empty/main.cpp for the full rationale.
+/*
+ * TTP primitive: tcp_server
+ *
+ *   Accept a TCP connection, receive data, and reply, exercising the server
+ *   side of the network-connection telemetry family.
+ *
+ * Behavior
+ *   1. Bind a TCP listener to 127.0.0.1 on an ephemeral port (port 0).
+ *   2. Connect a client socket to that port and accept the connection in the
+ *      same process.
+ *   3. Send the 14 bytes "telemetry-lab\n" from the client socket and receive
+ *      them on the accepted socket.
+ *   4. Send the same 14 bytes back from the accepted socket as an echo reply.
+ *   5. Exit 0 if the accepted socket receives all 14 bytes, nonzero otherwise.
+ *
+ * Remarks
+ *   The program plays both client and server on loopback and creates no thread
+ *   of its own: the connect completes through the kernel listen backlog before
+ *   accept is called. The client is scaffolding for the server path;
+ *   tcp_client is the primitive that emphasizes the client path. The client
+ *   socket is closed without reading the echo reply, and the result of the
+ *   echo send is not checked. The code calls only raw platform APIs and uses
+ *   no C++ standard-library type, so a namespace-scope std::string
+ *   (stdlib_anchor) forces libstdc++ or libc++ to be linked;
+ *   cpp/empty/main.cpp gives the full rationale.
+ */
+
 #include <cstring>
 #include <string>
 #ifdef _WIN32

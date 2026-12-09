@@ -1,24 +1,26 @@
+// TTP primitive: thread_create
+//
+//   Create one worker and wait for it to finish, exercising the
+//   thread-lifecycle telemetry path.
+//
+// Behavior
+//   1. Start one worker that does nothing (an operating-system thread in C,
+//      C++ and Rust; a goroutine in Go).
+//   2. Wait for the worker to finish.
+//   3. Exit 0.
+//
+// Remarks
+//   A goroutine is not a one-to-one equivalent of an operating-system thread:
+//   the Go runtime multiplexes goroutines onto its own pool of threads, so
+//   starting the worker does not necessarily create a new thread, and the
+//   thread-creation telemetry can differ from the other three languages. The
+//   worker is started with a go statement and awaited with sync.WaitGroup.
+//   anchor_cgo.go imports cgo so that the CGO_ENABLED=1 build links the
+//   platform C runtime.
+
 //go:build linux || windows
 
 package main
-
-// thread_create primitive: start one worker goroutine and wait for it.
-//
-// The C reference creates one pthread and joins it, exercising the kernel's
-// clone/thread telemetry path (a new task sharing the address space, as opposed
-// to spawn's separate process). The worker does nothing; the point is the
-// create/join lifecycle, not the work.
-//
-// DOCUMENTED NUANCE (Go equivalent): a goroutine is NOT a 1:1 analogue of a
-// pthread. The Go runtime multiplexes many goroutines onto a small pool of OS
-// threads (the M:N scheduler), so starting one goroutine may issue no clone at
-// all -- the runtime often already has an idle OS thread to run it on, and it
-// may reuse a thread rather than clone a fresh one. This is the honest Go
-// equivalent of "create one worker and join it": it exercises the goroutine
-// create/wait lifecycle, but the observable clone telemetry can differ from the
-// pthread case. The cgo/static substrate split lives in anchor_cgo.go.
-//
-// Built on both Linux and Windows.
 
 import (
 	"sync"

@@ -1,8 +1,21 @@
-// Target rule: Linux Kernel Module Injection Detected
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+//! TTP composite: kernel_module_load
+//!
+//! Rule under test
+//!   Name:     Linux Kernel Module Injection Detected
+//!   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+//!   Fires on: A kernel module load (init_module/finit_module) by a process
+//!             inside a container whose effective capabilities include
+//!             CAP_SYS_MODULE.
+//!
+//! Behavior
+//!   1. Read /opt/lab-kmod/ts_kmp.ko into memory.
+//!   2. Call init_module to load it into the running kernel.
+//!   3. Check that /sys/module/ts_kmp exists.
+//!
+//! Remarks
+//!   Relies on CAP_SYS_MODULE and the harness-supplied in-tree ts_kmp module at
+//!   /opt/lab-kmod/ts_kmp.ko; the harness unloads the module after capture.
 
-// The libc crate has no binding; glibc and musl export the init_module wrapper but
-// declare it in no header, so it is declared here as the C version does.
 extern "C" {
     fn init_module(
         image: *mut libc::c_void,

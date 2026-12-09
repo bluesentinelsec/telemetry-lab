@@ -1,15 +1,21 @@
-/* process_exec primitive: replace the current process image with a no-op.
+/*
+ * TTP primitive: process_exec
  *
- * Distinct from `spawn` (which forks a child and reaps it): exec-family calls
- * REPLACE the calling image in place, so no new pid is created and control never
- * returns on success. This exercises the execve telemetry path without the
- * fork/clone that spawn emits -- a different process-lifecycle signal.
+ *   Replace the current process image with a no-op program, exercising the
+ *   execve telemetry path without process creation.
  *
- * execlp searches PATH for `true`, whose only job is to exit 0; since exec
- * replaces this image, that exit status becomes the primitive's. execlp returns
- * only if the exec itself failed, in which case we exit non-zero.
+ * Behavior
+ *   1. Locate the program true through the PATH environment variable.
+ *   2. Replace the current process image with it by execve, passing the single
+ *      argument "true"; no new process is created.
+ *   3. Exit with the status of true (0), or exit 1 if the exec fails.
  *
- * Linux-only: Windows has no true exec-replace semantic (see issue #44). */
+ * Remarks
+ *   Linux only: Windows has no operation that replaces a process image in
+ *   place, so the primitive is not built there. Uses execlp, so the C library
+ *   performs the PATH search.
+ */
+
 #include <unistd.h>
 
 int main(void) {

@@ -1,20 +1,23 @@
+// TTP primitive: pipe_ipc
+//
+//   Pass a message through an anonymous pipe, exercising the pipe, read, and
+//   write telemetry family.
+//
+// Behavior
+//   1. Create an anonymous pipe.
+//   2. Write the 14 bytes "telemetry-lab\n" to the write end.
+//   3. Read 14 bytes back from the read end in the same process.
+//   4. Exit 0 if the bytes read equal the bytes written, nonzero otherwise.
+//
+// Remarks
+//   Both ends of the pipe stay in the one process; no child process and no
+//   thread is created. Uses os.Pipe. Go creates and uses the pipe through
+//   direct system calls without the C runtime, so anchor_cgo.go imports cgo to
+//   make the CGO_ENABLED=1 build link the platform C runtime.
+
 //go:build linux || windows
 
 package main
-
-// pipe_ipc primitive: pass a message through an anonymous pipe.
-//
-// Inter-process communication via an anonymous pipe: create the pipe, write a
-// fixed message to the write end, read it back from the read end, verify it
-// round-tripped. Exercises the pipe/read/write telemetry family. This is the
-// same pipe machinery a runtime's os/exec relay uses, so it is a natural
-// substrate discriminator (the Go reverse-shell mover keys on exactly this).
-// os.Pipe is the direct pipe(2) wrapper; the cgo/static split lives in
-// anchor_cgo.go. (Go's os.Pipe has none of the std::io::pipe concerns; it is a
-// plain pipe pair.)
-//
-// Self-contained and deterministic (its own pipe, fixed payload). pipe() is
-// POSIX; Windows uses CreatePipe/_pipe (issue #44).
 
 import (
 	"bytes"

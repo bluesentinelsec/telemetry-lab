@@ -1,5 +1,16 @@
-// Target rule: Schedule Cron Jobs
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: cron_write
+ *
+ * Rule under test
+ *   Name:     Schedule Cron Jobs
+ *   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+ *   Fires on: A file whose path starts with /etc/cron opened for writing, or a
+ *             process named crontab being spawned.
+ *
+ * Behavior
+ *   1. Create and write the fixture payload to /etc/cron.d/lab_fixture.
+ */
+
 #include "../internal/file_io.h"
 
 int main(int argc, char **argv) {

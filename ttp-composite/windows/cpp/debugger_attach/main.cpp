@@ -1,5 +1,28 @@
-// Remote Thread Creation In Uncommon Target Image (43e75355-271c-2069-4eca-cc2e117f8510)
-// Observe the initial debugger breakpoint in the fixed mock print worker.
+/*
+ * TTP composite: debugger_attach
+ *
+ * Rule under test
+ *   Name:     Remote Thread Creation In Uncommon Target Image
+ *   Rule ID:  43e75355-271c-2069-4eca-cc2e117f8510
+ *   Ruleset:  Sigma, Hayabusa 4.1.0 rules (commit fffbdd17)
+ *   Fires on: Sysmon Event 8 (create remote thread) where TargetImage ends
+ *             with \spoolsv.exe (among other listed images) and the source
+ *             image is not one of the filtered legitimate processes.
+ *
+ * Behavior
+ *   1. Start C:\lab\fixtures\print-worker-mock\spoolsv.exe with command line
+ *      spoolsv.exe --worker-session and wait for it to drop a ready marker.
+ *   2. Attach to the worker as a debugger with DebugActiveProcess and continue
+ *      debug events until the worker's initial breakpoint exception is
+ *      observed, then detach.
+ *   3. Write a finish marker and wait for the worker to exit.
+ *
+ * Remarks
+ *   The remote thread into spoolsv.exe is the break-in thread Windows injects
+ *   when a debugger attaches, not a thread the program creates explicitly. The
+ *   mock print worker is a lab fixture at a fixed path.
+ */
+
 #include "../../common/debugger_attach.h"
 #include <chrono>
 #include <filesystem>

@@ -1,5 +1,19 @@
-// Target rule: Polkit Local Privilege Escalation Vulnerability (CVE-2021-4034)
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: pkexec_empty_argv
+//
+// Rule under test
+//   Name:     Polkit Local Privilege Escalation Vulnerability (CVE-2021-4034)
+//   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//   Fires on: Execution of pkexec with an empty argument vector by a user
+//             whose login uid is not 0.
+//
+// Behavior
+//   1. Execute /usr/bin/pkexec with an empty argument vector (argc 0),
+//      dropping to uid and gid 2000.
+//
+// Remarks
+//   Runs as the unprivileged labfixture uid/gid 2000; the installed pkexec is
+//   patched against CVE-2021-4034 and exits nonzero.
+
 package main
 
 import (

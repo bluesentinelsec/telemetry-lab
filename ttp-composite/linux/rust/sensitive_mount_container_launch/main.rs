@@ -1,5 +1,22 @@
-// Target rule: Launch Sensitive Mount Container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+//! TTP composite: sensitive_mount_container_launch
+//!
+//! Rule under test
+//!   Name:     Launch Sensitive Mount Container
+//!   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//!   Fires on: The first process of a container starts in a container that has
+//!             a mount from a sensitive host path (such as the Docker socket).
+//!
+//! Behavior
+//!   1. Over the Docker Engine API on the mounted /var/run/docker.sock, create
+//!      a container from image telemetry-lab/deploy-child:fixture running
+//!      /bin/sh -c "sleep 1; exec /bin/true" with network mode none and a
+//!      read-only bind mount of /var/run/docker.sock.
+//!   2. Start the container, wait for it to exit, and delete it.
+//!
+//! Remarks
+//!   Relies on the Docker socket mounted into the container and the prebuilt
+//!   telemetry-lab/deploy-child:fixture image staged by the harness.
+
 fn main() {
     if !coverage_suite::begin("sensitive_mount_container_launch") {
         return;

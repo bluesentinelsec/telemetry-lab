@@ -1,5 +1,19 @@
-//! file_io primitive: write a temporary file and read it back. Self-contained
-//! (creates its own temp file). Exercises the file-I/O telemetry family.
+//! TTP primitive: file_io
+//!
+//!   Write a temporary file and read it back, exercising the file-I/O telemetry
+//!   family.
+//!
+//! Behavior
+//!   1. Create a file in the system temporary directory.
+//!   2. Write the 14 bytes "telemetry-lab\n" to it.
+//!   3. Read the contents back.
+//!   4. Delete the file.
+//!
+//! Remarks
+//!   The primitive creates its own file, so it takes no arguments and depends
+//!   on no existing state. Uses the fixed name ttp_file_io.dat under
+//!   std::env::temp_dir(), with std::fs::write, std::fs::read and
+//!   std::fs::remove_file.
 
 use std::env;
 use std::fs;

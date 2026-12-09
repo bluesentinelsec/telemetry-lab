@@ -1,5 +1,17 @@
-// Target rule: Container Drift Detected (open+create)
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: executable_create
+ *
+ * Rule under test
+ *   Name:     Container Drift Detected (open+create)
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: A file created inside a container (open/openat/creat with
+ *             O_CREAT) with execute permission, detected as an open-for-exec
+ *             create, succeeding.
+ *
+ * Behavior
+ *   1. Create /tmp/lab/executable-new with open(O_CREAT|O_EXCL) and mode 0700.
+ */
+
 #include "../internal/common.h"
 #include "../internal/utility.h"
 int main(int argc,char **argv) {

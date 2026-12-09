@@ -1,16 +1,19 @@
-//! process_exec primitive: replace the current process image with a no-op.
+//! TTP primitive: process_exec
 //!
-//! Distinct from `spawn` (which forks a child and reaps it): exec-family calls
-//! REPLACE the calling image in place, so no new pid is created and control
-//! never returns on success. This exercises the execve telemetry path without
-//! the fork/clone that spawn emits -- a different process-lifecycle signal.
+//!   Replace the current process image with a no-op program, exercising the
+//!   execve telemetry path without process creation.
 //!
-//! `CommandExt::exec` searches PATH for `true`, whose only job is to exit 0;
-//! since exec replaces this image, that exit status becomes the primitive's.
-//! `exec` returns only if the exec itself failed, in which case we exit 1.
+//! Behavior
+//!   1. Locate the program true through the PATH environment variable.
+//!   2. Replace the current process image with it by execve, passing the single
+//!      argument "true"; no new process is created.
+//!   3. Exit with the status of true (0), or exit 1 if the exec fails.
 //!
-//! Linux-only: Windows has no exec-replace semantic (see issue #44), so this
-//! crate is excluded from Windows builds (`--exclude process_exec`).
+//! Remarks
+//!   Linux only: Windows has no operation that replaces a process image in
+//!   place, so the primitive is not built there. Uses
+//!   std::os::unix::process::CommandExt::exec on Command::new("true"), which
+//!   searches PATH.
 
 use std::os::unix::process::CommandExt;
 use std::process::Command;

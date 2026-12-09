@@ -1,5 +1,16 @@
-// Target rule: Kubernetes Client Tool Launched in Container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: k8s_client
+ *
+ * Rule under test
+ *   Name:     Kubernetes Client Tool Launched in Container
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: Execution of a process named docker, kubectl or crictl inside a
+ *             container.
+ *
+ * Behavior
+ *   1. Execute /usr/bin/docker --version.
+ */
+
 #include "../internal/common.hpp"
 #include "../internal/utility.h"
 int main(int argc, char **argv) {

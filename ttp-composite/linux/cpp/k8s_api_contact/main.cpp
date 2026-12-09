@@ -1,5 +1,26 @@
-// Target rule: Contact K8S API Server From Container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: k8s_api_contact
+ *
+ * Rule under test
+ *   Name:     Contact K8S API Server From Container
+ *   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+ *   Fires on: A process inside a container connecting over TCP or UDP to the
+ *             Kubernetes API server (the peer resolving to
+ *             kubernetes.default.svc.cluster.local), when it is not an allowed
+ *             Kubernetes container.
+ *
+ * Behavior
+ *   1. Read KUBERNETES_SERVICE_HOST and KUBERNETES_SERVICE_PORT from the
+ *      environment (198.18.0.6 and 443).
+ *   2. Open a TCP connection to that address and port and receive the fixture
+ *      payload.
+ *
+ * Remarks
+ *   The lab maps 198.18.0.6 to the cluster name
+ *   kubernetes.default.svc.cluster.local on the detector host so the rule's
+ *   API-server macro matches.
+ */
+
 #include "../internal/network.hpp"
 
 int main(int argc, char **argv) {

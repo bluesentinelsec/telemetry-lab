@@ -1,5 +1,19 @@
-// Target rule: DB program spawned process
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: db_server_child
+//
+// Rule under test
+//   Name:     DB program spawned process
+//   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+//   Fires on: A process spawned whose parent process is a database-server
+//             binary (mysqld, postgres, or sqlplus) and which is not itself
+//             one of those binaries.
+//
+// Behavior
+//   1. Execute /opt/coverage/helper as a child process and read its output.
+//
+// Remarks
+//   The program runs as a copy named mysqld staged by the harness, so the
+//   child's parent process name matches the database-server list.
+
 package main
 
 import (

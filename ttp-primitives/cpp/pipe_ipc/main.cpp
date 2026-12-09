@@ -1,16 +1,23 @@
-// pipe_ipc primitive: pass a message through an anonymous pipe.
-//
-// Inter-process communication via an anonymous pipe: create the pipe, write a
-// fixed message to the write end, read it back from the read end, verify it
-// round-tripped. Exercises the pipe/read/write telemetry family. pipe() is the
-// POSIX mechanism; CreatePipe is the Windows equivalent. This is the same pipe
-// machinery a runtime's os/exec relay uses, so it is a natural substrate
-// discriminator (the Go reverse-shell mover keys on exactly this).
-//
-// Self-contained and deterministic (its own pipe, fixed payload). The pipe API
-// is raw platform code touching no C++ stdlib type, so the namespace-scope
-// std::string below anchors libstdc++/libc++ into the binary; see
-// empty/main.cpp for the full rationale.
+/*
+ * TTP primitive: pipe_ipc
+ *
+ *   Pass a message through an anonymous pipe, exercising the pipe, read, and
+ *   write telemetry family.
+ *
+ * Behavior
+ *   1. Create an anonymous pipe.
+ *   2. Write the 14 bytes "telemetry-lab\n" to the write end.
+ *   3. Read 14 bytes back from the read end in the same process.
+ *   4. Exit 0 if the bytes read equal the bytes written, nonzero otherwise.
+ *
+ * Remarks
+ *   Both ends of the pipe stay in the one process; no child process and no
+ *   thread is created. Uses the same platform calls as the C implementation.
+ *   The code calls only raw platform APIs and uses no C++ standard-library
+ *   type, so a namespace-scope std::string (stdlib_anchor) forces libstdc++ or
+ *   libc++ to be linked; cpp/empty/main.cpp gives the full rationale.
+ */
+
 #include <cstring>
 #include <string>
 #ifdef _WIN32

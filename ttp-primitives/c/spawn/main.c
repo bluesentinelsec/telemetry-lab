@@ -1,11 +1,22 @@
-/* spawn primitive: create a child process and wait for it.
+/*
+ * TTP primitive: spawn
  *
- * Process creation is the most ubiquitous adversary primitive and exercises the
- * process-lifecycle telemetry family (and the monitor's process-tree following).
- * system() is the portable way to spawn a child in C; the invoked no-op command
- * differs per OS but the behaviour -- create and reap a child process -- is
- * equivalent. Links the C runtime naturally, so no substrate anchor is needed.
- * Exits 0 on success. */
+ *   Create one child process and wait for it to exit, exercising the
+ *   process-lifecycle telemetry family.
+ *
+ * Behavior
+ *   1. Start a child process that runs a no-op command (true on Linux, cmd /c
+ *      exit on Windows).
+ *   2. Wait for the child to exit.
+ *   3. Exit 0 if the child exits with status 0, nonzero otherwise.
+ *
+ * Remarks
+ *   Uses system(), which runs the command line through the command interpreter
+ *   (sh -c on Linux, cmd.exe /c on Windows), so the direct child is the
+ *   interpreter. The command lines are "true" on Linux and "cmd /c exit 0" on
+ *   Windows.
+ */
+
 #include <stdlib.h>
 
 int main(void) {

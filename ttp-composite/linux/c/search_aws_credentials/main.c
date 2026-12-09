@@ -1,5 +1,21 @@
-// Target rule: Find AWS Credentials
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: search_aws_credentials
+ *
+ * Rule under test
+ *   Name:     Find AWS Credentials
+ *   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+ *   Fires on: A grep process is launched with an argument containing an AWS
+ *             credential token such as aws_access_key_id.
+ *
+ * Behavior
+ *   1. Execute /usr/bin/grep with arguments aws_access_key_id and
+ *      /tmp/lab/aws-search.
+ *
+ * Remarks
+ *   /tmp/lab/aws-search is a synthetic credential fixture staged by the
+ *   harness.
+ */
+
 #include "../internal/common.h"
 #include "../internal/launch_fixture.h"
 

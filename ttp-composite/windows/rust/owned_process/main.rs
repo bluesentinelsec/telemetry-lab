@@ -1,4 +1,23 @@
-// Uncommon Process Access Rights For Target Image (0d9cc92d-3ed8-beeb-dea9-8447f14fc31e)
+//! TTP composite: owned_process
+//!
+//! Rule under test
+//!   Name:     Uncommon Process Access Rights For Target Image
+//!   Rule ID:  0d9cc92d-3ed8-beeb-dea9-8447f14fc31e
+//!   Ruleset:  Sigma, Hayabusa 4.1.0 rules (commit fffbdd17)
+//!   Fires on: Sysmon Event 10 (process access) where TargetImage ends in
+//!             \calc.exe, \calculator.exe, \mspaint.exe, \notepad.exe,
+//!             \ping.exe, \wordpad.exe or \write.exe and GrantedAccess is
+//!             0x1FFFFF (PROCESS_ALL_ACCESS).
+//!
+//! Behavior
+//!   1. Start C:\lab\fixtures\command-actors\calc.exe.
+//!   2. Open a handle to that child with PROCESS_ALL_ACCESS (0x1FFFFF) and read
+//!      its PID back through the handle.
+//!   3. Wait for the child to exit.
+//!
+//! Remarks
+//!   calc.exe here is a lab-provisioned fixture, not the Windows calculator.
+
 use std::{
     env, io,
     process::{self, Command},

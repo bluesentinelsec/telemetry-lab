@@ -1,15 +1,20 @@
-// thread_create primitive: create one worker thread and join it.
-//
-// Thread creation exercises the kernel's clone/thread telemetry path (a new
-// task sharing the address space, as opposed to spawn's separate process). The
-// worker does nothing; the point is the create/join lifecycle, not the work.
-//
-// std::thread is the C++ standard-library thread facility, so this primitive
-// links libstdc++/libc++ naturally -- no explicit substrate anchor is needed
-// (unlike the compute-only `empty`). On Linux std::thread is implemented over
-// pthreads in libc, so the substrate (glibc vs musl) still varies underneath.
-//
-// Built on both Linux and Windows.
+/*
+ * TTP primitive: thread_create
+ *
+ *   Create one worker and wait for it to finish, exercising the
+ *   thread-lifecycle telemetry path.
+ *
+ * Behavior
+ *   1. Start one worker that does nothing (an operating-system thread in C,
+ *      C++ and Rust; a goroutine in Go).
+ *   2. Wait for the worker to finish.
+ *   3. Exit 0.
+ *
+ * Remarks
+ *   Uses std::thread, a C++ standard-library facility, so libstdc++ or libc++
+ *   is linked naturally and no explicit anchor is needed.
+ */
+
 #include <thread>
 
 int main() {

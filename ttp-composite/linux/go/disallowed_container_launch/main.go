@@ -1,5 +1,23 @@
-// Target rule: Launch Disallowed Container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: disallowed_container_launch
+//
+// Rule under test
+//   Name:     Launch Disallowed Container
+//   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//   Fires on: A container starting whose image is not in the configured list
+//             of allowed containers.
+//
+// Behavior
+//   1. Connect to the Docker Engine API socket at /var/run/docker.sock.
+//   2. Create and start a container from image
+//      telemetry-lab/unapproved:fixture with network mode none, running
+//      /bin/sh -c 'sleep 1; exec /bin/true'.
+//   3. Wait for the container to exit and delete it.
+//
+// Remarks
+//   The image is outside the site allow-list in lab-configuration.yaml;
+//   requires the Docker Engine socket mounted at /var/run/docker.sock and the
+//   fixture image prepared by the harness.
+
 package main
 
 import (

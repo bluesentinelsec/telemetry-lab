@@ -1,5 +1,16 @@
-// Target rule: Remove Bulk Data from Disk
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: bulk_clear
+ *
+ * Rule under test
+ *   Name:     Remove Bulk Data from Disk
+ *   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+ *   Fires on: A process named shred, mkfs, or mke2fs being spawned.
+ *
+ * Behavior
+ *   1. Execute /usr/bin/shred with -n 0 -z -s 64 against
+ *      /tmp/lab/shred-target, overwriting the 64-byte file with zeros.
+ */
+
 #include "../internal/common.h"
 #include "../internal/utility.h"
 int main(int argc, char **argv) {

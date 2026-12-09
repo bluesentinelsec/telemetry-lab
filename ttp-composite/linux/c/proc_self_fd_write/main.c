@@ -1,5 +1,21 @@
-// Target rule: Modify Container Entrypoint
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: proc_self_fd_write
+ *
+ * Rule under test
+ *   Name:     Modify Container Entrypoint
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: Opening /proc/self/exe or a /proc/self/fd/ path for writing by a
+ *             process inside a container.
+ *
+ * Behavior
+ *   1. Create /tmp/lab/entrypoint-fixture.
+ *   2. Reopen it for writing through /proc/self/fd/<n> and write the fixture
+ *      payload.
+ *
+ * Remarks
+ *   Only a fixture file is modified, not a real container entrypoint.
+ */
+
 #include "../internal/common.h"
 
 int main(int argc, char **argv) {

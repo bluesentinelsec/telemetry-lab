@@ -1,3 +1,21 @@
+/*
+ * TTP primitive: empty
+ *
+ *   Do nothing and exit, exercising only the telemetry produced by process and
+ *   language-runtime startup and teardown.
+ *
+ * Behavior
+ *   1. Return from main immediately with exit status 0.
+ *
+ * Remarks
+ *   A bare main does not import the C++ standard library on Windows, so
+ *   libstdc++ and libc++ builds would be indistinguishable; a namespace-scope
+ *   std::string (stdlib_anchor) forces the library to be linked because its
+ *   constructor and destructor run at startup and teardown and cannot be
+ *   elided. The anchor is a deliberate deviation from the minimal-primitive
+ *   principle; main itself stays empty.
+ */
+
 #include <string>
 
 // DESIGN CONCESSION (C++ standard-library axis).

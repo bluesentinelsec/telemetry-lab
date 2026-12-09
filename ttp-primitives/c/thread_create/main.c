@@ -1,10 +1,20 @@
-/* thread_create primitive: create one worker thread and join it.
+/*
+ * TTP primitive: thread_create
  *
- * Thread creation exercises the kernel's thread-lifecycle telemetry path (a new
- * task sharing the address space, as opposed to spawn's separate process). The
- * worker does nothing; the point is the create/join lifecycle, not the work.
- * pthread on POSIX and CreateThread on Windows are the native thread primitives;
- * both link the platform runtime naturally, so the substrate is what varies. */
+ *   Create one worker and wait for it to finish, exercising the
+ *   thread-lifecycle telemetry path.
+ *
+ * Behavior
+ *   1. Start one worker that does nothing (an operating-system thread in C,
+ *      C++ and Rust; a goroutine in Go).
+ *   2. Wait for the worker to finish.
+ *   3. Exit 0.
+ *
+ * Remarks
+ *   Uses pthread_create and pthread_join on Linux, and CreateThread and
+ *   WaitForSingleObject on Windows.
+ */
+
 #ifdef _WIN32
 #include <windows.h>
 

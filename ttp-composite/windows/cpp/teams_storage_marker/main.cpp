@@ -1,4 +1,29 @@
-// Potentially Suspicious Command Targeting Teams Sensitive Files (667777ac-31ae-30d8-67a9-d89195393282)
+/*
+ * TTP composite: teams_storage_marker
+ *
+ * Rule under test
+ *   Name:     Potentially Suspicious Command Targeting Teams Sensitive Files
+ *   Rule ID:  667777ac-31ae-30d8-67a9-d89195393282
+ *   Ruleset:  Sigma, Hayabusa 4.1.0 rules (commit fffbdd17)
+ *   Fires on: Sysmon Event 1 where the command line contains
+ *             \Microsoft\Teams\Local Storage\leveldb (or
+ *             \Microsoft\Teams\Cookies), excluding the legitimate
+ *             \Microsoft\Teams\current\Teams.exe image.
+ *
+ * Behavior
+ *   1. Start a child process using the program's own image with the
+ *      command-line arguments --read-marker "fixture\Microsoft\Teams\Local
+ *      Storage\leveldb\telemetry-marker.txt".
+ *   2. The child reads telemetry-marker.txt under that Teams storage path and
+ *      writes its 32-byte contents to stdout.
+ *
+ * Remarks
+ *   The harness creates the marker file under a test-owned
+ *   fixture\Microsoft\Teams\Local Storage\leveldb directory in the working
+ *   directory; only the child process receives the Teams path, and the rule
+ *   matches that child's command line.
+ */
+
 #include "../../common/teams_marker_child.h"
 #include <array>
 #include <filesystem>

@@ -1,5 +1,24 @@
-// Target rule: Exfiltrating Artifacts via Kubernetes Control Plane
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: entrypoint_tar_read
+ *
+ * Rule under test
+ *   Name:     Exfiltrating Artifacts via Kubernetes Control Plane
+ *   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+ *   Fires on: A process named tar reading files inside a container when it is
+ *             the container's entry-point process and has no controlling
+ *             terminal (the shape of kubectl cp).
+ *
+ * Behavior
+ *   1. Replace the process image with /usr/bin/tar running tar -cf
+ *      /tmp/lab/exfil.tar -C /tmp/lab transfer, reading every file under
+ *      /tmp/lab/transfer.
+ *
+ * Remarks
+ *   The harness runs this program as the container's entry-point process with
+ *   no controlling terminal; it execs tar in place so tar inherits that
+ *   context, which the rule requires.
+ */
+
 #include "../internal/common.h"
 
 int main(int argc, char **argv) {

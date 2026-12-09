@@ -1,5 +1,17 @@
-// Target rule: Read environment variable from /proc files
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: proc_environ
+ *
+ * Rule under test
+ *   Name:     Read environment variable from /proc files
+ *   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+ *   Fires on: Opening a /proc/<pid>/environ file for reading by a process
+ *             inside a container.
+ *
+ * Behavior
+ *   1. Open /proc/self/environ and read it, confirming it contains
+ *      TELEMETRY_LAB_FIXTURE=1.
+ */
+
 #include "../internal/common.h"
 
 int main(int argc, char **argv) {

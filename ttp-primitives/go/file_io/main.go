@@ -1,10 +1,24 @@
-package main
+// TTP primitive: file_io
+//
+//   Write a temporary file and read it back, exercising the file-I/O telemetry
+//   family.
+//
+// Behavior
+//   1. Create a file in the system temporary directory.
+//   2. Write the 14 bytes "telemetry-lab\n" to it.
+//   3. Read the contents back.
+//   4. Delete the file.
+//
+// Remarks
+//   The primitive creates its own file, so it takes no arguments and depends
+//   on no existing state. Uses os.CreateTemp with the pattern
+//   ttp_file_io_*.dat, so the name carries a random component; closes the
+//   file, reopens it with os.ReadFile, and deletes it with os.Remove. Go
+//   performs file I/O through direct system calls without the C runtime, so
+//   anchor_cgo.go imports cgo to make the CGO_ENABLED=1 build link the
+//   platform C runtime.
 
-// file_io primitive: write a temporary file and read it back. Self-contained
-// (creates its own temp file). Exercises the file-I/O telemetry family.
-// The cgo-linkage concession that makes this a valid discriminator for the CGO
-// on/off substrate axis lives in anchor_cgo.go (compiled only when cgo is on):
-// Go file I/O uses direct syscalls, not cgo, so the axis needs the anchor.
+package main
 
 import "os"
 

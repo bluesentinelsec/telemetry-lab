@@ -1,5 +1,22 @@
-// Target rule: Privileged Container Device Access
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: block_device_read
+ *
+ * Rule under test
+ *   Name:     Privileged Container Device Access
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: A process inside a container opening a raw block device for
+ *             reading or writing (a path starting with /dev/sd, /dev/nvme,
+ *             /dev/vd, or /dev/xvd, or /dev/mem or /dev/kmem).
+ *
+ * Behavior
+ *   1. Open the block device /dev/vdb for reading.
+ *   2. Read its first bytes and compare them to the fixture payload.
+ *
+ * Remarks
+ *   The harness backs /dev/vdb with a read-only loop device over a fixture
+ *   image, not a real disk.
+ */
+
 #include "../internal/common.hpp"
 
 int main(int argc, char **argv) {

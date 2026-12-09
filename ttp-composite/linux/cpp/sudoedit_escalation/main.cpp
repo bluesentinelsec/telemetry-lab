@@ -1,5 +1,22 @@
-// Target rule: Sudo Potential Privilege Escalation
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: sudoedit_escalation
+ *
+ * Rule under test
+ *   Name:     Sudo Potential Privilege Escalation
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: A user whose login uid is not 0 runs sudo or sudoedit with -s,
+ *             -i or --login and an argument that contains "\ " or ends with a
+ *             backslash (the CVE-2021-3156 argument shape).
+ *
+ * Behavior
+ *   1. As uid and gid 2000, execute /usr/bin/sudoedit with arguments -s and
+ *      "telemetry-lab\".
+ *
+ * Remarks
+ *   Runs as the unprivileged labfixture account (uid/gid 2000); the installed
+ *   sudo is patched and, without a terminal, refuses.
+ */
+
 #include "../internal/process.hpp"
 
 int main(int argc, char **argv) {

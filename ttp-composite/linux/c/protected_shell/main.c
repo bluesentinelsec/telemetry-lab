@@ -1,5 +1,21 @@
-// Target rule: Run shell untrusted
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: protected_shell
+ *
+ * Rule under test
+ *   Name:     Run shell untrusted
+ *   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+ *   Fires on: A shell process spawned below (descended from) a non-shell
+ *             application such as a web, database or mail server.
+ *
+ * Behavior
+ *   1. Execute /bin/sh -c "printf 'SHELL_OK\n'".
+ *
+ * Remarks
+ *   The untrusted ancestry the rule requires is supplied by the harness, which
+ *   launches this binary as a CGI executable under a real web server; the
+ *   program itself only spawns /bin/sh.
+ */
+
 #include "../internal/common.h"
 #include "../internal/utility.h"
 int main(int argc, char **argv) {

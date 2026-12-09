@@ -1,14 +1,19 @@
-//! memory_allocate primitive: allocate, touch, and free a large buffer.
+//! TTP primitive: memory_allocate
 //!
-//! Memory acquisition underlies staging, unpacking, and injection. The
-//! allocation is deliberately large (64 MiB) so it exceeds the allocator's mmap
-//! threshold and is serviced by a fresh mmap rather than the heap free-list --
-//! making the acquisition visible as an mmap/munmap telemetry pair. Each page is
-//! touched so the mapping is actually faulted in, not just reserved.
+//!   Allocate and touch a large heap buffer, exercising the memory-mapping
+//!   telemetry path.
 //!
-//! The allocator is part of the runtime backing libc, so glibc vs musl is
-//! exactly the axis under measurement here. Self-contained; the buffer is
-//! dropped (freed) before exit.
+//! Behavior
+//!   1. Allocate one heap buffer of 64 MiB (67,108,864 bytes).
+//!   2. Write one byte at every 4096-byte offset so that each page of the
+//!      buffer is faulted in.
+//!
+//! Remarks
+//!   The request is large enough that on Linux the allocator obtains the memory
+//!   from the kernel with a fresh mmap instead of reusing its free list. Uses
+//!   vec![0u8; N], which requests zeroed memory from the allocator backed by
+//!   libc; std::hint::black_box keeps the allocation from being optimized away,
+//!   and drop frees the buffer before exit.
 
 use std::hint::black_box;
 

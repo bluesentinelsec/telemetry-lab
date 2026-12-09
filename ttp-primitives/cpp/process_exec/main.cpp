@@ -1,22 +1,25 @@
-// process_exec primitive: replace the current process image with a no-op.
-//
-// Distinct from `spawn` (which forks a child and reaps it): exec-family calls
-// REPLACE the calling image in place, so no new pid is created and control
-// never returns on success. This exercises the execve telemetry path without
-// the fork/clone that spawn emits -- a different process-lifecycle signal.
-//
-// execlp searches PATH for `true`, whose only job is to exit 0; since exec
-// replaces this image, that exit status becomes the primitive's. execlp returns
-// only if the exec itself failed, in which case we exit non-zero.
-//
-// Raw POSIX exec touches no C++ standard-library type, so -- like `empty` -- it
-// would not link libstdc++/libc++ and the C++ substrate axis would not
-// manifest. The namespace-scope std::string below anchors the stdlib into the
-// binary; see empty/main.cpp for the full rationale. (The anchor's destructor
-// never runs here because exec replaces the image, but its presence still adds
-// the NEEDED library at link time, which is what the axis measures.)
-//
-// Linux-only: Windows has no true exec-replace semantic (see issue #44).
+/*
+ * TTP primitive: process_exec
+ *
+ *   Replace the current process image with a no-op program, exercising the
+ *   execve telemetry path without process creation.
+ *
+ * Behavior
+ *   1. Locate the program true through the PATH environment variable.
+ *   2. Replace the current process image with it by execve, passing the single
+ *      argument "true"; no new process is created.
+ *   3. Exit with the status of true (0), or exit 1 if the exec fails.
+ *
+ * Remarks
+ *   Linux only: Windows has no operation that replaces a process image in
+ *   place, so the primitive is not built there. Uses execlp, as the C
+ *   implementation does. The code calls only raw platform APIs and uses no C++
+ *   standard-library type, so a namespace-scope std::string (stdlib_anchor)
+ *   forces libstdc++ or libc++ to be linked; cpp/empty/main.cpp gives the full
+ *   rationale. The anchor's destructor never runs because exec replaces the
+ *   image, but the library is still linked and loaded.
+ */
+
 #include <string>
 #include <unistd.h>
 

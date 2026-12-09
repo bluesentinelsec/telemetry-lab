@@ -1,17 +1,24 @@
-// process_enumeration primitive: enumerate running processes.
-//
-// Discovery of other processes is a ubiquitous post-compromise primitive. On
-// Linux the canonical mechanism is walking /proc: each numeric subdirectory is
-// a live pid. On Windows the equivalent is a Toolhelp process snapshot. Either
-// way the primitive exercises the process-table read path against the kernel
-// rather than any single process event.
-//
-// Self-contained and read-only: it counts the live processes and exits 0 as
-// long as at least itself is visible.
-//
-// The enumeration is raw platform API, touching no C++ stdlib type, so the
-// namespace-scope std::string below anchors libstdc++/libc++ into the binary;
-// see empty/main.cpp for the full rationale.
+/*
+ * TTP primitive: process_enumeration
+ *
+ *   Enumerate the running processes, exercising the process-table read path.
+ *
+ * Behavior
+ *   1. On Linux, open /proc, read its entries, and count the numeric
+ *      process-ID entries.
+ *   2. On Windows, take a Toolhelp process snapshot (CreateToolhelp32Snapshot
+ *      with TH32CS_SNAPPROCESS) and count the entries returned by walking it
+ *      with Process32First and Process32Next.
+ *   3. Exit 0 if at least one process is counted, nonzero otherwise.
+ *
+ * Remarks
+ *   The primitive is read-only and opens no individual process. Uses the same
+ *   platform calls and first-character test as the C implementation. The code
+ *   calls only raw platform APIs and uses no C++ standard-library type, so a
+ *   namespace-scope std::string (stdlib_anchor) forces libstdc++ or libc++ to
+ *   be linked; cpp/empty/main.cpp gives the full rationale.
+ */
+
 #include <string>
 #ifdef _WIN32
 #include <windows.h>

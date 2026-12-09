@@ -1,9 +1,24 @@
-// file_io primitive: write a temporary file and read it back.
-//
-// Uses <fstream> and <filesystem>, which link the C++ standard library
-// naturally, so no substrate anchor is needed (unlike the compute-only `empty`).
-// std::filesystem::temp_directory_path() is portable across Linux and Windows.
-// Exercises the file-I/O telemetry family; always exits 0 on success.
+/*
+ * TTP primitive: file_io
+ *
+ *   Write a temporary file and read it back, exercising the file-I/O telemetry
+ *   family.
+ *
+ * Behavior
+ *   1. Create a file in the system temporary directory.
+ *   2. Write the 14 bytes "telemetry-lab\n" to it.
+ *   3. Read the contents back.
+ *   4. Delete the file.
+ *
+ * Remarks
+ *   The primitive creates its own file, so it takes no arguments and depends
+ *   on no existing state. Uses the fixed name ttp_file_io.dat under
+ *   std::filesystem::temp_directory_path(), writes with std::ofstream
+ *   (truncating), reopens with std::ifstream, and deletes with
+ *   std::filesystem::remove. <fstream> and <filesystem> link the C++ standard
+ *   library naturally, so no explicit anchor is needed.
+ */
+
 #include <filesystem>
 #include <fstream>
 #include <string>

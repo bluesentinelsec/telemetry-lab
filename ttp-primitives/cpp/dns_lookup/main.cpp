@@ -1,18 +1,24 @@
-// dns_lookup primitive: resolve a hostname to addresses.
-//
-// Name resolution is a precursor to most network activity. getaddrinfo is the
-// standard resolver entry point; resolving "localhost" keeps the primitive
-// offline and deterministic (served from the hosts file, no DNS packet) while
-// still exercising the resolver telemetry path.
-//
-// On POSIX the resolver lives in libc, so this is a strong glibc-vs-musl
-// discriminator (NSS modules vs musl's built-in resolver) and where Go's
-// cgo/pure-Go split diverges most. On Windows getaddrinfo is provided by
-// Winsock (linking ws2_32). Exits 0 when resolution yields at least one address.
-//
-// getaddrinfo is raw platform API touching no C++ stdlib type, so the
-// namespace-scope std::string below anchors libstdc++/libc++ into the binary;
-// see empty/main.cpp for the full rationale.
+/*
+ * TTP primitive: dns_lookup
+ *
+ *   Resolve a hostname to addresses, exercising the name-resolution telemetry
+ *   path.
+ *
+ * Behavior
+ *   1. Resolve the hostname localhost to a list of addresses.
+ *   2. Exit 0 if at least one address is returned, nonzero otherwise.
+ *
+ * Remarks
+ *   The name localhost is resolved on the host itself, so the primitive needs
+ *   no network access. The resolver is where the runtimes differ most: glibc
+ *   resolves through NSS modules, musl through its built-in resolver, and a Go
+ *   binary built without cgo through Go's own resolver. Makes the same
+ *   getaddrinfo call as the C implementation. The code calls only raw platform
+ *   APIs and uses no C++ standard-library type, so a namespace-scope
+ *   std::string (stdlib_anchor) forces libstdc++ or libc++ to be linked;
+ *   cpp/empty/main.cpp gives the full rationale.
+ */
+
 #include <cstring>
 #include <string>
 #ifdef _WIN32

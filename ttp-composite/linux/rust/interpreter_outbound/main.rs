@@ -1,5 +1,18 @@
-// Target rule: Interpreted procs outbound network activity
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+//! TTP composite: interpreter_outbound
+//!
+//! Rule under test
+//!   Name:     Interpreted procs outbound network activity
+//!   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//!   Fires on: An outbound network connection by an interpreted-language
+//!             process such as python.
+//!
+//! Behavior
+//!   1. Execute /usr/bin/python3 with an inline script that opens a TCP
+//!      connection to 198.18.0.1:4447 and exchanges the fixture payload.
+//!
+//! Remarks
+//!   The target is the harness echo fixture at 198.18.0.1:4447.
+
 fn main() {
     if !coverage_suite::begin("interpreter_outbound") {
         return;

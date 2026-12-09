@@ -1,5 +1,16 @@
-// Target rule: Write below etc
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: etc_write
+ *
+ * Rule under test
+ *   Name:     Write below etc
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: A file directly below /etc opened for writing, outside the
+ *             stock-excluded paths.
+ *
+ * Behavior
+ *   1. Create and write the fixture payload to /etc/lab_fixture.
+ */
+
 #include "../internal/file_io.h"
 
 int main(int argc, char **argv) {

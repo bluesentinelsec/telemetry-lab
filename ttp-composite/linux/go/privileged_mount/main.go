@@ -1,5 +1,18 @@
-// Target rule: Mount Launched in Privileged Container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: privileged_mount
+//
+// Rule under test
+//   Name:     Mount Launched in Privileged Container
+//   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+//   Fires on: Execution of the mount binary inside a privileged container.
+//
+// Behavior
+//   1. Execute /usr/bin/mount --bind /tmp/lab/mount-source
+//      /tmp/lab/mount-target.
+//
+// Remarks
+//   Requires a privileged container; it bind-mounts a container-owned fixture
+//   directory (/tmp/lab/mount-source), never a host resource.
+
 package main
 
 import (
