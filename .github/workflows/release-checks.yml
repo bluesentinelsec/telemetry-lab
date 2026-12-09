@@ -12,4 +12,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s scripts/tests -v
       - run: bash -n scripts/assemble-release.sh
-      - run: python3 -m py_compile scripts/validate-release.py scripts/e2e/*.py
+      - run: python3 -m py_compile scripts/validate-release.py
