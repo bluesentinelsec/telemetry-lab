@@ -8,8 +8,6 @@ of all supplied rules, or 89/94 (94.7%) of the evaluation profile. The supplied 
 executable and exact target rule; `rule-inventory.csv` preserves selection and
 exclusion rationale for all 95 rules.
 
-The latest 25 additions and qualification are tracked in [Linux 67-rule coverage](../../../docs/linux67-coverage/README.md). Earlier twelve-rule additions are tracked in [coverage expansion](../../../docs/coverage-expansion/README.md). The validation sections below retain the historical 30-case qualification evidence.
-
 ## Scope: a census of the ruleset
 
 Every one of the 95 rules was reviewed (2026-12-05). A rule is implemented when the test
@@ -262,12 +260,6 @@ archive before tearing down the disposable stack.
 ```sh
 python3 -m unittest discover -s ttp-composite/linux/harness -p 'test_*.py' -v
 ```
-
-C results are under `validation/`; C++ results are under `validation/cpp/`; Go results are under `validation/go/`; Rust results are under `validation/rust/`. Earlier dispatcher-based results are
-retained under `validation/dispatcher-pilot/` solely as historical evidence;
-they do not validate these replacement executables. Other language ports,
-Windows coverage, and paired telemetry-analysis integration remain in
-[issue #54](https://github.com/bluesentinelsec/telemetry-lab/issues/54).
 
 ## Collector health metrics
 

@@ -64,11 +64,9 @@ rule names must not be presented as Windows coverage.
 
 ## Expanded scope
 
-The original table above records the first 30 cases. The next twelve cases are
-documented in `docs/coverage-expansion/`; the additional 25 behaviors, exact rule
-predicates and operation types are in [expansion-cases.json](expansion-cases.json).
-The [67-rule qualification report](../../../docs/linux67-coverage/README.md) records
-the final automated fixtures and their qualification. Utility-launch cases run
+The table above records the first 30 cases. The catalog of every case, with
+its rule and the steps the program performs, is [manifest.json](manifest.json).
+Utility-launch cases run
 the same fixed external program and arguments in every language configuration;
 application-ancestry cases use real Apache CGI or a Bun npm-package lifecycle.
 These contexts extend the research scope beyond direct standard-library calls
