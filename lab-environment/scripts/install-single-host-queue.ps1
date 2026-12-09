@@ -6,10 +6,14 @@ $here = $PSScriptRoot
 $powershell = Join-Path $PSHOME 'powershell.exe'
 
 # Nothing outside the experiment may restart or change this host during a campaign: turn off
-# automatic Windows Update and Store app updates (both installed packages mid-run before).
+# automatic Windows Update, Store app updates and the Microsoft Edge updater (each installed
+# packages mid-run before). Edge has its own updater, separate from Windows Update: in the
+# v0.9.0 campaign it installed an update on 42 of 100 hosts about 12 minutes after start, Sysmon
+# logged error events during it, and the health gate discarded and repeated those captures.
 $policies = @{
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' = @{NoAutoUpdate = 1; NoAutoRebootWithLoggedOnUsers = 1}
     'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore' = @{AutoDownload = 2}
+    'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate' = @{UpdateDefault = 0; AutoUpdateCheckPeriodMinutes = 0}
 }
 foreach ($key in $policies.Keys) {
     New-Item -Path $key -Force | Out-Null
@@ -17,12 +21,18 @@ foreach ($key in $policies.Keys) {
         New-ItemProperty -Path $key -Name $name -Value $policies[$key][$name] -PropertyType DWord -Force | Out-Null
     }
 }
-foreach ($service in 'wuauserv', 'UsoSvc') {
+foreach ($service in 'wuauserv', 'UsoSvc', 'edgeupdate', 'edgeupdatem') {
     try {
         Stop-Service -Name $service -Force -ErrorAction Stop
         Set-Service -Name $service -StartupType Disabled -ErrorAction Stop
     } catch {Write-Warning "Could not disable ${service}: $($_.Exception.Message)"}
 }
+# The Edge updater is also started by its own scheduled tasks, and the policy above is only
+# honored on domain-joined machines, so disable the tasks and stop an update already running.
+try {
+    Get-ScheduledTask -TaskName 'MicrosoftEdgeUpdateTask*' -ErrorAction Stop | Disable-ScheduledTask -ErrorAction Stop | Out-Null
+} catch {Write-Warning "Could not disable the Edge update tasks: $($_.Exception.Message)"}
+Get-Process -Name 'MicrosoftEdgeUpdate' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 # The lab measures the detection pipeline under test (Sysmon + Hayabusa), not an antivirus
 # product: exclude the lab paths, turn real-time and behavior monitoring off, then remove
