@@ -67,7 +67,7 @@ npx cdk bootstrap        # once per AWS account and region
 ### 2. Run the experiment unattended
 
 ```sh
-python3 scripts/campaign.py start --release v0.8.1 --repetitions 200 \
+python3 scripts/campaign.py start --release v0.9.0 --repetitions 200 \
     --linux-hosts 100 --windows-hosts 100
 ```
 
@@ -79,7 +79,7 @@ host per operating system (the default) takes days. A small run is a quick way
 to check an account end to end:
 
 ```sh
-python3 scripts/campaign.py start --release v0.8.1 --repetitions 2
+python3 scripts/campaign.py start --release v0.9.0 --repetitions 2
 ```
 
 ### 3. Watch progress and verify

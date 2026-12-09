@@ -1,7 +1,0 @@
-﻿{
-    "runtime":  "rust-msvc-dynamic",
-    "cases":  [
-                  "dns_ip_lookup"
-              ],
-    "expected_attempts":  2
-}

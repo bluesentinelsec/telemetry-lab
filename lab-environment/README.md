@@ -46,7 +46,7 @@ returns, the hosts finish the whole matrix without this machine:
 
 ```sh
 cd lab-environment && npm ci
-python3 scripts/campaign.py start --release v0.4.0 --repetitions 200   # or --from-ci / --bundles DIR
+python3 scripts/campaign.py start --release v0.9.0 --repetitions 200   # or --from-ci / --bundles DIR
 python3 scripts/campaign.py status     # progress from S3 + EC2, any time, from any machine with the state dir
 python3 scripts/campaign.py resume     # after an interruption: restart hosts, retry unresolved slots
 python3 scripts/campaign.py verify     # check every host against the plan; write the campaign index
@@ -60,7 +60,7 @@ A single host per OS runs every measurement one after another, so 200 repetition
 repetitions:
 
 ```sh
-python3 scripts/campaign.py start --release v0.7.0 --repetitions 200 --linux-hosts 67 --windows-hosts 40
+python3 scripts/campaign.py start --release v0.9.0 --repetitions 200 --linux-hosts 67 --windows-hosts 40
 python3 scripts/campaign.py status --hosts   # every host; without --hosts only hosts needing attention
 ```
 
@@ -90,7 +90,7 @@ later campaigns start with that work done:
 
 ```sh
 python3 scripts/campaign.py bake                      # after `verify`, before `destroy`
-python3 scripts/campaign.py start --release v0.7.0 --debian-ami-id ami-... --windows-ami-id ami-...
+python3 scripts/campaign.py start --release v0.9.0 --debian-ami-id ami-... --windows-ami-id ami-...
 ```
 
 - `bake` starts the host if it stopped, removes everything the campaign put on it (queue,

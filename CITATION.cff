@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite it as below."
+title: "telemetry-lab: a laboratory for measuring how build configuration shapes endpoint telemetry and detection"
+type: software
+authors:
+  - name: "bluesentinelsec"
+    website: "https://github.com/bluesentinelsec"
+repository-code: "https://github.com/bluesentinelsec/telemetry-lab"
+license: GPL-3.0-only
+keywords:
+  - endpoint telemetry
+  - detection engineering
+  - language runtimes
+  - Falco
+  - Sigma
+  - Sysmon

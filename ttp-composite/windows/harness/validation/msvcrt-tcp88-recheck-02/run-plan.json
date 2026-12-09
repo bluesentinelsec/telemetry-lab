@@ -1,7 +1,0 @@
-﻿{
-    "runtime":  "msvcrt",
-    "cases":  [
-                  "tcp_connect_88"
-              ],
-    "expected_attempts":  2
-}

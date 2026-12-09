@@ -6,7 +6,7 @@ Both platforms build `empty`, `file_io`, `spawn`, `process_enumeration`, `thread
 
 CI verifies native execution and runtime linkage. Existing archived experiment campaigns used only `empty`, `file_io`, and `spawn` on Windows: 18 Windows combinations and 122 total combinations. Adding source and CI coverage does not retroactively expand those datasets. The nine added Windows cases require collector-level lab qualification before inclusion in a new experiment.
 
-Composite scope is separate: see [TTP composite scope](../ttp-composite/SCOPE.md). Research protocols under `scripts/pilot` and `scripts/iteration-study` retain the scope and allocation of their original campaigns.
+Composite scope is separate: see [TTP composite scope](../ttp-composite/SCOPE.md).
 
 ## Source layout
 
