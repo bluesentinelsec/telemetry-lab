@@ -395,6 +395,10 @@ class HostScriptTests(unittest.TestCase):
         self.assertIn("Register-Every 'TelemetryLab-Queue' 'single-host-queue.ps1' 5 -AtStartup", text)
         self.assertIn("Register-Every 'TelemetryLab-Watch' 'single-host-watch.ps1' 10", text)
         self.assertIn('NoAutoUpdate', text)
+        # Edge has its own updater: its services and scheduled tasks are disabled before the queue starts.
+        for needle in ("'edgeupdate'", "'edgeupdatem'", "MicrosoftEdgeUpdateTask*", 'Policies\\Microsoft\\EdgeUpdate'):
+            self.assertIn(needle, text)
+        self.assertLess(text.index('MicrosoftEdgeUpdateTask*'), text.index("Start-ScheduledTask -TaskName 'TelemetryLab-Queue'"))
         self.assertIn('Uninstall-WindowsFeature -Name Windows-Defender', text)
         self.assertLess(text.index('Uninstall-WindowsFeature'), text.index("Start-ScheduledTask -TaskName 'TelemetryLab-Queue'"))
         self.assertIn("TelemetryLab-Queue", campaign.WINDOWS_RESUME)

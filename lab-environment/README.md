@@ -138,7 +138,7 @@ records which run (and branch) each component came from.
   and every 5 minutes, never overlapping) runs the phases in order and owns every planned
   reboot; `TelemetryLab-Watch` (every 10 minutes) publishes `windows/heartbeat.json` and
   reboots a host whose measurement files have not changed for 90 minutes (at most three
-  times per generation). Automatic Windows Update and Store updates are off. `status`
+  times per generation). Automatic Windows Update, Store updates and the Microsoft Edge updater are off. `status`
   marks a host STALLED when its heartbeat is stale or its measurements stop changing,
   and `resume` restarts a stopped queue or reboots a hung one.
 - **Execution order is random on both operating systems.** Each host has its own seed, derived
