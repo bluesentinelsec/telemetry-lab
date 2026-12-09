@@ -1,16 +1,24 @@
-// memory_allocate primitive: allocate, touch, and free a large buffer.
-//
-// Memory acquisition underlies staging, unpacking, and injection. The
-// allocation is deliberately large (64 MiB) so it exceeds the allocator's mmap
-// threshold and is serviced with a fresh mmap rather than the heap free-list --
-// making the acquisition visible as an mmap/munmap telemetry pair. Each page is
-// touched so the mapping is actually faulted in, not just reserved.
-//
-// std::vector<char> is the C++ standard-library dynamic buffer, so this
-// primitive links libstdc++/libc++ naturally -- no explicit substrate anchor is
-// needed (unlike the compute-only `empty`). The vector's underlying allocator
-// bottoms out in the C runtime, so glibc vs musl remains an axis in play too.
-// Self-contained; the buffer is freed when the vector goes out of scope.
+/*
+ * TTP primitive: memory_allocate
+ *
+ *   Allocate and touch a large heap buffer, exercising the memory-mapping
+ *   telemetry path.
+ *
+ * Behavior
+ *   1. Allocate one heap buffer of 64 MiB (67,108,864 bytes).
+ *   2. Write one byte at every 4096-byte offset so that each page of the
+ *      buffer is faulted in.
+ *
+ * Remarks
+ *   The request is large enough that on Linux the allocator obtains the memory
+ *   from the kernel with a fresh mmap instead of reusing its free list. Uses
+ *   std::vector<char>, a C++ standard-library type, so libstdc++ or libc++ is
+ *   linked naturally and no explicit anchor is needed. The vector constructor
+ *   zero-fills the whole buffer before the touch loop runs, and the destructor
+ *   frees it at the end of main. The vector's allocator bottoms out in the C
+ *   runtime allocator.
+ */
+
 #include <vector>
 
 namespace {

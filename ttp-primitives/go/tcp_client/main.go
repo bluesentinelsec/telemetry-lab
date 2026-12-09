@@ -1,20 +1,29 @@
+// TTP primitive: tcp_client
+//
+//   Open a TCP connection and send data, exercising the client side of the
+//   network-connection telemetry family.
+//
+// Behavior
+//   1. Bind a TCP listener to 127.0.0.1 on an ephemeral port (port 0).
+//   2. Connect a client socket to that port and accept the connection in the
+//      same process.
+//   3. Send the 14 bytes "telemetry-lab\n" from the client socket.
+//   4. Receive the 14 bytes on the accepted socket.
+//   5. Exit 0 if all 14 bytes arrive, nonzero otherwise.
+//
+// Remarks
+//   The program plays both client and server on loopback and creates no thread
+//   of its own: the connect completes through the kernel listen backlog before
+//   accept is called. The listener is scaffolding for the client path;
+//   tcp_server is the primitive that emphasizes the server path. Uses
+//   net.Listen and net.Dial. The net package uses non-blocking sockets driven
+//   by the Go runtime network poller (epoll on Linux), not the blocking socket
+//   calls used by the C, C++ and Rust implementations. anchor_cgo.go imports
+//   cgo so that the CGO_ENABLED=1 build links the platform C runtime.
+
 //go:build linux || windows
 
 package main
-
-// tcp_client primitive: open a TCP connection and send data.
-//
-// The measured behaviour is the client path: dial -> write -> (server reads).
-// To stay self-contained and offline, the primitive also opens a loopback
-// listener on 127.0.0.1 and an ephemeral port and drives the exchange against
-// itself -- no external host, no fixed port. A blocking dial to a listening
-// socket completes via the kernel's accept backlog, so the whole exchange runs
-// single-threaded (no thread-creation telemetry to confound the socket path).
-// The listener is scaffolding; tcp_server is the primitive that emphasises it.
-//
-// Sockets are libc calls under cgo, so the cgo/static split is the axis under
-// measurement; the anchor lives in anchor_cgo.go.
-// Built on both Linux and Windows.
 
 import (
 	"io"

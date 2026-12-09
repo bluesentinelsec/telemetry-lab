@@ -1,18 +1,21 @@
-//! process_enumeration primitive: enumerate running processes.
+//! TTP primitive: process_enumeration
 //!
-//! Discovery of other processes is a ubiquitous post-compromise primitive. Each
-//! platform uses its canonical mechanism, matching the C, C++ and Go primitives:
+//!   Enumerate the running processes, exercising the process-table read path.
 //!
-//! - Linux walks /proc: each numeric subdirectory is a live pid. This exercises
-//!   the directory-read telemetry path against the kernel's process table
-//!   (openat/getdents on /proc) rather than any single process event.
-//! - Windows takes a Toolhelp32 process snapshot and walks it
-//!   (CreateToolhelp32Snapshot + Process32FirstW/Process32NextW). std has no
-//!   process-listing API, so the kernel32 entry points are declared directly --
-//!   native API only, no third-party crate.
+//! Behavior
+//!   1. On Linux, open /proc, read its entries, and count the numeric
+//!      process-ID entries.
+//!   2. On Windows, take a Toolhelp process snapshot (CreateToolhelp32Snapshot
+//!      with TH32CS_SNAPPROCESS) and count the entries returned by walking it
+//!      with Process32First and Process32Next.
+//!   3. Exit 0 if at least one process is counted, nonzero otherwise.
 //!
-//! Self-contained and read-only: it counts the processes and exits 0 as long as
-//! at least one is visible.
+//! Remarks
+//!   The primitive is read-only and opens no individual process. On Linux uses
+//!   std::fs::read_dir and counts all-digit names. The Rust standard library
+//!   has no process-listing API, so on Windows the kernel32 functions
+//!   CreateToolhelp32Snapshot, Process32FirstW and Process32NextW are declared
+//!   directly; no third-party crate is used.
 
 #[cfg(not(windows))]
 fn count_processes() -> usize {

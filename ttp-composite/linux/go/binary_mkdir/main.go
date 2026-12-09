@@ -1,5 +1,15 @@
-// Target rule: Mkdir binary dirs
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: binary_mkdir
+//
+// Rule under test
+//   Name:     Mkdir binary dirs
+//   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//   Fires on: A mkdir creating a directory under a system binary directory
+//             such as /usr/bin, by a process that is not a package manager.
+//
+// Behavior
+//   1. Create the directory /usr/bin/lab_directory.
+//   2. Remove the directory /usr/bin/lab_directory.
+
 package main
 
 import (

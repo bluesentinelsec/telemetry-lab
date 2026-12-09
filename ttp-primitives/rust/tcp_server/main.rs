@@ -1,14 +1,25 @@
-//! tcp_server primitive: accept a TCP connection and receive data.
+//! TTP primitive: tcp_server
 //!
-//! The measured behaviour is the server path: socket -> bind -> listen -> accept
-//! -> recv -> send. A loopback client on 127.0.0.1 and an ephemeral port drives
-//! the connection so the primitive is self-contained and offline. The exchange
-//! is single-threaded: the client connects into the listen backlog, then the
-//! server accepts, receives the request, and sends a reply. The client is
-//! scaffolding; tcp_client is the primitive that emphasises it.
+//!   Accept a TCP connection, receive data, and reply, exercising the server
+//!   side of the network-connection telemetry family.
 //!
-//! Sockets are libc calls, so glibc vs musl is the axis under measurement.
-//! Portable: std::net uses BSD sockets on Linux and Winsock on Windows.
+//! Behavior
+//!   1. Bind a TCP listener to 127.0.0.1 on an ephemeral port (port 0).
+//!   2. Connect a client socket to that port and accept the connection in the
+//!      same process.
+//!   3. Send the 14 bytes "telemetry-lab\n" from the client socket and receive
+//!      them on the accepted socket.
+//!   4. Send the same 14 bytes back from the accepted socket as an echo reply.
+//!   5. Exit 0 if the accepted socket receives all 14 bytes, nonzero otherwise.
+//!
+//! Remarks
+//!   The program plays both client and server on loopback and creates no thread
+//!   of its own: the connect completes through the kernel listen backlog before
+//!   accept is called. The client is scaffolding for the server path;
+//!   tcp_client is the primitive that emphasizes the client path. Uses std::net
+//!   (TcpListener and TcpStream), which wraps BSD sockets on Linux and Winsock
+//!   on Windows. The client reads the 14-byte echo reply and the exit status
+//!   depends on it matching the request.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

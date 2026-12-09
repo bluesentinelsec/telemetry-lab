@@ -1,15 +1,23 @@
-/* dns_lookup primitive: resolve a hostname to addresses.
+/*
+ * TTP primitive: dns_lookup
  *
- * Name resolution is a precursor to most network activity. getaddrinfo is the
- * standard resolver entry point; resolving "localhost" keeps the primitive
- * offline and deterministic (served from the hosts file, no DNS packet) while
- * still exercising the resolver telemetry path.
+ *   Resolve a hostname to addresses, exercising the name-resolution telemetry
+ *   path.
  *
- * On POSIX the resolver lives in libc, so this is a strong glibc-vs-musl
- * discriminator (NSS modules vs musl's built-in resolver) and where Go's
- * cgo/pure-Go split diverges most. On Windows getaddrinfo is provided by
- * Winsock (linking ws2_32). Exits 0 when resolution yields at least one
- * address. */
+ * Behavior
+ *   1. Resolve the hostname localhost to a list of addresses.
+ *   2. Exit 0 if at least one address is returned, nonzero otherwise.
+ *
+ * Remarks
+ *   The name localhost is resolved on the host itself, so the primitive needs
+ *   no network access. The resolver is where the runtimes differ most: glibc
+ *   resolves through NSS modules, musl through its built-in resolver, and a Go
+ *   binary built without cgo through Go's own resolver. Calls
+ *   getaddrinfo("localhost", "80") with AF_UNSPEC and SOCK_STREAM hints; on
+ *   Linux the resolver is in libc, on Windows it is in Winsock (ws2_32,
+ *   between WSAStartup and WSACleanup).
+ */
+
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>

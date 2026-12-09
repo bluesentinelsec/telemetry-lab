@@ -1,13 +1,22 @@
-/* process_enumeration primitive: enumerate running processes.
+/*
+ * TTP primitive: process_enumeration
  *
- * Discovery of other processes is a ubiquitous post-compromise primitive. On
- * Linux the canonical mechanism is walking /proc: each numeric subdirectory is a
- * live pid. On Windows the equivalent is a Toolhelp process snapshot. Either way
- * the primitive exercises the process-table read path against the kernel rather
- * than any single process event.
+ *   Enumerate the running processes, exercising the process-table read path.
  *
- * Self-contained and read-only: it counts the live processes and exits 0 as long
- * as at least itself is visible. */
+ * Behavior
+ *   1. On Linux, open /proc, read its entries, and count the numeric
+ *      process-ID entries.
+ *   2. On Windows, take a Toolhelp process snapshot (CreateToolhelp32Snapshot
+ *      with TH32CS_SNAPPROCESS) and count the entries returned by walking it
+ *      with Process32First and Process32Next.
+ *   3. Exit 0 if at least one process is counted, nonzero otherwise.
+ *
+ * Remarks
+ *   The primitive is read-only and opens no individual process. On Linux uses
+ *   opendir and readdir and counts an entry when its first character is a
+ *   digit.
+ */
+
 #ifdef _WIN32
 #include <windows.h>
 #include <tlhelp32.h>

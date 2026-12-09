@@ -1,20 +1,26 @@
+// TTP primitive: process_enumeration
+//
+//   Enumerate the running processes, exercising the process-table read path.
+//
+// Behavior
+//   1. On Linux, open /proc, read its entries, and count the numeric
+//      process-ID entries.
+//   2. On Windows, take a Toolhelp process snapshot (CreateToolhelp32Snapshot
+//      with TH32CS_SNAPPROCESS) and count the entries returned by walking it
+//      with Process32First and Process32Next.
+//   3. Exit 0 if at least one process is counted, nonzero otherwise.
+//
+// Remarks
+//   The primitive is read-only and opens no individual process. The entry
+//   point is split by build tag into main_linux.go (os.ReadDir, all-digit
+//   names) and main_windows.go (the Toolhelp wrappers in the syscall package).
+//   Go reads the process table through direct system calls without the C
+//   runtime, so anchor_cgo.go imports cgo to make the CGO_ENABLED=1 build link
+//   the platform C runtime.
+
 //go:build linux
 
 package main
-
-// process_enumeration primitive: enumerate running processes.
-//
-// Discovery of other processes is a ubiquitous post-compromise primitive. On
-// Linux the canonical mechanism is walking /proc: each numeric subdirectory is a
-// live pid. This exercises the directory-read telemetry path against the kernel's
-// process table (openat/getdents on /proc) rather than any single process event.
-// Go's os.ReadDir is the direct-syscall equivalent of the C opendir/readdir walk;
-// the cgo/static substrate split lives in anchor_cgo.go.
-//
-// Self-contained and read-only: it counts the numeric entries and exits 0 as
-// long as at least itself is visible.
-//
-// Linux-only: Windows enumerates via Toolhelp32Snapshot (see issue #44).
 
 import (
 	"os"

@@ -1,16 +1,27 @@
-// tcp_client primitive: open a TCP connection and send data.
-//
-// The measured behaviour is the client path: socket -> connect -> send -> recv.
-// To stay self-contained and offline, the primitive also opens a loopback
-// listener on 127.0.0.1 and an ephemeral port and drives the exchange against
-// itself -- no external host, no fixed port. A blocking connect to a listening
-// socket completes via the kernel's accept backlog, so the whole exchange runs
-// single-threaded (no thread-creation telemetry to confound the socket path).
-// The listener is scaffolding; tcp_server is the primitive that emphasises it.
-//
-// Sockets are raw platform API (BSD sockets on POSIX, Winsock on Windows) and
-// touch no C++ stdlib type, so the namespace-scope std::string below anchors
-// libstdc++/libc++ into the binary; see empty/main.cpp for the full rationale.
+/*
+ * TTP primitive: tcp_client
+ *
+ *   Open a TCP connection and send data, exercising the client side of the
+ *   network-connection telemetry family.
+ *
+ * Behavior
+ *   1. Bind a TCP listener to 127.0.0.1 on an ephemeral port (port 0).
+ *   2. Connect a client socket to that port and accept the connection in the
+ *      same process.
+ *   3. Send the 14 bytes "telemetry-lab\n" from the client socket.
+ *   4. Receive the 14 bytes on the accepted socket.
+ *   5. Exit 0 if all 14 bytes arrive, nonzero otherwise.
+ *
+ * Remarks
+ *   The program plays both client and server on loopback and creates no thread
+ *   of its own: the connect completes through the kernel listen backlog before
+ *   accept is called. The listener is scaffolding for the client path;
+ *   tcp_server is the primitive that emphasizes the server path. The code
+ *   calls only raw platform APIs and uses no C++ standard-library type, so a
+ *   namespace-scope std::string (stdlib_anchor) forces libstdc++ or libc++ to
+ *   be linked; cpp/empty/main.cpp gives the full rationale.
+ */
+
 #include <cstring>
 #include <string>
 #ifdef _WIN32

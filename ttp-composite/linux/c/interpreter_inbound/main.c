@@ -1,5 +1,23 @@
-// Target rule: Interpreted procs inbound network activity
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+/*
+ * TTP composite: interpreter_inbound
+ *
+ * Rule under test
+ *   Name:     Interpreted procs inbound network activity
+ *   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+ *   Fires on: Inbound network activity (listening for or accepting a
+ *             connection) by an interpreted-language process such as python.
+ *
+ * Behavior
+ *   1. Execute /usr/bin/python3 with an inline script that binds a TCP socket
+ *      to 198.18.0.1:4450 and listens.
+ *   2. Connect to that listener from the same process, accept the connection,
+ *      and exchange the fixture payload.
+ *
+ * Remarks
+ *   The inbound connection is produced by the program connecting to its own
+ *   listener; relies on the harness binding 198.18.0.1 to a local interface.
+ */
+
 #include "../internal/process.h"
 
 int main(int argc, char **argv) {

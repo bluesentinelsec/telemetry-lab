@@ -1,15 +1,26 @@
-/* tcp_client primitive: open a TCP connection and send data.
+/*
+ * TTP primitive: tcp_client
  *
- * The measured behaviour is the client path: socket -> connect -> send -> recv.
- * To stay self-contained and offline, the primitive also opens a loopback
- * listener on 127.0.0.1 and an ephemeral port and drives the exchange against
- * itself -- no external host, no fixed port. A blocking connect to a listening
- * socket completes via the kernel's accept backlog, so the whole exchange runs
- * single-threaded (no thread-creation telemetry to confound the socket path).
- * The listener is scaffolding; tcp_server is the primitive that emphasises it.
+ *   Open a TCP connection and send data, exercising the client side of the
+ *   network-connection telemetry family.
  *
- * Sockets are libc calls on POSIX (glibc vs musl is the axis) and Winsock on
- * Windows (linking ws2_32). */
+ * Behavior
+ *   1. Bind a TCP listener to 127.0.0.1 on an ephemeral port (port 0).
+ *   2. Connect a client socket to that port and accept the connection in the
+ *      same process.
+ *   3. Send the 14 bytes "telemetry-lab\n" from the client socket.
+ *   4. Receive the 14 bytes on the accepted socket.
+ *   5. Exit 0 if all 14 bytes arrive, nonzero otherwise.
+ *
+ * Remarks
+ *   The program plays both client and server on loopback and creates no thread
+ *   of its own: the connect completes through the kernel listen backlog before
+ *   accept is called. The listener is scaffolding for the client path;
+ *   tcp_server is the primitive that emphasizes the server path. Sockets are
+ *   libc calls on Linux and Winsock calls (ws2_32, between WSAStartup and
+ *   WSACleanup) on Windows.
+ */
+
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>

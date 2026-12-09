@@ -1,5 +1,19 @@
-// Target rule: Change thread namespace
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+//! TTP composite: namespace_setns
+//!
+//! Rule under test
+//!   Name:     Change thread namespace
+//!   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+//!   Fires on: A setns syscall by a named process (changing its namespace),
+//!             outside the known container-runtime and orchestration tools.
+//!
+//! Behavior
+//!   1. Open the prepared network-namespace file /tmp/lab/netns.
+//!   2. Call setns on that descriptor with CLONE_NEWNET to join the namespace.
+//!
+//! Remarks
+//!   Depends on a namespace file bind-mounted at /tmp/lab/netns and on
+//!   CAP_SYS_ADMIN, both provided by the harness for this case.
+
 use coverage_suite as fixture;
 use std::os::unix::fs::MetadataExt;
 use std::os::fd::AsRawFd;

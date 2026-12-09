@@ -1,4 +1,26 @@
-// Remote Thread Created In KeePass.EXE (530de1f5-9a4f-de84-01fd-77d76d53e31e)
+/*
+ * TTP composite: keepass_console
+ *
+ * Rule under test
+ *   Name:     Remote Thread Created In KeePass.EXE
+ *   Rule ID:  530de1f5-9a4f-de84-01fd-77d76d53e31e
+ *   Ruleset:  Sigma, Hayabusa 4.1.0 rules (commit fffbdd17)
+ *   Fires on: Sysmon Event 8 (create remote thread) where TargetImage ends
+ *             with \KeePass.exe.
+ *
+ * Behavior
+ *   1. Start C:\lab\fixtures\keepass-mock\KeePass.exe with command line
+ *      KeePass.exe --console-shutdown in a new process group and wait for it
+ *      to drop a ready marker.
+ *   2. Send a Ctrl+Break console control event to the child and wait for it to
+ *      exit.
+ *
+ * Remarks
+ *   The remote thread into KeePass.exe is the control-handler thread Windows
+ *   injects to deliver the console event, not a thread the program creates
+ *   explicitly. KeePass.exe is a lab fixture.
+ */
+
 #include "../../common/console_child.h"
 #include <stdio.h>
 #include <wchar.h>

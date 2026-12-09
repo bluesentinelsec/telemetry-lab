@@ -9,7 +9,38 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def header_text(source):
+    """The lines of an entry point's leading comment block, without the comment markers."""
+    lines = []
+    for line in source.splitlines():
+        if line in ('/*', ' */'):
+            continue
+        match = re.fullmatch(r'(?:///?!?| \*)(?: (.*))?', line) if not line.startswith('//go:build') else None
+        if match is None:
+            break
+        lines.append(match[1] or '')
+    return lines
+
+
 class SourceLayoutTests(unittest.TestCase):
+    def test_every_primitive_entry_point_carries_the_same_description(self):
+        base = ROOT / 'ttp-primitives'
+        names = sorted(d.name for d in (base / 'c').iterdir() if (d / 'main.c').is_file())
+        self.assertEqual(len(names), 13)
+        for name in names:
+            shared = None
+            for language, extension in [('c', 'c'), ('cpp', 'cpp'), ('go', 'go'), ('rust', 'rs')]:
+                sources = sorted(p for p in (base / language / name).glob('main*.' + extension) if not p.name.endswith('_test.go'))
+                self.assertTrue(sources, f'{language}/{name}')
+                for source in sources:
+                    header = header_text(source.read_text())
+                    self.assertEqual(header[0], 'TTP primitive: ' + name, str(source))
+                    self.assertIn('Behavior', header, str(source))
+                    # Purpose and behavior are the same text in every language; only Remarks may differ.
+                    common = header[:header.index('Remarks')] if 'Remarks' in header else header + ['']
+                    shared = shared or common
+                    self.assertEqual(common, shared, str(source))
+
     def test_every_public_composite_is_a_cataloged_rule_target(self):
         for platform in ('linux', 'windows'):
             base = ROOT / 'ttp-composite' / platform
@@ -28,6 +59,7 @@ class SourceLayoutTests(unittest.TestCase):
                 if windows:
                     for field in ('path', 'sha256', 'title'):
                         self.assertEqual(case[field], inventory[case[rule_key]][field])
+            headers = {}
             for language, extension in [('c', 'c'), ('cpp', 'cpp'), ('go', 'go'), ('rust', 'rs')]:
                 lang = base / language
                 if windows and not lang.is_dir():
@@ -42,10 +74,16 @@ class SourceLayoutTests(unittest.TestCase):
                         source = lang / case[id_key] / ('main.' + extension)
                         text = source.read_text()
                         title = case['title' if windows else 'rule']
+                        header = header_text(text)
+                        self.assertEqual(header[0], 'TTP composite: ' + case[id_key], str(source))
+                        fields = ' '.join(' '.join(header).split())
+                        self.assertIn('Rule under test Name: ' + title + ' ', fields, str(source))
                         if windows:
-                            self.assertIn(f"// {title} ({case['rule_id']})\n", text)
-                        else:
-                            self.assertIn('// Target rule: ' + title + '\n', text)
+                            self.assertIn(' Rule ID: ' + case['rule_id'] + ' Ruleset: ', fields, str(source))
+                        for section in ('Ruleset:', 'Fires on:', 'Behavior 1. '):
+                            self.assertIn(' ' + section, fields, str(source))
+                        # The description is the same text in every language.
+                        self.assertEqual(headers.setdefault(case[id_key], header), header, str(source))
                         self.assertIn('main(', text)
                         if language in ('c', 'cpp'):
                             for include in re.findall(r'#include \"([^\"]+)\"', text):

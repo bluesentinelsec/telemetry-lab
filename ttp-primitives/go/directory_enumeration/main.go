@@ -1,18 +1,22 @@
+// TTP primitive: directory_enumeration
+//
+//   List the entries of a directory, exercising the directory-read telemetry
+//   path.
+//
+// Behavior
+//   1. Open the filesystem root directory (/ on Linux, C:\ on Windows).
+//   2. Read every entry in it and count them.
+//   3. Exit 0 if at least one entry is read, nonzero otherwise.
+//
+// Remarks
+//   The root directory is always present and is only read, so the primitive is
+//   deterministic and needs no setup. Uses os.ReadDir. Go reads the directory
+//   through direct system calls without the C runtime, so anchor_cgo.go
+//   imports cgo to make the CGO_ENABLED=1 build link the platform C runtime.
+
 //go:build linux || windows
 
 package main
-
-// directory_enumeration primitive: list the entries of a directory.
-//
-// Filesystem discovery -- listing a directory -- is a recurring reconnaissance
-// primitive. It exercises the directory-read telemetry path (openat + getdents)
-// distinctly from file_io's open/read/write of a single file. The root
-// directory "/" is always present and read-only here, so the primitive is
-// deterministic and needs no setup. Go's os.ReadDir is the direct-syscall
-// equivalent of the C opendir/readdir walk; the cgo/static substrate split
-// lives in anchor_cgo.go.
-//
-// Enumerate the same platform root as the C and C++ implementations.
 
 import (
 	"os"

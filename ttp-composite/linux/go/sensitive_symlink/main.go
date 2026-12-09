@@ -1,5 +1,15 @@
-// Target rule: Create Symlink Over Sensitive Files
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: sensitive_symlink
+//
+// Rule under test
+//   Name:     Create Symlink Over Sensitive Files
+//   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+//   Fires on: A symbolic link is created pointing at one of a curated set of
+//             sensitive files or directories (such as /etc/shadow).
+//
+// Behavior
+//   1. Create a symbolic link at /tmp/lab/link pointing to /etc/shadow, then
+//      remove it.
+
 package main
 
 import (

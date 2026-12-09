@@ -1,5 +1,20 @@
-// Target rule: Netcat Remote Code Execution in Container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+//! TTP composite: netcat_exec
+//!
+//! Rule under test
+//!   Name:     Netcat Remote Code Execution in Container
+//!   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+//!   Fires on: Execution of ncat inside a container with a command-execution
+//!             argument (--exec, --sh-exec, --exec, -e, -c or --lua-exec), or
+//!             nc with -e or -c.
+//!
+//! Behavior
+//!   1. Execute /usr/bin/ncat --exec "/usr/bin/printf NETCAT_OK" 198.18.0.1
+//!      4444.
+//!
+//! Remarks
+//!   Relies on a fixture peer at 198.18.0.1:4444 that records the received
+//!   NETCAT_OK marker to /tmp/lab/received.
+
 fn main() {
 if !coverage_suite::begin("netcat_exec") {return;}
 let mut cmd = std::process::Command::new("/usr/bin/ncat");

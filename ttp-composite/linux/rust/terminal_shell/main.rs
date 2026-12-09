@@ -1,5 +1,19 @@
-// Target rule: Terminal shell in container
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+//! TTP composite: terminal_shell
+//!
+//! Rule under test
+//!   Name:     Terminal shell in container
+//!   Ruleset:  Falco rules, commit e822409d (falco_rules.yaml)
+//!   Fires on: A shell process with an attached terminal (tty != 0) is the
+//!             entrypoint of a container (its parent is a container runtime or
+//!             does not exist).
+//!
+//! Behavior
+//!   1. Open a pseudo-terminal master (/dev/ptmx) and create a new session.
+//!   2. Open the pseudo-terminal slave (/dev/pts/N), set it as the controlling
+//!      terminal, and duplicate it onto stdin.
+//!   3. Replace the process image with /bin/sh running printf of the success
+//!      marker.
+
 use std::ffi::{CStr, OsStr};
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;

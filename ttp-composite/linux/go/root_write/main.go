@@ -1,5 +1,14 @@
-// Target rule: Write below root
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: root_write
+//
+// Rule under test
+//   Name:     Write below root
+//   Ruleset:  Falco rules, commit e822409d (falco-sandbox_rules.yaml)
+//   Fires on: A process opens a file directly under / or /root for writing,
+//             outside a set of known-benign root paths.
+//
+// Behavior
+//   1. Open /root/lab_fixture for writing and write the payload bytes.
+
 package main
 
 import (

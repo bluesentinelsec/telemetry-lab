@@ -1,5 +1,14 @@
-// Target rule: Set Setuid or Setgid bit
-// Ruleset: Falco; exact rule name is the identifier in harness/manifest.json.
+// TTP composite: setid_mode
+//
+// Rule under test
+//   Name:     Set Setuid or Setgid bit
+//   Ruleset:  Falco rules, commit e822409d (falco-incubating_rules.yaml)
+//   Fires on: A chmod sets the setuid or setgid bit on a file.
+//
+// Behavior
+//   1. Open /tmp/lab/mode for writing and write the payload bytes.
+//   2. Chmod /tmp/lab/mode to mode 0600 with the setuid bit set.
+
 package main
 
 import (

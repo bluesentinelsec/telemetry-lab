@@ -1,14 +1,19 @@
-//! pipe_ipc primitive: pass a message through an anonymous pipe.
+//! TTP primitive: pipe_ipc
 //!
-//! Inter-process communication via an anonymous pipe: create the pipe, write a
-//! fixed message to the write end, read it back from the read end, verify it
-//! round-tripped. Exercises the pipe/read/write telemetry family. This is the
-//! same pipe machinery a runtime's process relay uses, so it is a natural
-//! substrate discriminator (the Go reverse-shell mover keys on exactly this).
+//!   Pass a message through an anonymous pipe, exercising the pipe, read, and
+//!   write telemetry family.
 //!
-//! Self-contained and deterministic (its own pipe, fixed payload). Uses
-//! `std::io::pipe` (stable since Rust 1.87), which is pipe2 on Linux and an
-//! anonymous pipe on Windows.
+//! Behavior
+//!   1. Create an anonymous pipe.
+//!   2. Write the 14 bytes "telemetry-lab\n" to the write end.
+//!   3. Read 14 bytes back from the read end in the same process.
+//!   4. Exit 0 if the bytes read equal the bytes written, nonzero otherwise.
+//!
+//! Remarks
+//!   Both ends of the pipe stay in the one process; no child process and no
+//!   thread is created. Uses std::io::pipe (stable since Rust 1.87). Closes the
+//!   write end before reading, whereas the other implementations read first and
+//!   close both ends afterward.
 
 use std::io::{Read, Write};
 

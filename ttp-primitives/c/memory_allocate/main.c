@@ -1,13 +1,21 @@
-/* memory_allocate primitive: allocate, touch, and free a large buffer.
+/*
+ * TTP primitive: memory_allocate
  *
- * Memory acquisition underlies staging, unpacking, and injection. The allocation
- * is deliberately large (64 MiB) so it exceeds glibc's mmap threshold and the
- * allocator services it with a fresh mmap rather than the heap free-list --
- * making the acquisition visible as an mmap/munmap telemetry pair. Each page is
- * touched so the mapping is actually faulted in, not just reserved.
+ *   Allocate and touch a large heap buffer, exercising the memory-mapping
+ *   telemetry path.
  *
- * The allocator is part of the C runtime, so glibc vs musl is exactly the axis
- * under measurement here. Self-contained; frees before exit. */
+ * Behavior
+ *   1. Allocate one heap buffer of 64 MiB (67,108,864 bytes).
+ *   2. Write one byte at every 4096-byte offset so that each page of the
+ *      buffer is faulted in.
+ *
+ * Remarks
+ *   The request is large enough that on Linux the allocator obtains the memory
+ *   from the kernel with a fresh mmap instead of reusing its free list. Uses
+ *   malloc and free from the C runtime, so the allocator is that of the linked
+ *   libc (glibc or musl); the buffer is freed before exit.
+ */
+
 #include <stdlib.h>
 #include <string.h>
 

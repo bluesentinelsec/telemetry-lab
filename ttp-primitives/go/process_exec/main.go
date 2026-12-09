@@ -1,17 +1,25 @@
+// TTP primitive: process_exec
+//
+//   Replace the current process image with a no-op program, exercising the
+//   execve telemetry path without process creation.
+//
+// Behavior
+//   1. Locate the program true through the PATH environment variable.
+//   2. Replace the current process image with it by execve, passing the single
+//      argument "true"; no new process is created.
+//   3. Exit with the status of true (0), or exit 1 if the exec fails.
+//
+// Remarks
+//   Linux only: Windows has no operation that replaces a process image in
+//   place, so the primitive is not built there. Resolves the path itself with
+//   exec.LookPath, then calls syscall.Exec once with the resolved path and the
+//   current environment. Go performs the exec through direct system calls
+//   without the C runtime, so anchor_cgo.go imports cgo to make the
+//   CGO_ENABLED=1 build link the platform C runtime.
+
 //go:build linux
 
 package main
-
-// process_exec primitive: replace the current process image with a no-op.
-//
-// Distinct from `spawn` (which forks a child and reaps it): exec-family calls
-// REPLACE the calling image in place, so no new pid is created and control never
-// returns on success. This exercises the execve telemetry path without the
-// fork/clone that spawn emits -- a different process-lifecycle signal. Go's
-// syscall.Exec is the direct execve wrapper, so it matches the C execlp path.
-// The cgo/static substrate split lives in anchor_cgo.go.
-//
-// Linux-only: Windows has no true exec-replace semantic (see issue #44).
 
 import (
 	"os"

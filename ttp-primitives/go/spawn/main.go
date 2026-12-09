@@ -1,9 +1,21 @@
-package main
+// TTP primitive: spawn
+//
+//   Create one child process and wait for it to exit, exercising the
+//   process-lifecycle telemetry family.
+//
+// Behavior
+//   1. Start a child process that runs a no-op command (true on Linux, cmd /c
+//      exit on Windows).
+//   2. Wait for the child to exit.
+//   3. Exit 0 if the child exits with status 0, nonzero otherwise.
+//
+// Remarks
+//   Uses os/exec to start the program directly, with no intermediate shell:
+//   true on Linux, cmd with arguments /c exit on Windows. Go creates the child
+//   through direct system calls without the C runtime, so anchor_cgo.go
+//   imports cgo to make the CGO_ENABLED=1 build link the platform C runtime.
 
-// spawn primitive: create a child process and wait for it. Exercises the
-// process-lifecycle telemetry family and the monitor's process-tree following.
-// The no-op command differs per OS but the behaviour is equivalent. Go's os/exec
-// uses direct syscalls (not cgo), so the CGO substrate axis needs anchor_cgo.go.
+package main
 
 import (
 	"os"

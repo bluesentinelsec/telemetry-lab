@@ -1,19 +1,25 @@
+// TTP primitive: memory_allocate
+//
+//   Allocate and touch a large heap buffer, exercising the memory-mapping
+//   telemetry path.
+//
+// Behavior
+//   1. Allocate one heap buffer of 64 MiB (67,108,864 bytes).
+//   2. Write one byte at every 4096-byte offset so that each page of the
+//      buffer is faulted in.
+//
+// Remarks
+//   The request is large enough that on Linux the allocator obtains the memory
+//   from the kernel with a fresh mmap instead of reusing its free list. Uses
+//   make([]byte), served by the Go runtime allocator rather than libc malloc.
+//   The buffer is never freed explicitly; it stays referenced
+//   (runtime.KeepAlive and a package-level checksum) until the process exits.
+//   anchor_cgo.go imports cgo so that the CGO_ENABLED=1 build links the
+//   platform C runtime.
+
 //go:build linux || windows
 
 package main
-
-// memory_allocate primitive: allocate, touch, and keep a large buffer.
-//
-// Memory acquisition underlies staging, unpacking, and injection. The allocation
-// is deliberately large (64 MiB) so the Go runtime services it with a fresh mmap
-// rather than a small-object arena -- making the acquisition visible as an
-// mmap/munmap telemetry pair, mirroring the C malloc-above-mmap-threshold case.
-// Each page is touched so the mapping is actually faulted in, not just reserved.
-// The runtime allocator underlies this, so the cgo/static substrate split (which
-// swaps the C runtime linkage) is the axis; the anchor lives in anchor_cgo.go.
-//
-// Self-contained; the buffer is kept referenced through the touch loop via a
-// package var and runtime.KeepAlive so the compiler cannot elide the allocation.
 
 import (
 	"runtime"

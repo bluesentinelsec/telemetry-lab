@@ -1,16 +1,25 @@
-//! http_client primitive: perform HTTP GET and POST requests.
+//! TTP primitive: http_client
 //!
-//! HTTP is the most common application-layer channel for staging and C2. The
-//! request/response is hand-rolled over a raw TCP socket -- no HTTP or TLS
-//! library -- so the primitive adds no third-party runtime and works on every
-//! substrate including musl and static builds (see issue #43 for why the TLS
-//! https_client is deferred). It stays self-contained and offline by talking to
-//! a loopback responder on 127.0.0.1 and an ephemeral port, single-threaded via
-//! the listen backlog. Both a GET and a POST are issued to exercise both methods.
+//!   Perform an HTTP GET and an HTTP POST request, exercising the network
+//!   telemetry family with HTTP framing in the payload.
 //!
-//! At the syscall level this is the tcp_client path plus HTTP framing in the
-//! payload; the point is the request/response round-trip, not a full HTTP client.
-//! Portable: std::net uses BSD sockets on Linux and Winsock on Windows.
+//! Behavior
+//!   1. Bind a TCP listener to 127.0.0.1 on an ephemeral port (port 0).
+//!   2. Connect a client socket to the listener, accept the connection, and
+//!      send "GET / HTTP/1.0" with the header "Host: localhost" from the
+//!      client.
+//!   3. Read the request on the accepted socket, reply "HTTP/1.0 200 OK" with
+//!      the 2-byte body "ok", and read the reply on the client.
+//!   4. Repeat the exchange on a new connection with "POST / HTTP/1.0" carrying
+//!      the 14-byte body "telemetry-lab\n".
+//!   5. Exit 0 if both exchanges complete, nonzero otherwise.
+//!
+//! Remarks
+//!   The requests are built by hand over a plain TCP socket; no HTTP or TLS
+//!   library is used. The program plays both client and server on loopback and
+//!   creates no thread of its own: the connect completes through the kernel
+//!   listen backlog before accept is called. Uses std::net (TcpListener and
+//!   TcpStream), which wraps BSD sockets on Linux and Winsock on Windows.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};

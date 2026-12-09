@@ -1,12 +1,23 @@
-// spawn primitive: create a child process and wait for it.
-//
-// Process creation via std::system. Like `empty`, a compute/C-runtime-only
-// program would not link the C++ standard library, so the Windows C++ substrate
-// axis (libstdc++ vs libc++) would not manifest; the namespace-scope
-// std::string below anchors the stdlib into the binary (its non-trivial
-// destructor runs at teardown and cannot be elided). The invoked no-op command
-// differs per OS but the behaviour -- create and reap a child -- is equivalent.
-// Exits 0 on success.
+/*
+ * TTP primitive: spawn
+ *
+ *   Create one child process and wait for it to exit, exercising the
+ *   process-lifecycle telemetry family.
+ *
+ * Behavior
+ *   1. Start a child process that runs a no-op command (true on Linux, cmd /c
+ *      exit on Windows).
+ *   2. Wait for the child to exit.
+ *   3. Exit 0 if the child exits with status 0, nonzero otherwise.
+ *
+ * Remarks
+ *   Uses std::system with the same command lines as the C implementation, so
+ *   the direct child is the command interpreter. std::system is a C runtime
+ *   call and does not pull in the C++ standard library, so a namespace-scope
+ *   std::string (stdlib_anchor) forces libstdc++ or libc++ to be linked;
+ *   cpp/empty/main.cpp gives the full rationale.
+ */
+
 #include <cstdlib>
 #include <string>
 

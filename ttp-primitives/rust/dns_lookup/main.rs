@@ -1,14 +1,19 @@
-//! dns_lookup primitive: resolve a hostname to addresses.
+//! TTP primitive: dns_lookup
 //!
-//! Name resolution is a precursor to most network activity. `ToSocketAddrs` is
-//! the standard resolver entry point; resolving "localhost" keeps the primitive
-//! offline and deterministic (served from the hosts file / nsswitch, no DNS packet)
-//! while still exercising the resolver telemetry path.
+//!   Resolve a hostname to addresses, exercising the name-resolution telemetry
+//!   path.
 //!
-//! The resolver lives in libc, so this is a strong glibc-vs-musl discriminator:
-//! the two implement name resolution differently (NSS modules vs musl's built-in
-//! resolver). Exits 0 when resolution yields at least one address.
-//! On Windows std resolves through Winsock getaddrinfo (ws2_32).
+//! Behavior
+//!   1. Resolve the hostname localhost to a list of addresses.
+//!   2. Exit 0 if at least one address is returned, nonzero otherwise.
+//!
+//! Remarks
+//!   The name localhost is resolved on the host itself, so the primitive needs
+//!   no network access. The resolver is where the runtimes differ most: glibc
+//!   resolves through NSS modules, musl through its built-in resolver, and a Go
+//!   binary built without cgo through Go's own resolver. Calls ("localhost",
+//!   80).to_socket_addrs() from std::net, which resolves through getaddrinfo
+//!   (libc on Linux, Winsock on Windows).
 
 use std::net::ToSocketAddrs;
 
