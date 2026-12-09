@@ -82,6 +82,12 @@ class SourceLayoutTests(unittest.TestCase):
                             self.assertIn(' Rule ID: ' + case['rule_id'] + ' Ruleset: ', fields, str(source))
                         for section in ('Ruleset:', 'Fires on:', 'Behavior 1. '):
                             self.assertIn(' ' + section, fields, str(source))
+                        if not windows:
+                            # The catalog's behavior text is the header's Behavior steps, so the two cannot drift.
+                            end = header.index('Remarks') if 'Remarks' in header else len(header)
+                            # A step starts at a two-space indent ("  1. "); continuation lines are indented further.
+                            steps = [re.sub(r'^  \d+\. ', '', line).strip() for line in header[header.index('Behavior') + 1:end]]
+                            self.assertEqual(' '.join(filter(None, steps)), case['behavior'], str(source))
                         # The description is the same text in every language.
                         self.assertEqual(headers.setdefault(case[id_key], header), header, str(source))
                         self.assertIn('main(', text)

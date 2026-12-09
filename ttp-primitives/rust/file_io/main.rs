@@ -5,8 +5,8 @@
 //!
 //! Behavior
 //!   1. Create a file in the system temporary directory.
-//!   2. Write the 14 bytes "telemetry-lab\n" to it.
-//!   3. Read the contents back.
+//!   2. Write the 14 bytes "telemetry-lab\n" to it and close it.
+//!   3. Reopen the file and read the contents back.
 //!   4. Delete the file.
 //!
 //! Remarks

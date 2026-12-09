@@ -10,8 +10,9 @@
  *      same process.
  *   3. Send the 14 bytes "telemetry-lab\n" from the client socket and receive
  *      them on the accepted socket.
- *   4. Send the same 14 bytes back from the accepted socket as an echo reply.
- *   5. Exit 0 if the accepted socket receives all 14 bytes, nonzero otherwise.
+ *   4. Send the same 14 bytes back from the accepted socket and receive them
+ *      on the client socket.
+ *   5. Exit 0 if both transfers complete, nonzero otherwise.
  *
  * Remarks
  *   The program plays both client and server on loopback and creates no thread
@@ -19,8 +20,7 @@
  *   accept is called. The client is scaffolding for the server path;
  *   tcp_client is the primitive that emphasizes the client path. Sockets are
  *   libc calls on Linux and Winsock calls (ws2_32, between WSAStartup and
- *   WSACleanup) on Windows. The client socket is closed without reading the
- *   echo reply, and the result of the echo send is not checked.
+ *   WSACleanup) on Windows.
  */
 
 #ifdef _WIN32
@@ -79,16 +79,16 @@ int main(void) {
         return 1;
     }
     char buf[sizeof(req)];
-    int got = recv(srv, buf, n, 0);
-    if (got == n) {
-        send(srv, buf, got, 0); /* echo reply */
-    }
+    int ok = recv(srv, buf, n, 0) == n;
+    ok = ok && send(srv, buf, n, 0) == n; /* echo reply */
+    char reply[sizeof(req)];
+    ok = ok && recv(cli, reply, n, 0) == n; /* the client reads the reply */
 
     closesocket(cli);
     closesocket(srv);
     closesocket(lst);
     WSACleanup();
-    return got == n ? 0 : 1;
+    return ok ? 0 : 1;
 }
 #else
 #include <arpa/inet.h>
@@ -130,14 +130,14 @@ int main(void) {
         return 1;
     }
     char buf[sizeof(req)];
-    ssize_t got = recv(srv, buf, n, 0);
-    if (got == (ssize_t)n) {
-        send(srv, buf, (size_t)got, 0); /* echo reply */
-    }
+    int ok = recv(srv, buf, n, 0) == (ssize_t)n;
+    ok = ok && send(srv, buf, n, 0) == (ssize_t)n; /* echo reply */
+    char reply[sizeof(req)];
+    ok = ok && recv(cli, reply, n, 0) == (ssize_t)n; /* the client reads the reply */
 
     close(cli);
     close(srv);
     close(lst);
-    return got == (ssize_t)n ? 0 : 1;
+    return ok ? 0 : 1;
 }
 #endif

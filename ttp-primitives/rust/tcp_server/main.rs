@@ -9,8 +9,9 @@
 //!      same process.
 //!   3. Send the 14 bytes "telemetry-lab\n" from the client socket and receive
 //!      them on the accepted socket.
-//!   4. Send the same 14 bytes back from the accepted socket as an echo reply.
-//!   5. Exit 0 if the accepted socket receives all 14 bytes, nonzero otherwise.
+//!   4. Send the same 14 bytes back from the accepted socket and receive them
+//!      on the client socket.
+//!   5. Exit 0 if both transfers complete, nonzero otherwise.
 //!
 //! Remarks
 //!   The program plays both client and server on loopback and creates no thread
@@ -18,8 +19,7 @@
 //!   accept is called. The client is scaffolding for the server path;
 //!   tcp_client is the primitive that emphasizes the client path. Uses std::net
 //!   (TcpListener and TcpStream), which wraps BSD sockets on Linux and Winsock
-//!   on Windows. The client reads the 14-byte echo reply and the exit status
-//!   depends on it matching the request.
+//!   on Windows.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

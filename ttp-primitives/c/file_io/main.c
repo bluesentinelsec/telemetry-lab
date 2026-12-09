@@ -6,33 +6,74 @@
  *
  * Behavior
  *   1. Create a file in the system temporary directory.
- *   2. Write the 14 bytes "telemetry-lab\n" to it.
- *   3. Read the contents back.
+ *   2. Write the 14 bytes "telemetry-lab\n" to it and close it.
+ *   3. Reopen the file and read the contents back.
  *   4. Delete the file.
  *
  * Remarks
  *   The primitive creates its own file, so it takes no arguments and depends
- *   on no existing state. Uses tmpfile(), so the file name is chosen by the C
- *   library and the library, not the program, deletes the file. Reads back
- *   through the same open stream after rewind (one fread of up to 32 bytes)
- *   instead of closing and reopening the file.
+ *   on no existing state. Uses the fixed name ttp_file_io.dat, with fopen,
+ *   fwrite, fread, fclose and remove from the C library. The C library has no
+ *   call for the temporary directory, so it is taken from TMPDIR (default
+ *   /tmp) on Linux and from GetTempPath on Windows.
  */
 
 #include <stdio.h>
+#include <stdlib.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+#define FILE_NAME "ttp_file_io.dat"
+
+/* Build the path of the primitive's file in the system temporary directory. */
+static int temp_file_path(char *path, size_t size) {
+#ifdef _WIN32
+    char dir[MAX_PATH + 1];
+    DWORD length = GetTempPathA(sizeof dir, dir); /* ends with a backslash */
+    if (length == 0 || length >= sizeof dir) {
+        return 0;
+    }
+    int written = snprintf(path, size, "%s%s", dir, FILE_NAME);
+#else
+    const char *dir = getenv("TMPDIR");
+    if (!dir || !*dir) {
+        dir = "/tmp";
+    }
+    int written = snprintf(path, size, "%s/%s", dir, FILE_NAME);
+#endif
+    return written > 0 && (size_t)written < size;
+}
 
 int main(void) {
-    FILE *f = tmpfile();
-    if (!f) {
+    char path[4096];
+    if (!temp_file_path(path, sizeof path)) {
         return 1;
     }
-    const char *msg = "telemetry-lab\n";
-    if (fwrite(msg, 1, 14, f) != 14) {
-        fclose(f);
+
+    static const char msg[] = "telemetry-lab\n";
+    const size_t length = sizeof msg - 1;
+    FILE *out = fopen(path, "wb");
+    if (!out) {
         return 1;
     }
-    rewind(f);
+    int ok = fwrite(msg, 1, length, out) == length;
+    ok = fclose(out) == 0 && ok;
+    if (!ok) {
+        return 1;
+    }
+
+    FILE *in = fopen(path, "rb");
+    if (!in) {
+        return 1;
+    }
     char buf[32];
-    fread(buf, 1, sizeof buf, f);
-    fclose(f);
+    size_t got = fread(buf, 1, sizeof buf, in);
+    fclose(in);
+    if (got == 0) {
+        return 1;
+    }
+
+    remove(path);
     return 0;
 }
