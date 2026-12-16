@@ -48,14 +48,13 @@ APP = SCRIPTS.parent
 ROOT = APP.parent
 REPO = 'bluesentinelsec/telemetry-lab'
 HOME = Path(os.environ.get('TELEMETRY_LAB_CAMPAIGNS', Path.home() / 'telemetry-lab-campaigns'))
-# Workflows whose latest green main artifacts make up a release (mirrors release.yml).
-COMPONENT_WORKFLOWS = ['build-c', 'build-cpp', 'build-go', 'build-rust', 'build-composites', 'windows-native',
-                       'build-tmon', 'build-tmon-windows', 'build-tap']
 WINDOWS_RUNTIMES = 8
 # Windows fixtures (for example the hash-pinned Beep driver copy) were qualified on this
 # Server 2025 image. Other regions need --windows-ami-id; Debian always uses the latest AMI.
 QUALIFIED_WINDOWS_AMI = {'us-west-2': 'ami-00ce2b1e465187776'}  # Windows_Server-2025-English-Full-Base-2026.11.19
 PROFILE_ORDER = ['standard', 'network', 'blocking', 'local', 'version']
+sys.path.insert(0, str(ROOT / 'scripts'))
+from ci_components import download_components, parse_pins  # noqa: E402
 sys.path.insert(0, str(SCRIPTS))
 from qualification_inputs import PINS  # noqa: E402  pinned Windows study tool digests
 
@@ -246,27 +245,7 @@ def obtain_bundles(args, work):
     elif args.from_ci:
         components = work / 'components'
         components.mkdir(exist_ok=True)
-        runs = {}
-        branches = {}
-
-        def green_run(workflow, branch):
-            return subprocess.check_output(['gh', 'run', 'list', '-R', REPO, '--workflow', workflow + '.yml', '--branch',
-                                            branch, '--status', 'success', '--limit', '1', '--json', 'databaseId',
-                                            '-q', '.[0].databaseId'], text=True).strip()
-        for workflow in COMPONENT_WORKFLOWS:
-            # A feature branch only runs the workflows its paths touch; the rest come from main.
-            branch = args.branch if args.branch and green_run(workflow, args.branch) else 'main'
-            rid = green_run(workflow, branch)
-            if not rid:
-                raise SystemExit(f'No green {branch} run for {workflow}.yml')
-            runs[workflow] = int(rid)
-            branches[workflow] = branch
-            live = subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{rid}/artifacts', '-q',
-                                            '[.artifacts[]|select(.expired|not)]|length'], text=True).strip()
-            if live in ('', '0'):
-                raise SystemExit(f'{workflow}.yml run {rid} has no unexpired artifacts (retention). Rebuild it on '
-                                 f'main first: gh workflow run {workflow}.yml --ref main -R {REPO}')
-            subprocess.run(['gh', 'run', 'download', rid, '-R', REPO, '-D', str(components)], check=True)
+        runs, branches = download_components(REPO, components, args.branch or 'main', args.builds)
         head = subprocess.check_output(['gh', 'api', f'repos/{REPO}/commits/{args.branch or "main"}', '-q', '.sha'],
                                        text=True).strip()
         version = args.version or f'0.0.0-ci.{head[:8]}'
@@ -889,10 +868,11 @@ def main():
     p = sub.add_parser('start', help='freeze inputs, deploy the lab and start both host queues')
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument('--release', help='GitHub release tag whose bundles to measure, e.g. v0.4.0')
-    source.add_argument('--from-ci', action='store_true', help='assemble bundles from the latest green main CI artifacts')
+    source.add_argument('--from-ci', action='store_true', help='assemble bundles from the latest main CI builds')
     source.add_argument('--bundles', help='directory with telemetry-lab-*-linux.tar.gz and -windows.zip')
     p.add_argument('--version', help='bundle version label for --from-ci (default 0.0.0-ci.<commit>)')
-    p.add_argument('--branch', help="with --from-ci, prefer this branch's green CI runs (feature validation before merge); "
+    p.add_argument('--builds', type=parse_pins, default='', help='with --from-ci, pin workflow=RUN_ID or workflow=FULL_SHA (comma-separated)')
+    p.add_argument('--branch', help="with --from-ci, prefer this branch's latest CI runs (feature validation before merge); "
                                     'workflows the branch did not run come from main')
     p.add_argument('--repetitions', type=int, default=200, help='accepted measurements per test/build/mode (default 200)')
     p.add_argument('--seed', type=int, help='randomization seed for the execution order (default: random, recorded)')
@@ -922,8 +902,8 @@ def main():
     args = parser.parse_args()
     if args.command == 'start' and args.repetitions < 1:
         parser.error('--repetitions must be positive')
-    if args.command == 'start' and args.branch and not args.from_ci:
-        parser.error('--branch requires --from-ci')
+    if args.command == 'start' and (args.branch or args.builds) and not args.from_ci:
+        parser.error('--branch and --builds require --from-ci')
     {'start': start, 'status': status, 'resume': resume, 'verify': verify, 'bake': bake,
      'destroy': destroy}[args.command](args)
 

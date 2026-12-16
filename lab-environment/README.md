@@ -108,9 +108,18 @@ python3 scripts/campaign.py start --release v0.9.0 --debian-ami-id ami-... --win
   you want current packages; images cost only their snapshot storage.
 - Hosts need a volume at least as large as the image's (`--disk-gib`, default 300).
 
-To validate a feature branch before merging, `start --from-ci --branch <branch>` uses that
-branch's green CI builds and main's for workflows the branch did not run; `campaign.json`
-records which run (and branch) each component came from.
+Releases and `start --from-ci` select the newest run of each component on
+`main`. They wait up to two hours per pending run and stop on failure,
+cancellation, or missing or expired artifacts. With `--branch <branch>`,
+only workflows with no runs on that branch default to `main`.
+
+To override individual components, use the **builds** field in the manual
+Release workflow or pass `--builds build-cpp=49845384148,build-rust=49845384445`
+with `--from-ci`. Each value is an Actions run ID or a full 40-character
+commit SHA. A SHA selects the newest run at that exact commit on the requested
+branch. Use a run ID to distinguish builds of the same commit. Other workflows
+still use their latest runs. The campaign manifest records the selected IDs
+and branches.
 
 | Host | Queue (sequential, one program at a time) | Started by |
 |---|---|---|

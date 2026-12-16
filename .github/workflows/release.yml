@@ -1,7 +1,7 @@
 name: Release
 
 # Assemble the per-OS release bundles and publish a GitHub Release. Reuses the
-# CI-verified component builds: it downloads the latest green main-branch
+# CI-verified component builds: it downloads the latest main-branch
 # artifacts of the primitive and tool workflows, then packages them into
 # telemetry-lab-<version>-linux.tar.gz and -windows.zip.
 #
@@ -16,6 +16,10 @@ on:
       version:
         description: 'Version, e.g. 0.1.0'
         required: true
+      builds:
+        description: 'Optional pins, e.g. build-cpp=49845384148,build-rust=FULL_SHA'
+        type: string
+        required: false
 
 permissions:
   contents: write   # create the release
@@ -50,26 +54,12 @@ jobs:
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Download component artifacts (latest green main runs)
+      - name: Download latest component builds
         if: steps.existing.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p components
-          # The primitive/tool workflows deposit their per-config artifacts, and
-          # build-composites deposits the composite-<config> artifacts, all into
-          # the same components/ dir; assemble-release.sh keys them apart by name.
-          for wf in build-c build-cpp build-go build-rust build-composites windows-native build-tmon build-tmon-windows build-tap; do
-            rid=$(gh run list --workflow "$wf.yml" --branch main --status success \
-                    --limit 1 --json databaseId -q '.[0].databaseId')
-            [ -n "$rid" ] || { echo "::error::no green main run for $wf.yml"; exit 1; }
-            # Artifacts expire after the retention period; a release must not silently omit them.
-            live=$(gh api "repos/${{ github.repository }}/actions/runs/$rid/artifacts" -q '[.artifacts[]|select(.expired|not)]|length')
-            [ "$live" -gt 0 ] || { echo "::error::$wf.yml run $rid has no unexpired artifacts; rebuild with: gh workflow run $wf.yml --ref main"; exit 1; }
-            echo "== $wf.yml -> run $rid =="
-            gh run download "$rid" -D components/
-          done
-          echo "components:"; ls components
+          BUILDS: ${{ inputs.builds }}
+        run: python3 scripts/ci_components.py "$GITHUB_REPOSITORY" components --builds "$BUILDS"
 
       - name: Assemble archives
         if: steps.existing.outputs.published != 'true'
