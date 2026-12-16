@@ -16,7 +16,7 @@ archives the evidence; a second set of commands analyzes it.
 | Term | Meaning |
 |---|---|
 | **Build** | A language plus its runtime or C library. Linux: C (glibc, musl), C++ (libstdc++, libc++), Rust (GNU, musl), Go (cgo, static). Windows: C (UCRT, MSVCRT), C++ (libstdc++, libc++), Rust (MSVC, GNU), Go (cgo, static). |
-| **TTP primitive** | One basic behavior (open a file, start a process, make a TCP connection, ...) plus an `empty` program that only starts and exits. 13 on Linux, 12 on Windows. Measures telemetry volume and composition. |
+| **TTP primitive** | One basic behavior (open a file, start a process, make a TCP connection, ...) plus an `empty` program that only starts and exits. 13 on each platform. Measures telemetry volume and composition. |
 | **TTP composite** | A program that performs a technique one named detection rule is written to detect. 89 on Linux (Falco), 56 on Windows (Sigma). Measures whether the rule alerts. |
 | **Repetition** | One accepted measurement of a case, build and mode. Invalid attempts are kept and replaced; valid misses are results and are never re-run. |
 

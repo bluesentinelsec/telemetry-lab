@@ -19,12 +19,7 @@ BUILD_TIME="${BUILD_TIME:-unknown}"
 LINUX_CONFIGS="linux-c-glibc linux-c-musl linux-cpp-libstdcxx linux-cpp-libcxx linux-go-cgo linux-go-static linux-rust-gnu linux-rust-musl"
 WIN_CONFIGS="windows-c-ucrt windows-c-msvcrt windows-cpp-libstdcxx windows-cpp-libcxx windows-go-cgo windows-go-static windows-rust-msvc-dynamic windows-rust-gnu"
 
-# Primitive rosters differ by OS by exactly one entry:
-# process_exec is the only Linux-only primitive (execve has no Windows analogue,
-# issue #44); every other primitive is built on both OSes. The names drive both the copy
-# glob and the manifest, so a new primitive is added in exactly one place here.
-LINUX_PRIMS="empty file_io spawn process_exec process_enumeration thread_create directory_enumeration memory_allocate pipe_ipc tcp_client tcp_server dns_lookup http_client"
-WIN_PRIMS="empty file_io spawn process_enumeration thread_create directory_enumeration memory_allocate pipe_ipc tcp_client tcp_server dns_lookup http_client"
+PRIMS="empty file_io spawn process_exec process_enumeration thread_create directory_enumeration memory_allocate pipe_ipc tcp_client tcp_server dns_lookup http_client"
 
 # Composite rosters come from the exact-rule catalogs; pilots are no longer shipped.
 # find1 <dir> <find-args...> -> first matching file path (fails loudly if none).
@@ -38,9 +33,7 @@ find1() {
 
 assemble() {
   local os="$1" configs="$2"
-  local prims
-  if [ "$os" = linux ]; then prims="$LINUX_PRIMS"
-  else prims="$WIN_PRIMS"; fi
+  local prims="$PRIMS"
   local name="telemetry-lab-${VERSION}-${os}"
   local root="${OUT}/${name}"
   rm -rf "$root"
@@ -60,10 +53,7 @@ assemble() {
     cp "$(find1 "$COMP/tap" -path '*/windows/tap.exe')"  "$root/tap/tap.exe"
   fi
 
-  # Primitives, per config, plus the substrate-verification records. The -name
-  # predicate is built from the OS roster ($prims), so a primitive absent on a
-  # given config (e.g. a Linux-only one under a Windows config) simply never
-  # matches -- no per-config special-casing needed.
+  # Primitives and substrate verification records for each configuration.
   local nameargs=()
   for p in $prims; do
     nameargs+=( -name "$p" -o )
@@ -76,6 +66,16 @@ assemble() {
     if [ "$os" = linux ]; then chmod +x "$dst"/* 2>/dev/null || true; fi
     find "$COMP/$cfg" -name 'substrate-*.json' -exec cp {} "$root/substrate/" \; 2>/dev/null || true
   done
+
+  if [ "$os" = windows ]; then
+    for cfg in $configs; do
+      for exe in empty process_exec; do
+        test -s "$root/ttp-primitives/$cfg/$exe.exe" || {
+          echo "::error::missing $cfg/$exe.exe" >&2; exit 1
+        }
+      done
+    done
+  fi
 
   # Fixed support plus the independently rule-mapped composite artifacts.
   if [ "$os" = linux ]; then

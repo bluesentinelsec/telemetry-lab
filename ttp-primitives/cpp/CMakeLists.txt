@@ -34,10 +34,6 @@ add_subdirectory(tcp_server)
 add_subdirectory(dns_lookup)
 add_subdirectory(http_client)
 
-# Linux-only: process_exec replaces the running process image via execve, which
-# has no Windows equivalent (see issue #44).
-if(UNIX)
-  add_subdirectory(process_exec)
-endif()
+add_subdirectory(process_exec)
 
 add_subdirectory(tests)

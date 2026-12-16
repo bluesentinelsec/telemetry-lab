@@ -7,6 +7,10 @@ from pathlib import Path
 from engine import MeasurementError
 
 
+# Use the same released child for every launcher, even in a filtered plan.
+EXEC_TARGET = ('windows-c-ucrt', 'empty')
+
+
 def classify(raw, returncode):
     try:
         rows = [json.loads(line) for line in Path(raw).read_text(encoding='utf-8-sig').splitlines() if line.strip()]
@@ -88,7 +92,10 @@ class Primitives:
         """
         if self.os != 'windows':
             return []
-        names = sorted({(slot['config'], slot['case']) for slot in slots})
+        names = {(slot['config'], slot['case']) for slot in slots}
+        if any(case == 'process_exec' for _, case in names):
+            names.add(EXEC_TARGET)
+        names = sorted(names)
         for config, case in names:
             load(self.bundle/'ttp-primitives'/config/(case+'.exe'))
         return [f'{config}/{case}.exe' for config, case in names]
@@ -106,6 +113,9 @@ class Primitives:
                     host=self.host, language=slot['config'].split('-')[1], runtime='-'.join(slot['config'].split('-')[2:]))
         for key,value in meta.items(): cmd += ['--meta',f'{key}={value}']
         cmd += ['--', str(exe)]
+        if self.os == 'windows' and slot['case'] == 'process_exec':
+            config, case = EXEC_TARGET
+            cmd.append(str(self.bundle/'ttp-primitives'/config/(case+'.exe')))
         # An ambiguous timeout is not automatically attributed to infrastructure.
         # Preserve it as a behavior failure rather than hide a possible runtime hang.
         try:

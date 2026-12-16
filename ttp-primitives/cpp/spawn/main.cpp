@@ -3,6 +3,9 @@
  *
  *   Create one child process and wait for it to exit, exercising the
  *   process-lifecycle telemetry family.
+ *   On Windows the child runs a command interpreter. process_exec instead
+ *   runs a fixed executable directly. On Linux spawn creates a child while
+ *   process_exec replaces the current image and keeps its PID.
  *
  * Behavior
  *   1. Start a child process that runs a no-op command (true on Linux, cmd /c
