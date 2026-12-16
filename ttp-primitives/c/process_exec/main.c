@@ -1,24 +1,45 @@
 /*
  * TTP primitive: process_exec
  *
- *   Replace the current process image with a no-op program, exercising the
- *   execve telemetry path without process creation.
+ *   Run a no-op executable directly, without a shell. spawn always creates
+ *   a child and on Windows runs a command through the interpreter.
  *
  * Behavior
- *   1. Locate the program true through the PATH environment variable.
- *   2. Replace the current process image with it by execve, passing the single
- *      argument "true"; no new process is created.
- *   3. Exit with the status of true (0), or exit 1 if the exec fails.
+ *   1. Linux: resolve true on PATH and replace this process image with it.
+ *      The PID stays the same and no child is created.
+ *   2. Windows: launch the supplied absolute path to the fixed C UCRT empty.exe
+ *      as one child and wait for it. Windows creates a new PID.
+ *   3. Exit zero on success and nonzero on launch or target failure.
  *
  * Remarks
- *   Linux only: Windows has no operation that replaces a process image in
- *   place, so the primitive is not built there. Uses execlp, so the C library
- *   performs the PATH search.
+ *   Uses execlp on Linux and CreateProcessW on Windows.
  */
 
+#ifdef _WIN32
+#include <windows.h>
+
+int wmain(int argc, wchar_t **argv) {
+    if (argc != 2) return 1;
+
+    STARTUPINFOW startup = {0};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION child;
+    if (!CreateProcessW(argv[1], NULL, NULL, NULL, FALSE, 0, NULL, NULL,
+                        &startup, &child)) {
+        return 1;
+    }
+    CloseHandle(child.hThread);
+    DWORD code;
+    int ok = WaitForSingleObject(child.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+             GetExitCodeProcess(child.hProcess, &code) && code == 0;
+    CloseHandle(child.hProcess);
+    return ok ? 0 : 1;
+}
+#else
 #include <unistd.h>
 
 int main(void) {
     execlp("true", "true", (char *)0);
     return 1; /* only reached if exec failed */
 }
+#endif

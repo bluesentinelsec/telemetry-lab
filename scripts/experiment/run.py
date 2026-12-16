@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 from engine import DEFAULT_RETRIES, IntegrityError, campaign, write_json
-from primitives import Primitives, WARM_UP
+from primitives import EXEC_TARGET, Primitives, WARM_UP
 from composites import LinuxComposites, WindowsComposites
 from batch_composites import LinuxBatch, WindowsBatch
 
@@ -146,6 +146,9 @@ def main():
         subdir='coverage/' if a.cohort=='composites' else ''
         native=prefix+subdir+slot['case']+suffix
         relevant=common+[native]+[name for name in expected if name.startswith(prefix) and (name.endswith('.dll') or name.endswith('build-manifest.json'))]
+        if a.cohort == 'primitives' and os_name == 'windows' and slot['case'] == 'process_exec':
+            config, case = EXEC_TARGET
+            relevant.append(f'ttp-primitives/{config}/{case}.exe')
         for name in relevant:
             if sha(a.bundle/name)!=expected[name]:raise IntegrityError('Frozen artifact changed: '+name)
         for name,digest in external.items():

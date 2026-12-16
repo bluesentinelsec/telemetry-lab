@@ -92,11 +92,4 @@ jobs:
       - name: Test
         working-directory: ttp-primitives/rust
         shell: bash
-        # process_exec is Linux-only (no exec-replace on Windows, issue #44); the
-        # other twelve Rust primitives build and run on both OSes.
-        run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            cargo test --release --workspace --exclude process_exec
-          else
-            cargo test --release
-          fi
+        run: cargo test --release --workspace

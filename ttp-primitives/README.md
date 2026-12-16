@@ -1,10 +1,26 @@
 # Primitive implementation scope
 
-Release builds contain 13 Linux cases and 12 Windows cases, each across eight configurations. This gives 104 Linux and 96 Windows test/configuration combinations. Windows configurations cover C (UCRT/MSVCRT), C++ (libstdc++/libc++ on UCRT), Go (cgo/pure Go) and Rust (MSVC target on dynamic UCRT / GNU target on dynamic msvcrt) -- the same eight configurations as the Windows TTP composites. Windows Rust primitives were added in v0.7.0.
+Release builds contain 13 cases on each platform, each across eight configurations. This gives 104 test/configuration combinations per platform. Windows configurations cover C (UCRT/MSVCRT), C++ (libstdc++/libc++ on UCRT), Go (cgo/pure Go) and Rust (MSVC target on dynamic UCRT / GNU target on dynamic msvcrt) -- the same eight configurations as the Windows TTP composites. Windows Rust primitives were added in v0.7.0.
 
-Both platforms build `empty`, `file_io`, `spawn`, `process_enumeration`, `thread_create`, `directory_enumeration`, `memory_allocate`, `pipe_ipc`, `tcp_client`, `tcp_server`, `dns_lookup`, and `http_client`. Linux additionally builds `process_exec`, which replaces the process image with `execve`.
+Both platforms build `empty`, `file_io`, `spawn`, `process_exec`, `process_enumeration`, `thread_create`, `directory_enumeration`, `memory_allocate`, `pipe_ipc`, `tcp_client`, `tcp_server`, `dns_lookup`, and `http_client`.
 
-CI verifies native execution and runtime linkage. Existing archived experiment campaigns used only `empty`, `file_io`, and `spawn` on Windows: 18 Windows combinations and 122 total combinations. Adding source and CI coverage does not retroactively expand those datasets. The nine added Windows cases require collector-level lab qualification before inclusion in a new experiment.
+## Process lifecycle and direct execution
+
+`spawn` creates a child and waits for it. Windows runs a command interpreter.
+C and C++ use the runtime's `system` wrapper, which can introduce a second
+interpreter. Go and Rust start the interpreter directly.
+
+`process_exec` invokes a no-op executable without a shell. Linux replaces
+the current image with `true` under the same PID. Windows creates one child
+and waits for its exit. Both Windows cases therefore include process creation.
+Compare runtime effects within each case and OS. The difference between the
+Windows cases also includes the choice of target program.
+
+The Windows runner passes the absolute path of `ttp-primitives/windows-c-ucrt/empty.exe`
+as the sole argument to every `process_exec.exe`. Reusing this one release
+artifact holds the child's runtime constant. For example, from the bundle root
+in PowerShell, run `.\ttp-primitives\windows-go-static\process_exec.exe (Resolve-Path .\ttp-primitives\windows-c-ucrt\empty.exe).Path`.
+Earlier campaigns retain their original rosters.
 
 Composite scope is separate: see [TTP composite scope](../ttp-composite/SCOPE.md).
 

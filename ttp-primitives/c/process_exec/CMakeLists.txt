@@ -1,2 +1,5 @@
 add_executable(process_exec main.c)
+if(MINGW)
+  target_link_options(process_exec PRIVATE -municode)
+endif()
 install(TARGETS process_exec RUNTIME DESTINATION .)

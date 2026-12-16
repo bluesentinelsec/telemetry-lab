@@ -1,24 +1,34 @@
 //! TTP primitive: process_exec
 //!
-//!   Replace the current process image with a no-op program, exercising the
-//!   execve telemetry path without process creation.
+//!   Run a no-op executable directly, without a shell. spawn always creates
+//!   a child and on Windows runs a command through the interpreter.
 //!
 //! Behavior
-//!   1. Locate the program true through the PATH environment variable.
-//!   2. Replace the current process image with it by execve, passing the single
-//!      argument "true"; no new process is created.
-//!   3. Exit with the status of true (0), or exit 1 if the exec fails.
+//!   1. Linux: resolve true on PATH and replace this process image with it.
+//!      The PID stays the same and no child is created.
+//!   2. Windows: launch the supplied absolute path to the fixed C UCRT empty.exe
+//!      as one child and wait for it. Windows creates a new PID.
+//!   3. Exit zero on success and nonzero on launch or target failure.
 //!
 //! Remarks
-//!   Linux only: Windows has no operation that replaces a process image in
-//!   place, so the primitive is not built there. Uses
-//!   std::os::unix::process::CommandExt::exec on Command::new("true"), which
-//!   searches PATH.
+//!   Uses CommandExt::exec on Linux and Command::status on Windows.
 
-use std::os::unix::process::CommandExt;
 use std::process::Command;
 
+#[cfg(windows)]
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if let (Some(target), None) = (args.next(), args.next()) {
+        if Command::new(target).status().is_ok_and(|s| s.success()) {
+            return;
+        }
+    }
+    std::process::exit(1);
+}
+
+#[cfg(unix)]
+fn main() {
+    use std::os::unix::process::CommandExt;
     // exec never returns on success; the returned Error means the exec failed.
     let _err = Command::new("true").exec();
     std::process::exit(1);

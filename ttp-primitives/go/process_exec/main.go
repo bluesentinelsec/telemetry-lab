@@ -1,21 +1,17 @@
 // TTP primitive: process_exec
 //
-//   Replace the current process image with a no-op program, exercising the
-//   execve telemetry path without process creation.
+//   Run a no-op executable directly, without a shell. spawn always creates
+//   a child and on Windows runs a command through the interpreter.
 //
 // Behavior
-//   1. Locate the program true through the PATH environment variable.
-//   2. Replace the current process image with it by execve, passing the single
-//      argument "true"; no new process is created.
-//   3. Exit with the status of true (0), or exit 1 if the exec fails.
+//   1. Linux: resolve true on PATH and replace this process image with it.
+//      The PID stays the same and no child is created.
+//   2. Windows: launch the supplied absolute path to the fixed C UCRT empty.exe
+//      as one child and wait for it. Windows creates a new PID.
+//   3. Exit zero on success and nonzero on launch or target failure.
 //
 // Remarks
-//   Linux only: Windows has no operation that replaces a process image in
-//   place, so the primitive is not built there. Resolves the path itself with
-//   exec.LookPath, then calls syscall.Exec once with the resolved path and the
-//   current environment. Go performs the exec through direct system calls
-//   without the C runtime, so anchor_cgo.go imports cgo to make the
-//   CGO_ENABLED=1 build link the platform C runtime.
+//   Uses LookPath and syscall.Exec. anchor_cgo.go preserves the cgo axis.
 
 //go:build linux
 
