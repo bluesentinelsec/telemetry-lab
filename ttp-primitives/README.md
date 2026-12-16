@@ -6,9 +6,15 @@ Both platforms build `empty`, `file_io`, `spawn`, `process_exec`, `process_enume
 
 ## Process lifecycle and direct execution
 
-`spawn` creates a child and waits for it. Windows runs a command interpreter.
-C and C++ use the runtime's `system` wrapper, which can introduce a second
-interpreter. Go and Rust start the interpreter directly.
+`spawn` starts one shell and waits for a successful exit. All four languages
+use `/bin/sh -c true` on Linux and `cmd.exe /d /c exit 0` on Windows.
+Both commands are shell builtins on the lab hosts. Windows uses the shell
+path in `ComSpec` and `/d` disables AutoRun. The expected process tree is
+`spawn → sh` or `spawn.exe → cmd.exe`, with no grandchildren.
+
+In v0.10.0, Linux Go and Rust launched `/usr/bin/true` directly, and
+Windows C and C++ launched a second `cmd.exe`. Keep those measurements
+separate from runs using this common shell workload.
 
 `process_exec` invokes a no-op executable without a shell. Linux replaces
 the current image with `true` under the same PID. Windows creates one child

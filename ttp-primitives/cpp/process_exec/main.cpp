@@ -1,8 +1,8 @@
 /*
  * TTP primitive: process_exec
  *
- *   Run a no-op executable directly, without a shell. spawn always creates
- *   a child and on Windows runs a command through the interpreter.
+ *   Run a no-op executable directly, without a shell. spawn starts
+ *   one shell child and waits for it on both platforms.
  *
  * Behavior
  *   1. Linux: resolve true on PATH and replace this process image with it.
