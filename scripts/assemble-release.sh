@@ -3,7 +3,7 @@
 #
 # Usage: assemble-release.sh <version> <components-dir> <out-dir>
 #
-# <components-dir> holds the artifacts of the latest green main runs of the build
+# <components-dir> holds the artifacts of the selected successful runs of the build
 # workflows (each artifact in a subdir named after it): the primitive bundles
 # (one per config, named by config), plus tmon-linux, tmon-windows, and tap.
 # Produces telemetry-lab-<version>-linux.tar.gz and -windows.zip with the
