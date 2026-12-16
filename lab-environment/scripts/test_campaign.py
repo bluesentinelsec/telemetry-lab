@@ -111,10 +111,18 @@ class SourceTests(unittest.TestCase):
         with mock.patch.object(sys, 'argv', ['campaign.py', 'start', '--release', 'v0.5.1', '--branch', 'feat/x']), \
                 mock.patch('sys.stderr'), self.assertRaises(SystemExit):
             campaign.main()
-        source = (HERE / 'campaign.py').read_text()
-        # Workflows the branch did not run fall back to main, and the bundle records which run came from where.
-        self.assertIn("args.branch if args.branch and green_run(workflow, args.branch) else 'main'", source)
-        self.assertIn('ci_run_branches=branches', source)
+        import ci_components
+        # Only the workflow absent from the feature branch should use main.
+        with mock.patch.object(ci_components, 'WORKFLOWS', ('build-c', 'build-go')), \
+                mock.patch.object(subprocess, 'check_output', side_effect=[
+                    '[{"databaseId": 11}]', '[]', '[{"databaseId": 22}]']) as gh:
+            runs = ci_components.select_runs(campaign.REPO, 'feat/x', {})
+        self.assertEqual(runs, {'build-c': 11, 'build-go': 22})
+        commands = [call.args[0] for call in gh.call_args_list]
+        self.assertEqual([cmd[cmd.index('--branch') + 1] for cmd in commands], ['feat/x', 'feat/x', 'main'])
+        for cmd in commands:
+            self.assertNotIn('--status', cmd)
+        self.assertIn('ci_run_branches=branches', (HERE / 'campaign.py').read_text())
 
 
 class DestroyTests(unittest.TestCase):

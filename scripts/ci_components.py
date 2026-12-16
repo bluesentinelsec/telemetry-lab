@@ -31,10 +31,9 @@ def latest(repo, workflow, branch, commit=None):
     return rows[0]['databaseId'] if rows else None
 
 
-def download_components(repo, destination, branch='main', pins=None):
+def select_runs(repo, branch, pins):
     """Freeze the selection before waiting. Only absent feature workflows use main."""
-    pins = pins or {}
-    runs, branches = {}, {}
+    runs = {}
     for workflow in WORKFLOWS:
         ref = pins.get(workflow)
         if ref and len(ref) != 40:
@@ -46,7 +45,12 @@ def download_components(repo, destination, branch='main', pins=None):
         if not rid:
             raise SystemExit(f'No {workflow} run for {branch}' + (f' at {ref}' if ref else ''))
         runs[workflow] = rid
+    return runs
 
+
+def download_components(repo, destination, branch='main', pins=None):
+    runs = select_runs(repo, branch, pins or {})
+    branches = {}
     for workflow, rid in runs.items():
         url = f'repos/{repo}/actions/runs/{rid}'
         label = f'{workflow} run {rid}'
