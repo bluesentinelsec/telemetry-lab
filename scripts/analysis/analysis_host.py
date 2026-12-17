@@ -22,7 +22,7 @@ from pathlib import Path
 HOME = Path(os.environ.get('TELEMETRY_LAB_CAMPAIGNS', Path.home() / 'telemetry-lab-campaigns'))
 HERE = Path(__file__).parent
 NAME = 'telemetry-lab-analysis'
-CODE = ['measure.py', 'analyze.py', 'figs.py', 'paper.py', 'mechanisms.py']
+CODE = ['provenance.py', 'measure.py', 'analyze.py', 'figs.py', 'paper.py', 'mechanisms.py']
 PACKAGES = 'python3-numpy python3-scipy python3-matplotlib python3-reportlab fonts-dejavu'
 BOOT = f'''#!/bin/bash
 export DEBIAN_FRONTEND=noninteractive
@@ -145,7 +145,8 @@ def run(args):
     if not args.skip_measure:
         steps += [f'rm -rf /data/m && python3 code/measure.py {uri} /data/m . {args.workers} > /data/measure.log 2>&1',
                   'if grep -q ERROR /data/measure.log; then grep -A6 ERROR /data/measure.log | head -40; exit 1; fi']
-    steps += [f'python3 code/mechanisms.py {uri} /data/out', 'python3 code/analyze.py /data/m /data/out', 'python3 code/figs.py /data/out',
+    steps += ['rm -rf /data/out', f"python3 code/analyze.py /data/m /data/out {state['id']}",
+              f'python3 code/mechanisms.py {uri} /data/out', 'python3 code/figs.py /data/out',
               f"python3 code/paper.py /data/out /data/out/{args.paper_name}", f'aws s3 sync --only-show-errors --exclude fig.pkl /data/out {uri}/analysis/']
     print(run_on(state, made, ' && '.join(steps)))
     print(f'Results are under {uri}/analysis/; `fetch` downloads the summaries')

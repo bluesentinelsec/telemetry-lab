@@ -5,7 +5,7 @@ usage: measure.py <campaign s3 uri> <out dir> [host filter regex] [workers]
 
 Writes <out>/{lp,lc,wp,wc}/<host>.jsonl: Linux/Windows primitives (p) and composites (c).
 """
-import json, csv, collections as co, sys, os, re, subprocess, tarfile, tempfile, shutil, io, glob, traceback
+import json, csv, collections as co, sys, os, re, subprocess, tarfile, tempfile, shutil, glob, traceback
 from pathlib import Path
 from multiprocessing import Pool
 BUCKET = PFX = None; OUT = Path('.'); TMP = os.environ.get('ANALYSIS_TMP', '/data/tmp')
@@ -111,7 +111,7 @@ def compact(e): return len(json.dumps({'event_id': e['event_id'], 'fields': e['f
 def capnum(p): return int(p.rsplit('-', 1)[1])
 
 def windows_composites(host, tmp):
-    rows = []; dll = co.defaultdict(co.Counter)
+    dll = co.defaultdict(co.Counter)
     ks = [k for k in keys(f'{PFX}/{host["path"]}/composites/') if k.endswith('.tar.gz')]
     slots = {}
     for k in sorted(ks, key=lambda k: ('recovery' in k, k)):
@@ -188,7 +188,11 @@ def configure(uri, out):
 if __name__ == '__main__':
     P = sys.argv[1].rstrip('/'); FILT = sys.argv[3] if len(sys.argv) > 3 else '.'; W = int(sys.argv[4]) if len(sys.argv) > 4 else 20
     configure(P, sys.argv[2]); os.makedirs(TMP, exist_ok=True); OUT.mkdir(parents=True, exist_ok=True)
-    idx = json.loads(sh('aws', 's3', 'cp', f'{P}/index.json', '-')); json.dump(idx, open(OUT / 'index.json', 'w'))
+    for name in ('campaign.json', 'index.json'):
+        fetch(f'{PFX}/{name}', str(OUT / name))
+    idx = json.loads((OUT / 'index.json').read_bytes())
+    if not idx['complete'] or idx['id'] != PFX.split('/')[-1]:
+        raise SystemExit('Run campaign.py verify successfully before analysis')
     jobs = [(o, h) for o in ('linux', 'windows') for h in idx['hosts'][o] if re.search(FILT, h['id'])]
     with Pool(W, initializer=configure, initargs=(P, sys.argv[2])) as pool:
         for hid, res, err in pool.imap_unordered(work, jobs):

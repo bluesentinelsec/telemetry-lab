@@ -6,6 +6,7 @@ from unittest import mock
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import measure  # noqa: E402
+from provenance import validate
 
 LCFG = ['linux-c-musl', 'linux-c-glibc', 'linux-rust-musl', 'linux-rust-gnu', 'linux-cpp-libstdcxx', 'linux-cpp-libcxx', 'linux-go-static', 'linux-go-cgo']
 WCFG = ['windows-c-msvcrt', 'windows-c-ucrt', 'windows-rust-gnu', 'windows-rust-msvc-dynamic', 'windows-cpp-libstdcxx', 'windows-cpp-libcxx', 'windows-go-static', 'windows-go-cgo']
@@ -70,12 +71,20 @@ class Readers(unittest.TestCase):
         self.assertEqual(measure.ns('1970-01-01T00:00:01.5Z'), 1_500_000_000)
 
 
-def synthetic(root, hosts=4):
+def synthetic(root, hosts=4, reps=None, uniform=False):
     """Rows shaped like measure.py output: every build differs in volume, Go misses one Linux rule, Rust misses one Windows rule."""
     for sub in ('lp', 'lc', 'wp', 'wc'): (root / sub).mkdir(parents=True)
-    for h in range(hosts):
+    reps = reps or [2] * hosts
+    plan = dict(id='test-campaign', created='2026-10-01T11:30:00Z', seed=17,
+                source={'release': 'v0.42.1'}, controller_commit='e' * 40,
+                repetitions=sum(reps), expected={}, hosts={})
+    for os in ('linux', 'windows'):
+        plan[os] = dict(sha256='a' * 64)
+        plan[os + '_version'] = '0.42.1'
+        plan['hosts'][os] = []
+    for h, count in enumerate(reps):
         lp, wp, lc, wc = [], [], [], []
-        for rep in (1, 2):
+        for rep in range(1, count + 1):
             for i, g in enumerate(LCFG):
                 for case, extra in (('empty', 0), ('file_io', 9), ('tcp_client', 14), ('process_exec', 30)):
                     n = 10 * (i + 1) + extra + (h % 2 if 'go' in g else 0)
@@ -83,7 +92,7 @@ def synthetic(root, hosts=4):
                                    type_bytes={'memory': (n - 2) * 200, 'process': 400}, names={'mmap': n - 2 - i, f'sys{i}': i, 'exit_group': 1, 'exit': 1}, span_ms=1.0,
                                    teardown=2, seq=['exec', 'exit'] if case == 'empty' and rep == 1 else None))
                 for case, rule in (('reverse_shell', 'Redirect STDOUT/STDIN to Network Connection in Container'), ('file_read', 'Read sensitive file')):
-                    hit = not (case == 'reverse_shell' and 'go' in g)
+                    hit = uniform or not (case == 'reverse_shell' and 'go' in g)
                     for mode in ('active', 'control'):
                         fired = hit if mode == 'active' else None
                         lc.append(dict(host=f'linux-{h:03}', rep=rep, attempt=1, config=g, case=case, mode=mode, target_rule=rule, fired=fired, rescored=None, batch='b', valid=True,
@@ -95,14 +104,115 @@ def synthetic(root, hosts=4):
                                    type_bytes={'syscall': (n - 6) * 150}, names={'NtClose': n - 6 - i, f'Nt{i}': i, 'image:ntdll.dll': 1, f'image:rt{i}.dll': 1}, span_ms=8.0, teardown=None, seq=None))
                 for case in ('local_identity', 'help_parent'):
                     for mode in ('active', 'control'):
-                        alert = mode == 'active' and not (case == 'local_identity' and 'rust' in b)
+                        alert = mode == 'active' and (uniform or 'rust' not in b or case != 'local_identity')
                         wc.append(dict(host=f'windows-{h:03}', rep=rep, profile='standard', build=b, case=case, mode=mode, outcome='alert' if alert else 'control-pass' if mode == 'control' else 'valid-miss',
                                        rule_id='r-' + case, capture=0, recovery=False, processes=1, events=20 + i, bytes=(20 + i) * 500, by_id={'1': 1, '5': 1, '7': 18 + i}, bytes_by_id={'1': 700, '5': 300, '7': (18 + i) * 500},
                                        image_loads=18 + i, n_dlls=18 + i, dlls=None, target_records=int(alert), target_ids={'1': 1} if alert else {}, target_bytes=700 * int(alert), alerts=int(alert),
                                        alert_rules=['Rule ' + case] if alert else [], alert_levels={'high': 1} if alert else {}))
         for sub, rows, name in (('lp', lp, 'linux'), ('lc', lc, 'linux'), ('wp', wp, 'windows'), ('wc', wc, 'windows')):
-            (root / sub / f'{name}-{h:03}.jsonl').write_text(jl(rows))
-        (root / 'wc' / f'windows-{h:03}.dll.json').write_text(json.dumps({b: {'ntdll.dll': 4, f'rt{i}.dll': 4} for i, b in enumerate(WB)}))
+            host = name if len(reps) == 1 else f'{name}-{h:03}'
+            for row in rows:
+                row['host'] = host
+            (root / sub / f'{host}.jsonl').write_text(jl(rows))
+            if sub.endswith('p'):
+                plan['hosts'][name].append(dict(id=host, repetitions=count, complete=True, accepted={}))
+            group = 'primitives' if sub.endswith('p') else 'composites'
+            plan['hosts'][name][h]['accepted'][group] = len(rows)
+            plan['expected'].setdefault(name, {})[group] = len(rows) // count * sum(reps)
+        (root / 'wc' / f'{host}.dll.json').write_text(json.dumps({b: {'ntdll.dll': 4, f'rt{i}.dll': 4} for i, b in enumerate(WB)}))
+
+
+    (root / 'campaign.json').write_text(json.dumps(plan))
+    (root / 'index.json').write_text(json.dumps(dict(plan, verified='2026-10-01T13:01:00Z', complete=True)))
+
+
+class CampaignReport(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.m = root / 'm'
+        self.out = root / 'out'
+
+    def stage(self, script, *args):
+        run = subprocess.run([sys.executable, str(HERE / script), *args], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        self.assertNotIn('RuntimeWarning', run.stderr)
+
+    def report(self, reps, uniform=False):
+        from pypdf import PdfReader
+        synthetic(self.m, reps=reps, uniform=uniform)
+        self.stage('analyze.py', self.m, self.out, 'test-campaign')
+        self.stage('figs.py', self.out)
+        (self.out / 'mechanisms.json').write_text(json.dumps(dict(campaign_id='test-campaign', sampled_hosts=['windows'])))
+        pdf = self.out / 'paper.pdf'
+        self.stage('paper.py', self.out, pdf)
+        data = json.loads((self.out / 'facts.json').read_text())
+        pages = PdfReader(pdf).pages
+        self.assertEqual(len(pages), 6)
+        content = ' '.join(page.extract_text() for page in pages)
+        for value in ('test-campaign', 'v0.42.1', '2026-10-01T11:30:00Z',
+                      f'{sum(reps)} repetitions', data['campaign']['manifest_sha256'],
+                      f"{sum(data['rows'].values()):,} accepted measurements"):
+            self.assertIn(value, content)
+        self.assertNotIn('v0.9.0', content)
+        self.assertNotIn('200 repetitions', content)
+        return data
+
+    def test_quick_start(self):
+        facts = self.report([2], uniform=True)
+        self.assertIsNone(facts['linux_primitives']['fingerprint'])
+        self.assertIsNone(facts['windows_primitives']['icc_median'])
+        self.assertTrue(facts['windows_first_run_effect'])
+        self.assertEqual(facts['windows_detection']['differing'], {})
+
+        image = self.out / 'fig/f2_floor.png'
+        image.write_bytes(image.read_bytes() + b'changed')
+        run = subprocess.run([sys.executable, str(HERE / 'paper.py'), self.out, self.out / 'other.pdf'],
+                             text=True, capture_output=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn('Figure digest mismatch', run.stderr)
+
+    def test_one_observation_omits_variance(self):
+        synthetic(self.m, reps=[1])
+        self.stage('analyze.py', self.m, self.out)
+        facts = json.loads((self.out / 'facts.json').read_text())
+        self.assertIsNone(facts['linux_primitives']['cv'])
+        self.assertIsNone(facts['windows_primitives']['kruskal'])
+        self.assertIsNone(facts['sysmon']['cv'])
+
+    def test_three_hosts_one_run_each(self):
+        facts = self.report([1, 1, 1])
+        self.assertIsNone(facts['windows_first_run_effect'])
+        self.assertIsNone(facts['sysmon']['events_per_run_by_rep'])
+        self.assertIsNone(facts['linux_primitives']['kruskal'])
+        self.assertIsNone(facts['linux_primitives']['rep1_over_rep2'])
+        self.assertEqual(facts['linux_primitives']['fingerprint']['test_runs'], 32)
+
+    def test_uneven_pool_compares_only_paired_hosts(self):
+        synthetic(self.m, reps=[2, 1])
+        self.stage('analyze.py', self.m, self.out)
+        facts = json.loads((self.out / 'facts.json').read_text())
+        self.assertEqual(facts['windows_first_primitives']['runs_per_cell'], 1)
+        self.assertEqual(facts['windows_first_run_effect']['C msvcrt']['first'], 300)
+        self.assertIsNone(facts['windows_first_primitives']['cv'])
+        self.assertIsNone(facts['windows_primitives']['icc_median'])
+
+    def test_wrong_campaign_incomplete_index_and_duplicate_rows_are_rejected(self):
+        synthetic(self.m, reps=[1])
+        rows = [json.loads(line) for line in (self.m / 'lp/linux.jsonl').read_text().splitlines()]
+        cohort = {'linux': {'primitives': rows}}
+        with self.assertRaisesRegex(ValueError, 'requested campaign'):
+            validate(self.m, cohort, 'some-other-campaign')
+        with self.assertRaisesRegex(ValueError, 'row counts'):
+            validate(self.m, {'linux': {'primitives': rows[:-1]}})
+        rows[1] = rows[0]
+        with self.assertRaisesRegex(ValueError, 'duplicate'):
+            validate(self.m, cohort)
+        index = self.m / 'index.json'
+        index.write_text(json.dumps(dict(json.loads(index.read_text()), complete=False)))
+        with self.assertRaisesRegex(ValueError, 'verification failed'):
+            validate(self.m, cohort)
 
 
 class Analyze(unittest.TestCase):

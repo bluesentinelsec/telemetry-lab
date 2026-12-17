@@ -132,6 +132,12 @@ Every line carries a `record` discriminator:
 | `event` | `kind` ∈ {`syscall`,`fork`,`exec`,`exit`}, `ts_ns`, `pid`, `tid`, `comm`, plus per-kind fields below |
 | `summary` | `syscall_events`, `failed_syscalls`, `total_events`, `processes`, `dropped`, `target_exit_code` |
 
+`pid` is the process ID (TGID), and `tid` identifies the individual thread.
+The summary counts distinct observed TGIDs, including children that exit
+without calling exec. Fork records also capture thread creation. Their
+`child_pid` is the new task ID, so counting fork records overstates the
+number of processes for multithreaded runtimes.
+
 Per-kind `event` fields:
 
 | kind | fields |

@@ -1,12 +1,8 @@
 # Campaign analysis
 
-Turns a campaign archive into the numbers, figures and paper for one data set. Every claim comes from
-the campaign being analyzed: `facts.json` holds each number the paper cites and `mechanisms.json` holds
-the evidence for each statement about why a rule's outcome differs. Nothing is carried over from another
-campaign.
-
-The raw evidence never leaves AWS. The analysis runs on a short-lived host next to the archive and only
-the summaries (facts, figures, the paper) are downloaded.
+The analysis host reads one verified campaign from S3. It generates a descriptive PDF,
+figures and structured results. Only the summaries need to leave AWS. Run
+`campaign.py verify` first and keep the campaign's local state file.
 
 ## Run it
 
@@ -22,9 +18,6 @@ written under `<campaign prefix>/analysis/` in the archive bucket, with the code
 `analysis/code/`. `run --skip-measure` reuses the per-run rows already on the host. `exec -- <command>`
 runs one shell command on the host.
 
-The 200-repetition campaign takes about 6 minutes to measure on the default `c7i.8xlarge` and under
-5 minutes for the remaining stages.
-
 ## Stages
 
 | Stage | Input | Output |
@@ -33,11 +26,29 @@ The 200-repetition campaign takes about 6 minutes to measure on the default `c7i
 | `mechanisms.py` | Sysmon captures from a few sampled Windows hosts | `mechanisms.json`: the fields a build-dependent rule reads, per build |
 | `analyze.py` | the per-run rows | `facts.json` and `fig.pkl` |
 | `figs.py` | `facts.json`, `fig.pkl` | seven figures |
-| `paper.py` | `facts.json`, `mechanisms.json`, figures | the paper for campaign 20261208T173458Z-v0-8-0 (v0.8.0) |
+| `paper.py` | `facts.json`, `mechanisms.json`, figures | `paper.pdf` with the campaign identity, measurements and provenance |
 
-`measure.py`, `analyze.py` and `figs.py` take the repetition and host counts from the data. `paper.py` is
-the prose for one campaign: it reads every number from that campaign's facts, but its text names the rules
-that differed in that campaign and must be reviewed before it is reused for another.
+The measurement directory includes the original `campaign.json` and `index.json`.
+Analysis checks the requested ID, verification status, planned and accepted
+counts, host assignments and unique measurement slots. A partial host filter
+can help diagnose a reader problem but cannot produce a complete report.
+
+## Interpreting smaller runs
+
+- Repetitions are numbered locally on each host. Comparisons of the first
+  two repetitions include only hosts with both. ICC requires at least two
+  such hosts and nonzero variation.
+- A single host cannot supply an independent host for the build classifier.
+  A single observation per cell cannot estimate repeatability. Unavailable
+  statistics appear as `null` in the facts and a dash in report tables.
+- Kruskal–Wallis summaries skip constant cases and cells with fewer than
+  five runs per build. Chi-square results require expected counts of at
+  least five in every cell. These are exploratory summaries. Repeated runs
+  on a host can be correlated.
+- The detection chart compares active target alert counts. Equal alert
+  counts can include misses. Inspect the underlying evidence before
+  attributing a difference to a runtime. Sampled mechanisms are separate
+  from complete campaign totals.
 
 ## What the measurement does
 
@@ -59,8 +70,9 @@ outcome differs by build but not why.
 ## Tests
 
 ```
+python3 -m pip install numpy scipy matplotlib reportlab pypdf
 python3 -m unittest discover -s scripts/analysis -p 'test_*.py'
 ```
 
-The tests build small archives and synthetic per-run rows; they need `numpy` and `scipy`, and render the
-figures when `matplotlib` is installed.
+The suite builds small archives and synthetic campaigns, renders figures,
+and checks the generated PDFs against the input campaigns.

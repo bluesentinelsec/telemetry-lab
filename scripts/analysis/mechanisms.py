@@ -91,7 +91,7 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     facts = dict(
-        sampled_hosts=[h['id'] for h in hosts],
+        campaign_id=index['id'], sampled_hosts=[h['id'] for h in hosts],
         command_lines={case: {build: [dict(outcome=o, image=i, command_line=c, runs=n) for (o, i, c), n in counter.most_common(6)] for build, counter in sorted(builds.items())}
                        for case, builds in lines.items()},
         alert_modules={rule: dict(rule_file=titles.get(rule), by_build={build: [dict(mode=m, module=mod, signed=s, signature=sig, alerts=n) for (m, mod, s, sig), n in counter.most_common(8)]
