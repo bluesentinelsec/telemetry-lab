@@ -14,9 +14,16 @@
 
 use std::fs;
 
+fn count_entries(path: impl AsRef<std::path::Path>) -> std::io::Result<usize> {
+    fs::read_dir(path)?.try_fold(0, |count, entry| entry.map(|_| count + 1))
+}
+
 fn main() {
     let root = if cfg!(windows) { "C:\\" } else { "/" };
-    let entries = fs::read_dir(root).expect("open filesystem root");
-    let count = entries.flatten().count();
+    let count = count_entries(root).expect("read filesystem root");
     std::process::exit(if count > 0 { 0 } else { 1 });
 }
+
+#[cfg(test)]
+#[path = "tests/unit/mod.rs"]
+mod tests;

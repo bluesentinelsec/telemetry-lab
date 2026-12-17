@@ -28,8 +28,10 @@ constexpr std::size_t kPage = 4096u;
 
 int main() {
     std::vector<char> buf(kAllocBytes);
+    // Preserve each page write in optimized builds.
+    volatile char* pages = buf.data();
     for (std::size_t i = 0; i < kAllocBytes; i += kPage) {
-        buf[i] = static_cast<char>(i);
+        pages[i] = 1;
     }
     return 0;
 }

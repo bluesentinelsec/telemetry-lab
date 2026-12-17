@@ -1,30 +1,32 @@
 /*
  * TTP primitive: spawn
  *
- *   Create one child process and wait for it to exit, exercising the
- *   process-lifecycle telemetry family.
- *   On Windows the child runs a command interpreter. process_exec instead
- *   runs a fixed executable directly. On Linux spawn creates a child while
- *   process_exec replaces the current image and keeps its PID.
+ *   Start one shell child and wait for it. process_exec runs an executable
+ *   without a shell and on Linux replaces the current image in place.
  *
  * Behavior
- *   1. Start a child process that runs a no-op command (true on Linux, cmd /c
- *      exit on Windows).
- *   2. Wait for the child to exit.
- *   3. Exit 0 if the child exits with status 0, nonzero otherwise.
+ *   1. Launch /bin/sh -c true on Linux or cmd.exe /d /c exit 0 on Windows.
+ *      The shell runs a builtin and starts no further processes.
+ *   2. Wait for the shell to exit.
+ *   3. Return zero only if the shell launched and exited successfully.
  *
  * Remarks
- *   Uses system(), which runs the command line through the command interpreter
- *   (sh -c on Linux, cmd.exe /c on Windows), so the direct child is the
- *   interpreter. The command lines are "true" on Linux and "cmd /c exit 0" on
- *   Windows.
+ *   On Linux, system() starts /bin/sh. On Windows, _wspawnl starts the
+ *   shell named by ComSpec directly. Wrapping cmd.exe in system() would
+ *   start a second interpreter. The /d flag disables AutoRun commands.
  */
 
+#ifdef _WIN32
+#include <process.h>
+#endif
 #include <stdlib.h>
 
 int main(void) {
 #ifdef _WIN32
-    return system("cmd /c exit 0") != 0;
+    const wchar_t *shell = _wgetenv(L"ComSpec");
+    if (!shell || !*shell) return 1;
+    return _wspawnl(_P_WAIT, shell, shell, L"/d", L"/c", L"exit", L"0",
+                    (const wchar_t *)0) != 0;
 #else
     return system("true") != 0;
 #endif

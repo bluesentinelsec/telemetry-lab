@@ -13,18 +13,17 @@
  *
  * Remarks
  *   The primitive is read-only and opens no individual process. On Linux uses
- *   opendir and readdir and counts an entry when its first character is a
- *   digit.
+ *   opendir and readdir and counts entries with all-digit names.
  */
 
 #ifdef _WIN32
 #include <windows.h>
 #include <tlhelp32.h>
 
-int main(void) {
+int count_processes(void) {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) {
-        return 1;
+        return -1;
     }
     PROCESSENTRY32 pe;
     pe.dwSize = sizeof pe;
@@ -35,25 +34,36 @@ int main(void) {
         } while (Process32Next(snap, &pe));
     }
     CloseHandle(snap);
-    return procs > 0 ? 0 : 1;
+    return procs;
 }
 #else
-#include <ctype.h>
+#include <string.h>
 #include <dirent.h>
 
-int main(void) {
-    DIR *proc = opendir("/proc");
+int count_processes(const char *path) {
+    DIR *proc = opendir(path);
     if (!proc) {
-        return 1;
+        return -1;
     }
     int pids = 0;
     struct dirent *e;
     while ((e = readdir(proc)) != 0) {
-        if (isdigit((unsigned char)e->d_name[0])) {
+        size_t digits = strspn(e->d_name, "0123456789");
+        if (digits > 0 && e->d_name[digits] == '\0') {
             pids++;
         }
     }
     closedir(proc);
-    return pids > 0 ? 0 : 1;
+    return pids;
+}
+#endif
+
+#ifndef PRIMITIVE_UNIT_TEST
+int main(void) {
+#ifdef _WIN32
+    return count_processes() > 0 ? 0 : 1;
+#else
+    return count_processes("/proc") > 0 ? 0 : 1;
+#endif
 }
 #endif

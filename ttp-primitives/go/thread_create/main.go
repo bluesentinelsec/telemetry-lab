@@ -27,11 +27,15 @@ import (
 )
 
 func main() {
+	runWorker(func() {})
+}
+
+func runWorker(work func()) {
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
-		// no-op worker; the lifecycle is the signal, not the work
 		defer wg.Done()
+		work()
 	}()
 	wg.Wait()
 }

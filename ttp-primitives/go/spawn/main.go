@@ -1,22 +1,17 @@
 // TTP primitive: spawn
 //
-//   Create one child process and wait for it to exit, exercising the
-//   process-lifecycle telemetry family.
-//   On Windows the child runs a command interpreter. process_exec instead
-//   runs a fixed executable directly. On Linux spawn creates a child while
-//   process_exec replaces the current image and keeps its PID.
+//   Start one shell child and wait for it. process_exec runs an executable
+//   without a shell and on Linux replaces the current image in place.
 //
 // Behavior
-//   1. Start a child process that runs a no-op command (true on Linux, cmd /c
-//      exit on Windows).
-//   2. Wait for the child to exit.
-//   3. Exit 0 if the child exits with status 0, nonzero otherwise.
+//   1. Launch /bin/sh -c true on Linux or cmd.exe /d /c exit 0 on Windows.
+//      The shell runs a builtin and starts no further processes.
+//   2. Wait for the shell to exit.
+//   3. Return zero only if the shell launched and exited successfully.
 //
 // Remarks
-//   Uses os/exec to start the program directly, with no intermediate shell:
-//   true on Linux, cmd with arguments /c exit on Windows. Go creates the child
-//   through direct system calls without the C runtime, so anchor_cgo.go
-//   imports cgo to make the CGO_ENABLED=1 build link the platform C runtime.
+//   os/exec starts the shell directly. Windows ComSpec identifies cmd.exe
+//   and /d disables AutoRun commands. anchor_cgo.go preserves the cgo axis.
 
 package main
 
@@ -29,9 +24,9 @@ import (
 func main() {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/c", "exit")
+		cmd = exec.Command(os.Getenv("ComSpec"), "/d", "/c", "exit", "0")
 	} else {
-		cmd = exec.Command("true")
+		cmd = exec.Command("/bin/sh", "-c", "true")
 	}
 	if err := cmd.Run(); err != nil {
 		os.Exit(1)

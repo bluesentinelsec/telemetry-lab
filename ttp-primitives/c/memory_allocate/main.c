@@ -27,8 +27,10 @@ int main(void) {
     if (!buf) {
         return 1;
     }
+    /* Keep page faults observable even when the buffer is immediately freed. */
+    volatile unsigned char *pages = buf;
     for (size_t i = 0; i < ALLOC_BYTES; i += PAGE) {
-        buf[i] = (unsigned char)i;
+        pages[i] = 1;
     }
     free(buf);
     return 0;

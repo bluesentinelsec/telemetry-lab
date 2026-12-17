@@ -28,8 +28,12 @@ import (
 )
 
 func main() {
-	addrs, err := net.DefaultResolver.LookupHost(context.Background(), "localhost")
-	if err != nil || len(addrs) < 1 {
+	if !resolveHost("localhost") {
 		os.Exit(1)
 	}
+}
+
+func resolveHost(host string) bool {
+	addrs, err := net.DefaultResolver.LookupHost(context.Background(), host)
+	return err == nil && len(addrs) > 0
 }

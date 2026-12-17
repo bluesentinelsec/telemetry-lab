@@ -92,13 +92,13 @@ int main() {
         return 1;
     }
     char buf[sizeof(msg)];
-    int got = recv(srv, buf, n, 0);
+    int got = recv(srv, buf, n, MSG_WAITALL);
 
     closesocket(cli);
     closesocket(srv);
     closesocket(lst);
     WSACleanup();
-    return got == n ? 0 : 1;
+    return got == n && std::memcmp(buf, msg, n) == 0 ? 0 : 1;
 }
 #else
 int main() {
@@ -136,11 +136,11 @@ int main() {
         return 1;
     }
     char buf[sizeof(msg)];
-    ssize_t got = recv(srv, buf, n, 0);
+    ssize_t got = recv(srv, buf, n, MSG_WAITALL);
 
     close(cli);
     close(srv);
     close(lst);
-    return got == static_cast<ssize_t>(n) ? 0 : 1;
+    return got == static_cast<ssize_t>(n) && std::memcmp(buf, msg, n) == 0 ? 0 : 1;
 }
 #endif

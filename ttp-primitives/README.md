@@ -6,9 +6,15 @@ Both platforms build `empty`, `file_io`, `spawn`, `process_exec`, `process_enume
 
 ## Process lifecycle and direct execution
 
-`spawn` creates a child and waits for it. Windows runs a command interpreter.
-C and C++ use the runtime's `system` wrapper, which can introduce a second
-interpreter. Go and Rust start the interpreter directly.
+`spawn` starts one shell and waits for a successful exit. All four languages
+use `/bin/sh -c true` on Linux and `cmd.exe /d /c exit 0` on Windows.
+Both commands are shell builtins on the lab hosts. Windows uses the shell
+path in `ComSpec` and `/d` disables AutoRun. The expected process tree is
+`spawn → sh` or `spawn.exe → cmd.exe`, with no grandchildren.
+
+In v0.10.0, Linux Go and Rust launched `/usr/bin/true` directly, and
+Windows C and C++ launched a second `cmd.exe`. Keep those measurements
+separate from runs using this common shell workload.
 
 `process_exec` invokes a no-op executable without a shell. Linux replaces
 the current image with `true` under the same PID. Windows creates one child
@@ -23,6 +29,43 @@ in PowerShell, run `.\ttp-primitives\windows-go-static\process_exec.exe (Resolve
 Earlier campaigns retain their original rosters.
 
 Composite scope is separate: see [TTP composite scope](../ttp-composite/SCOPE.md).
+
+## Testing the primitives
+
+The Unit Tests workflow runs CTest, Go tests and Cargo tests on Linux and
+Windows. All 13 cases have executable smoke tests in each language. Native
+unit tests also exercise directory counts on a fixture, process enumeration
+and localhost resolution, including invalid inputs. The Go worker test
+blocks the goroutine and checks that its caller waits for it.
+
+The four build workflows run the native tests again for each runtime, then
+run the shared Python suite on the actual staged binaries before upload.
+The suite requires one test per case and checks the staged roster. For
+example, from the repository root with a staged build and Python 3.10+:
+
+```sh
+python3 ttp-primitives/testing/test_primitives.py dist/linux-c-glibc
+```
+
+On Linux, install `strace` and allow tracing child processes. The tests check
+process trees and waits, directory reads, the local hosts file, and exact
+file, pipe and loopback byte streams. A separate run measures peak resident
+memory to catch optimized-away allocations.
+
+On Windows, run from an elevated shell on an isolated test runner, e.g.
+`python ttp-primitives/testing/test_primitives.py dist/windows-c-ucrt`.
+The tests use debug events for process and thread lifetimes, process
+counters for peak working set and file/pipe I/O, and a short system-wide
+kernel network trace for each TCP case. Only the tested PID's loopback
+endpoints and byte counts are checked. The trace contains metadata, not
+payloads, and stays in the temporary test directory until cleanup. The
+programs themselves compare received bytes. OS counters alone cannot
+identify individual file or pipe contents, or distinguish Go scheduler
+threads from a goroutine.
+
+These checks run outside experimental data collection. Test harnesses
+and traces are excluded from release bundles. Use a fresh build for new
+measurements. Optimized older builds could omit the page-touch workload.
 
 ## Source layout
 

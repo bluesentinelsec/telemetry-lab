@@ -24,7 +24,12 @@
 #include <string>
 
 int main() {
-    const auto path = std::filesystem::temp_directory_path() / "ttp_file_io.dat";
+    std::error_code ec;
+    const auto dir = std::filesystem::temp_directory_path(ec);
+    if (ec) {
+        return 1;
+    }
+    const auto path = dir / "ttp_file_io.dat";
 
     {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
@@ -40,12 +45,10 @@ int main() {
         }
         const std::string content((std::istreambuf_iterator<char>(in)),
                                   std::istreambuf_iterator<char>());
-        if (content.empty()) {
+        if (content != "telemetry-lab\n") {
             return 1;
         }
     }
 
-    std::error_code ec;
-    std::filesystem::remove(path, ec);
-    return 0;
+    return std::filesystem::remove(path, ec) ? 0 : 1;
 }

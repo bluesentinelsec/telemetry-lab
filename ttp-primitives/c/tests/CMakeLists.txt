@@ -48,3 +48,6 @@ target_compile_definitions(c-primitive-tests PRIVATE
 add_dependencies(c-primitive-tests ${C_PRIMITIVE_TARGETS})
 
 catch_discover_tests(c-primitive-tests)
+
+include(../../testing/query_tests.cmake)
+add_query_tests(c)

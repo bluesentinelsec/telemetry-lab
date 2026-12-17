@@ -7,11 +7,13 @@ on:
     branches: [main]
     paths:
       - 'ttp-primitives/cpp/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-cpp.yml'
   pull_request:
     paths:
       - 'ttp-primitives/cpp/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-cpp.yml'
 
@@ -41,7 +43,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y cmake git python3 clang libc++-dev libc++abi-dev
+          apt-get install -y strace cmake git python3 clang libc++-dev libc++abi-dev
 
       - name: Configure (CMake)
         working-directory: ttp-primitives/cpp
@@ -53,7 +55,7 @@ jobs:
 
       - name: Test
         working-directory: ttp-primitives/cpp/build
-        run: ctest --output-on-failure
+        run: ctest --no-tests=error --timeout 30 --output-on-failure
 
       # Stage the primitives on their own; the Catch2 harness is not installed.
       - name: Stage primitives
@@ -68,6 +70,10 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        timeout-minutes: 4
+        run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
@@ -120,7 +126,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=toolchains/${{ matrix.toolchain }}.cmake
           cmake --build build
-          ctest --test-dir build --output-on-failure
+          ctest --no-tests=error --timeout 30 --test-dir build --output-on-failure
 
       - name: Stage primitives
         working-directory: ttp-primitives/cpp
@@ -149,6 +155,11 @@ jobs:
             | awk '$3 ~ /\/ucrt64\//{print $3}' | sort -u \
             | while read -r dll; do cp -v "$dll" "$distdir/"; done
           echo "bundle contents:"; ls -l "$distdir"
+
+      - name: Check primitive behavior
+        timeout-minutes: 4
+        shell: pwsh
+        run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7

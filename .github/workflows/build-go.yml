@@ -7,11 +7,13 @@ on:
     branches: [main]
     paths:
       - 'ttp-primitives/go/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-go.yml'
   pull_request:
     paths:
       - 'ttp-primitives/go/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-go.yml'
 
@@ -40,10 +42,12 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y golang gcc python3
+          apt-get install -y strace golang gcc python3
 
       - name: Test
         working-directory: ttp-primitives/go
+        env:
+          CGO_ENABLED: ${{ matrix.cgo }}
         run: go test ./...
 
       # The Go axis is selected by CGO_ENABLED, not a toolchain file. Build each
@@ -63,6 +67,10 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        timeout-minutes: 4
+        run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
@@ -106,7 +114,7 @@ jobs:
 
       - name: Test
         working-directory: ttp-primitives/go
-        run: go test ./empty/... ./file_io/... ./spawn/... ./process_exec/... ./process_enumeration/... ./thread_create/... ./directory_enumeration/... ./memory_allocate/... ./pipe_ipc/... ./tcp_client/... ./tcp_server/... ./dns_lookup/... ./http_client/...
+        run: go test ./...
 
       - name: Build and stage primitives
         working-directory: ttp-primitives/go
@@ -121,6 +129,11 @@ jobs:
             --config ${{ matrix.config }} `
             --json substrate-${{ matrix.config }}.json `
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        timeout-minutes: 4
+        shell: pwsh
+        run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7

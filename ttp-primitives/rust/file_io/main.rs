@@ -21,6 +21,9 @@ use std::fs;
 fn main() {
     let path = env::temp_dir().join("ttp_file_io.dat");
     fs::write(&path, b"telemetry-lab\n").expect("write temp file");
-    let _contents = fs::read(&path).expect("read temp file");
-    let _ = fs::remove_file(&path);
+    let contents = fs::read(&path).expect("read temp file");
+    fs::remove_file(&path).expect("delete temp file");
+    if contents != b"telemetry-lab\n" {
+        std::process::exit(1);
+    }
 }

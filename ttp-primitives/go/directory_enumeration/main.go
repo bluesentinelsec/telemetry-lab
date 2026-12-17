@@ -28,11 +28,15 @@ func main() {
 	if runtime.GOOS == "windows" {
 		root = `C:\`
 	}
-	entries, err := os.ReadDir(root)
+	if countEntries(root) <= 0 {
+		os.Exit(1)
+	}
+}
+
+func countEntries(path string) int {
+	entries, err := os.ReadDir(path)
 	if err != nil {
-		os.Exit(1)
+		return -1
 	}
-	if len(entries) == 0 {
-		os.Exit(1)
-	}
+	return len(entries)
 }

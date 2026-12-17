@@ -37,7 +37,7 @@ var checksum byte
 func main() {
 	buf := make([]byte, allocBytes)
 	for i := 0; i < allocBytes; i += page {
-		buf[i] = byte(i)
+		buf[i] = 1
 		checksum += buf[i]
 	}
 	runtime.KeepAlive(buf)

@@ -17,8 +17,14 @@
 
 use std::net::ToSocketAddrs;
 
-fn main() {
-    let addrs = ("localhost", 80u16).to_socket_addrs().expect("resolve localhost");
-    let count = addrs.count();
-    std::process::exit(if count >= 1 { 0 } else { 1 });
+fn resolve_host(host: &str) -> bool {
+    (host, 80u16).to_socket_addrs().is_ok_and(|addrs| addrs.count() > 0)
 }
+
+fn main() {
+    std::process::exit(if resolve_host("localhost") { 0 } else { 1 });
+}
+
+#[cfg(test)]
+#[path = "tests/unit/mod.rs"]
+mod tests;

@@ -28,6 +28,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"net"
 	"os"
@@ -57,7 +58,7 @@ func main() {
 		os.Exit(1)
 	}
 	buf := make([]byte, len(req))
-	if _, err := io.ReadFull(srv, buf); err != nil {
+	if _, err := io.ReadFull(srv, buf); err != nil || !bytes.Equal(buf, req) {
 		os.Exit(1)
 	}
 	// echo reply back to the client
@@ -65,7 +66,7 @@ func main() {
 		os.Exit(1)
 	}
 	reply := make([]byte, len(req))
-	if _, err := io.ReadFull(cli, reply); err != nil {
+	if _, err := io.ReadFull(cli, reply); err != nil || !bytes.Equal(reply, req) {
 		os.Exit(1)
 	}
 }

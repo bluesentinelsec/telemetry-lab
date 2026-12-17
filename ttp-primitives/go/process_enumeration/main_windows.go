@@ -28,17 +28,17 @@ import (
 	"unsafe"
 )
 
-func main() {
+func countProcesses() int {
 	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		os.Exit(1)
+		return -1
 	}
 	defer syscall.CloseHandle(snap)
 
 	var pe syscall.ProcessEntry32
 	pe.Size = uint32(unsafe.Sizeof(pe))
 	if err := syscall.Process32First(snap, &pe); err != nil {
-		os.Exit(1)
+		return -1
 	}
 	procs := 0
 	for {
@@ -47,7 +47,11 @@ func main() {
 			break
 		}
 	}
-	if procs == 0 {
+	return procs
+}
+
+func main() {
+	if countProcesses() <= 0 {
 		os.Exit(1)
 	}
 }

@@ -2,11 +2,8 @@
 
 // Shared Catch2 support for the C and C++ primitive test suites.
 //
-// A primitive is measured as a standalone executable, so its main() cannot be
-// linked into a test binary, and wrapping its logic in a library to make it
-// linkable would add a call boundary to the very artifact under measurement.
-// The tests therefore spawn the built primitive and assert on its exit code,
-// which is the same shape the Go and Rust suites use.
+// Smoke tests launch the real executable. query_tests.c also tests query
+// routines directly, and test_primitives.py observes the staged binaries.
 
 #include <cstdlib>
 #include <string>

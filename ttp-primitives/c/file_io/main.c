@@ -19,6 +19,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #ifdef _WIN32
 #include <windows.h>
@@ -69,11 +70,7 @@ int main(void) {
     }
     char buf[32];
     size_t got = fread(buf, 1, sizeof buf, in);
+    ok = !ferror(in) && got == length && memcmp(buf, msg, length) == 0;
     fclose(in);
-    if (got == 0) {
-        return 1;
-    }
-
-    remove(path);
-    return 0;
+    return remove(path) == 0 && ok ? 0 : 1;
 }

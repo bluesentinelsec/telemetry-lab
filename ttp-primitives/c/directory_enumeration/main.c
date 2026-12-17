@@ -18,26 +18,26 @@
 #ifdef _WIN32
 #include <windows.h>
 
-int main(void) {
-    WIN32_FIND_DATA fd;
-    HANDLE h = FindFirstFile("C:\\*", &fd);
+int count_entries(const char *path) {
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(path, &fd);
     if (h == INVALID_HANDLE_VALUE) {
-        return 1;
+        return -1;
     }
     int entries = 0;
     do {
         entries++;
-    } while (FindNextFile(h, &fd));
+    } while (FindNextFileA(h, &fd));
     FindClose(h);
-    return entries > 0 ? 0 : 1;
+    return entries;
 }
 #else
 #include <dirent.h>
 
-int main(void) {
-    DIR *d = opendir("/");
+int count_entries(const char *path) {
+    DIR *d = opendir(path);
     if (!d) {
-        return 1;
+        return -1;
     }
     int entries = 0;
     struct dirent *e;
@@ -45,6 +45,16 @@ int main(void) {
         entries++;
     }
     closedir(d);
-    return entries > 0 ? 0 : 1;
+    return entries;
+}
+#endif
+
+#ifndef PRIMITIVE_UNIT_TEST
+int main(void) {
+#ifdef _WIN32
+    return count_entries("C:\\*") > 0 ? 0 : 1;
+#else
+    return count_entries("/") > 0 ? 0 : 1;
+#endif
 }
 #endif

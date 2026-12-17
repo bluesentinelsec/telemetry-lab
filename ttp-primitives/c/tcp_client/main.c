@@ -77,13 +77,13 @@ int main(void) {
         return 1;
     }
     char buf[sizeof(msg)];
-    int got = recv(srv, buf, n, 0);
+    int got = recv(srv, buf, n, MSG_WAITALL);
 
     closesocket(cli);
     closesocket(srv);
     closesocket(lst);
     WSACleanup();
-    return got == n ? 0 : 1;
+    return got == n && memcmp(buf, msg, n) == 0 ? 0 : 1;
 }
 #else
 #include <arpa/inet.h>
@@ -125,11 +125,11 @@ int main(void) {
         return 1;
     }
     char buf[sizeof(msg)];
-    ssize_t got = recv(srv, buf, n, 0);
+    ssize_t got = recv(srv, buf, n, MSG_WAITALL);
 
     close(cli);
     close(srv);
     close(lst);
-    return got == (ssize_t)n ? 0 : 1;
+    return got == (ssize_t)n && memcmp(buf, msg, n) == 0 ? 0 : 1;
 }
 #endif
