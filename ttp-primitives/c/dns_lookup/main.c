@@ -23,7 +23,7 @@
 #include <ws2tcpip.h>
 #include <string.h>
 
-int main(void) {
+int resolve_host(const char *host) {
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
         return 1;
@@ -33,7 +33,7 @@ int main(void) {
     memset(&hints, 0, sizeof hints);
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo("localhost", "80", &hints, &res) != 0 || res == 0) {
+    if (getaddrinfo(host, "80", &hints, &res) != 0 || res == 0) {
         WSACleanup();
         return 1;
     }
@@ -45,16 +45,22 @@ int main(void) {
 #include <netdb.h>
 #include <string.h>
 
-int main(void) {
+int resolve_host(const char *host) {
     struct addrinfo hints;
     struct addrinfo *res = 0;
     memset(&hints, 0, sizeof hints);
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo("localhost", "80", &hints, &res) != 0 || res == 0) {
+    if (getaddrinfo(host, "80", &hints, &res) != 0 || res == 0) {
         return 1;
     }
     freeaddrinfo(res);
     return 0;
+}
+#endif
+
+#ifndef PRIMITIVE_UNIT_TEST
+int main(void) {
+    return resolve_host("localhost");
 }
 #endif

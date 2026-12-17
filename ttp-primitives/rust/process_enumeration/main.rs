@@ -18,13 +18,18 @@
 //!   directly; no third-party crate is used.
 
 #[cfg(not(windows))]
+fn is_pid(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_digit())
+}
+
+#[cfg(not(windows))]
 fn count_processes() -> usize {
     let entries = std::fs::read_dir("/proc").expect("open /proc");
     let mut pids = 0usize;
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if !name.is_empty() && name.chars().all(|c| c.is_ascii_digit()) {
+        if is_pid(&name) {
             pids += 1;
         }
     }
@@ -93,3 +98,7 @@ fn count_processes() -> usize {
 fn main() {
     std::process::exit(if count_processes() > 0 { 0 } else { 1 });
 }
+
+#[cfg(test)]
+#[path = "tests/unit/mod.rs"]
+mod tests;

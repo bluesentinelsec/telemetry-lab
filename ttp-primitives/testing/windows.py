@@ -50,40 +50,48 @@ def observe(test, binary, args, env, folder):
     with subprocess.Popen([binary, *args], cwd=folder, env=env, creationflags=DEBUG_PROCESS,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
         live = set()
-        while True:
-            event = Event()
-            check(kernel.WaitForDebugEvent(ct.byref(event), max(1, int((deadline - time.monotonic()) * 1000))))
-            data = event.data
-            resume = DBG_CONTINUE
-            if event.kind == CREATE_PROCESS:
-                live.add(event.pid)
-                if data[0]:
+        try:
+            while True:
+                event = Event()
+                check(kernel.WaitForDebugEvent(ct.byref(event), max(1, int((deadline - time.monotonic()) * 1000))))
+                data = event.data
+                resume = DBG_CONTINUE
+                if event.kind == CREATE_PROCESS:
+                    live.add(event.pid)
+                    if data[0]:
+                        kernel.CloseHandle(w.HANDLE(data[0]))
+                    if event.pid == proc.pid:
+                        handle = w.HANDLE(data[1])
+                    else:
+                        name = ct.create_unicode_buffer(32768)
+                        length = w.DWORD(len(name))
+                        check(kernel.QueryFullProcessImageNameW(w.HANDLE(data[1]), 0, name, ct.byref(length)))
+                        result.children.append(PureWindowsPath(name.value).name.lower())
+                elif event.kind == LOAD_DLL and data[0]:
                     kernel.CloseHandle(w.HANDLE(data[0]))
-                if event.pid == proc.pid:
-                    handle = w.HANDLE(data[1])
-                else:
-                    name = ct.create_unicode_buffer(32768)
-                    length = w.DWORD(len(name))
-                    check(kernel.QueryFullProcessImageNameW(w.HANDLE(data[1]), 0, name, ct.byref(length)))
-                    result.children.append(PureWindowsPath(name.value).name.lower())
-            elif event.kind == LOAD_DLL and data[0]:
-                kernel.CloseHandle(w.HANDLE(data[0]))
-            elif event.kind == CREATE_THREAD and event.pid == proc.pid:
-                result.threads += 1
-            elif event.kind == EXIT_PROCESS:
-                live.remove(event.pid)
-                if event.pid == proc.pid:
-                    mem = Memory(ct.sizeof(Memory))
-                    check(psapi.GetProcessMemoryInfo(handle, ct.byref(mem), mem.cb))
-                    result.peak = mem.peak
-                    counters = (ct.c_uint64 * 6)()
-                    check(kernel.GetProcessIoCounters(handle, ct.byref(counters)))
-                    result.read, result.written = counters[3:5]
-            elif event.kind == EXCEPTION and data[0] & 0xffffffff != 0x80000003:
-                resume = DBG_EXCEPTION_NOT_HANDLED
-            check(kernel.ContinueDebugEvent(event.pid, event.tid, resume))
-            if not live:
-                break
+                elif event.kind == CREATE_THREAD and event.pid == proc.pid:
+                    result.threads += 1
+                elif event.kind == EXIT_PROCESS:
+                    live.remove(event.pid)
+                    if event.pid == proc.pid:
+                        test.assertFalse(live, "parent exited with a live child")
+                        mem = Memory(ct.sizeof(Memory))
+                        check(psapi.GetProcessMemoryInfo(handle, ct.byref(mem), mem.cb))
+                        result.peak = mem.peak
+                        counters = (ct.c_uint64 * 6)()
+                        check(kernel.GetProcessIoCounters(handle, ct.byref(counters)))
+                        result.read, result.written = counters[3:5]
+                elif event.kind == EXCEPTION and data[0] & 0xffffffff != 0x80000003:
+                    resume = DBG_EXCEPTION_NOT_HANDLED
+                check(kernel.ContinueDebugEvent(event.pid, event.tid, resume))
+                if not live:
+                    break
+        except BaseException:
+            # A debuggee cannot finish exiting until its debugger releases it.
+            for pid in live | {proc.pid}:
+                kernel.DebugActiveProcessStop(pid)
+            proc.kill()
+            raise
         output = proc.communicate(timeout=5)
         test.assertEqual(proc.returncode, 0, output)
         test.assertEqual(output, (b"", b""))
@@ -118,10 +126,17 @@ def check_network(test, binary, env, folder, exchanges):
     """
     rows = subprocess.check_output(["powershell", "-NoProfile", "-Command", script],
                                    cwd=folder, timeout=20, text=True)
-    sends = []
+    streams = {}
+    listener = None
     for line in rows.splitlines():
         pid, size, dst, src, dport, sport = line.split()
         if int(pid) == child.pid:
             test.assertEqual((src, dst), ("16777343", "16777343"))  # 127.0.0.1
-            sends.append(int(size))
-    test.assertEqual(sends, [len(data) for pair in exchanges for data in pair if data])
+            if listener is None:
+                listener = dport
+            test.assertIn(listener, (sport, dport))
+            request = dport == listener
+            client = sport if request else dport
+            totals = streams.setdefault(client, [0, 0])
+            totals[0 if request else 1] += int(size)
+    test.assertEqual(list(streams.values()), [[len(req), len(resp)] for req, resp in exchanges])

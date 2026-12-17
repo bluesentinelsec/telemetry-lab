@@ -26,6 +26,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"net"
 	"os"
@@ -55,7 +56,7 @@ func main() {
 		os.Exit(1)
 	}
 	buf := make([]byte, len(msg))
-	if _, err := io.ReadFull(srv, buf); err != nil {
+	if _, err := io.ReadFull(srv, buf); err != nil || !bytes.Equal(buf, msg) {
 		os.Exit(1)
 	}
 }

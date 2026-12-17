@@ -26,10 +26,10 @@ import (
 	"os"
 )
 
-func main() {
+func countProcesses() int {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
-		os.Exit(1)
+		return -1
 	}
 	pids := 0
 	for _, e := range entries {
@@ -37,7 +37,11 @@ func main() {
 			pids++
 		}
 	}
-	if pids == 0 {
+	return pids
+}
+
+func main() {
+	if countProcesses() <= 0 {
 		os.Exit(1)
 	}
 }

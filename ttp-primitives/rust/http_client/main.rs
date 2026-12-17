@@ -42,7 +42,8 @@ fn exchange(listener: &TcpListener, addr: SocketAddr, request: &[u8]) -> bool {
     }
 
     let mut buf = [0u8; 512];
-    if !matches!(server.read(&mut buf), Ok(n) if n > 0) {
+    let incoming = &mut buf[..request.len()];
+    if server.read_exact(incoming).is_err() || incoming != request {
         return false; // server reads the request
     }
 
@@ -51,7 +52,8 @@ fn exchange(listener: &TcpListener, addr: SocketAddr, request: &[u8]) -> bool {
         return false;
     }
 
-    matches!(client.read(&mut buf), Ok(n) if n > 0) // client reads the response
+    let reply = &mut buf[..resp.len()];
+    client.read_exact(reply).is_ok() && reply == resp
 }
 
 fn main() {

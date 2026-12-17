@@ -49,17 +49,20 @@ static int exchange(SOCKET lst, const struct sockaddr_in *addr, const char *requ
     int rn = (int)strlen(request);
     int ok = send(cli, request, rn, 0) == rn;
 
+    const char *resp = "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    int sn = (int)strlen(resp);
+
     char buf[512];
     if (ok) {
-        ok = recv(srv, buf, sizeof buf, 0) > 0; /* server reads the request */
+        ok = recv(srv, buf, rn, MSG_WAITALL) == rn &&
+             memcmp(buf, request, rn) == 0;
     }
     if (ok) {
-        const char *resp = "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok";
-        int sn = (int)strlen(resp);
         ok = send(srv, resp, sn, 0) == sn;
     }
     if (ok) {
-        ok = recv(cli, buf, sizeof buf, 0) > 0; /* client reads the response */
+        ok = recv(cli, buf, sn, MSG_WAITALL) == sn &&
+             memcmp(buf, resp, sn) == 0;
     }
 
     closesocket(srv);
@@ -134,17 +137,20 @@ static int exchange(int lst, const struct sockaddr_in *addr, const char *request
     size_t rn = strlen(request);
     int ok = send(cli, request, rn, 0) == (ssize_t)rn;
 
+    const char *resp = "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    size_t sn = strlen(resp);
+
     char buf[512];
     if (ok) {
-        ok = recv(srv, buf, sizeof buf, 0) > 0; /* server reads the request */
+        ok = recv(srv, buf, rn, MSG_WAITALL) == (ssize_t)rn &&
+             memcmp(buf, request, rn) == 0;
     }
     if (ok) {
-        const char *resp = "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok";
-        size_t sn = strlen(resp);
         ok = send(srv, resp, sn, 0) == (ssize_t)sn;
     }
     if (ok) {
-        ok = recv(cli, buf, sizeof buf, 0) > 0; /* client reads the response */
+        ok = recv(cli, buf, sn, MSG_WAITALL) == (ssize_t)sn &&
+             memcmp(buf, resp, sn) == 0;
     }
 
     close(srv);

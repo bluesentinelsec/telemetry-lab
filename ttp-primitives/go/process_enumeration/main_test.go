@@ -11,3 +11,9 @@ import (
 func TestProcessEnumerationExitsZero(t *testing.T) {
 	primitivetest.ExitsZero(t)
 }
+
+func TestProcessCountIncludesRunnerAndTest(t *testing.T) {
+	if n := countProcesses(); n < 2 {
+		t.Fatalf("expected at least the runner and test, got %d", n)
+	}
+}

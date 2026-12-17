@@ -3,6 +3,7 @@
 package main
 
 import (
+	"runtime"
 	"testing"
 	"time"
 
@@ -21,6 +22,9 @@ func TestWaitForWorker(t *testing.T) {
 		runWorker(func() {
 			close(started)
 			<-release
+			// Only the worker should exit. An inline callback would
+			// terminate the caller too, so done would never close.
+			runtime.Goexit()
 		})
 		close(done)
 	}()

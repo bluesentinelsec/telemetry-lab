@@ -30,9 +30,9 @@
 
 // Substrate anchor: forces the C++ standard library to be linked. See
 // empty/main.cpp for the full rationale.
-std::string stdlib_anchor;
+static std::string stdlib_anchor;
 
-int main() {
+int resolve_host(const char *host) {
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -44,12 +44,19 @@ int main() {
     std::memset(&hints, 0, sizeof hints);
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    int rc = getaddrinfo("localhost", "80", &hints, &res);
-    if (rc == 0 && res != nullptr) {
+    int rc = getaddrinfo(host, "80", &hints, &res);
+    const bool found = rc == 0 && res != nullptr;
+    if (found) {
         freeaddrinfo(res);
     }
 #ifdef _WIN32
     WSACleanup();
 #endif
-    return (rc == 0 && res != nullptr) ? 0 : 1;
+    return found ? 0 : 1;
 }
+
+#ifndef PRIMITIVE_UNIT_TEST
+int main() {
+    return resolve_host("localhost");
+}
+#endif

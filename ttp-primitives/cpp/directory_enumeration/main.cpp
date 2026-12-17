@@ -18,20 +18,23 @@
 
 #include <filesystem>
 
-int main() {
+int count_entries(const char* path) {
     std::error_code ec;
     int entries = 0;
-#ifdef _WIN32
-    const char* root = "C:\\";
-#else
-    const char* root = "/";
-#endif
-    for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
-        (void)entry;
+    std::filesystem::directory_iterator it(path, ec), end;
+    while (!ec && it != end) {
         entries++;
+        it.increment(ec);
     }
-    if (ec) {
-        return 1;
-    }
-    return entries > 0 ? 0 : 1;
+    return ec ? -1 : entries;
 }
+
+#ifndef PRIMITIVE_UNIT_TEST
+int main() {
+#ifdef _WIN32
+    return count_entries("C:\\") > 0 ? 0 : 1;
+#else
+    return count_entries("/") > 0 ? 0 : 1;
+#endif
+}
+#endif

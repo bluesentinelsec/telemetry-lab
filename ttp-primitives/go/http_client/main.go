@@ -56,8 +56,8 @@ func exchange(ln net.Listener, request string) bool {
 		return false
 	}
 
-	buf := make([]byte, 512)
-	if _, err := srv.Read(buf); err != nil { // server reads the request
+	buf := make([]byte, len(request))
+	if _, err := io.ReadFull(srv, buf); err != nil || string(buf) != request {
 		return false
 	}
 
@@ -66,10 +66,9 @@ func exchange(ln net.Listener, request string) bool {
 		return false
 	}
 
-	if _, err := cli.Read(buf); err != nil && err != io.EOF { // client reads the response
-		return false
-	}
-	return true
+	reply := make([]byte, len(resp))
+	_, err = io.ReadFull(cli, reply)
+	return err == nil && string(reply) == resp
 }
 
 func main() {

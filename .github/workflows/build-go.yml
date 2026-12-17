@@ -114,7 +114,7 @@ jobs:
 
       - name: Test
         working-directory: ttp-primitives/go
-        run: go test ./empty/... ./file_io/... ./spawn/... ./process_exec/... ./process_enumeration/... ./thread_create/... ./directory_enumeration/... ./memory_allocate/... ./pipe_ipc/... ./tcp_client/... ./tcp_server/... ./dns_lookup/... ./http_client/...
+        run: go test ./...
 
       - name: Build and stage primitives
         working-directory: ttp-primitives/go

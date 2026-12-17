@@ -79,10 +79,11 @@ int main(void) {
         return 1;
     }
     char buf[sizeof(req)];
-    int ok = recv(srv, buf, n, 0) == n;
+    int ok = recv(srv, buf, n, MSG_WAITALL) == n;
     ok = ok && send(srv, buf, n, 0) == n; /* echo reply */
     char reply[sizeof(req)];
-    ok = ok && recv(cli, reply, n, 0) == n; /* the client reads the reply */
+    ok = ok && recv(cli, reply, n, MSG_WAITALL) == n; /* the client reads the reply */
+    ok = ok && memcmp(reply, req, n) == 0;
 
     closesocket(cli);
     closesocket(srv);
@@ -130,10 +131,11 @@ int main(void) {
         return 1;
     }
     char buf[sizeof(req)];
-    int ok = recv(srv, buf, n, 0) == (ssize_t)n;
+    int ok = recv(srv, buf, n, MSG_WAITALL) == (ssize_t)n;
     ok = ok && send(srv, buf, n, 0) == (ssize_t)n; /* echo reply */
     char reply[sizeof(req)];
-    ok = ok && recv(cli, reply, n, 0) == (ssize_t)n; /* the client reads the reply */
+    ok = ok && recv(cli, reply, n, MSG_WAITALL) == (ssize_t)n; /* the client reads the reply */
+    ok = ok && memcmp(reply, req, n) == 0;
 
     close(cli);
     close(srv);

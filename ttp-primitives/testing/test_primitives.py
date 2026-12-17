@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 WINDOWS = sys.platform == "win32"
@@ -38,7 +39,7 @@ class PrimitiveTests(unittest.TestCase):
     def must_fail(self, name, *args, **env):
         p = subprocess.run([self.binary(name), *args], env=self.env | env,
                            cwd=self.work, capture_output=True, timeout=15)
-        self.assertGreater(p.returncode, 0, (name, args, p.stderr))
+        self.assertIn(p.returncode, range(1, 256), (name, args, p.stderr))
 
     def test_empty(self):
         trace = self.observe("empty")
@@ -67,6 +68,8 @@ class PrimitiveTests(unittest.TestCase):
         if WINDOWS:
             self.assertEqual(trace.children, ["cmd.exe"])
             self.must_fail("spawn", COMSPEC=str(self.work / "absent.exe"))
+            # This substitute launches but rejects the shell arguments.
+            self.must_fail("spawn", COMSPEC=str(self.binary("process_exec")))
         else:
             linux.check_spawn(self, trace)
 
@@ -98,7 +101,15 @@ class PrimitiveTests(unittest.TestCase):
             # wait4 measures this child only. Measuring the Python runner's
             # cumulative child peak would let an earlier allocation mask a no-op.
             with subprocess.Popen([self.binary("memory_allocate")], cwd=self.work, env=self.env) as child:
-                _, status, usage = os.wait4(child.pid, 0)
+                deadline = time.monotonic() + 15
+                while True:
+                    pid, status, usage = os.wait4(child.pid, os.WNOHANG)
+                    if pid:
+                        break
+                    if time.monotonic() > deadline:
+                        child.kill()
+                        self.fail("memory_allocate timed out")
+                    time.sleep(0.01)
                 child.returncode = os.waitstatus_to_exitcode(status)
                 self.assertEqual(child.returncode, 0)
                 peak = usage.ru_maxrss * 1024
