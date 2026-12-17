@@ -1,12 +1,13 @@
 """Stage 2 of the campaign analysis: facts.json (every number the paper cites) and fig.pkl (arrays for figs.py).
 
 Reads the per-run rows written by measure.py. The repetition count is taken from the data.
-usage: analyze.py <measure dir> <out dir>
+usage: analyze.py <measure dir> <out dir> [expected campaign ID]
 """
 import json, glob, collections as co, statistics as st, sys, pickle
 from pathlib import Path
 import numpy as np
 from scipy import stats
+from provenance import validate
 D = Path(sys.argv[1]); OUT = Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
 def load(sub): return [json.loads(l) for f in sorted(glob.glob(f'{D}/{sub}/*.jsonl')) for l in open(f)]
 LP, WP, LC, WC = load('lp'), load('wp'), load('lc'), load('wc')
@@ -18,16 +19,34 @@ def short(c):
     for a, b in (('cpp-', 'C++ '), ('c-', 'C '), ('rust-', 'Rust '), ('go-', 'Go ')):
         if c.startswith(a): return b + c[len(a):]
     return {'msvcrt': 'C msvcrt', 'ucrt': 'C ucrt', 'libstdcxx': 'C++ libstdcxx', 'libcxx': 'C++ libcxx'}.get(c, c)
-REPS = sum(1 for r in LP if r['case'] == LP[0]['case'] and r['config'] == LP[0]['config'])  # repetitions per build and case
-F = {'repetitions': REPS, 'hosts': dict(linux=len({r['host'] for r in LP}), windows=len({r['host'] for r in WP})), 'rows': dict(linux_primitives=len(LP), windows_primitives=len(WP), linux_composites=len(LC), windows_composites=len(WC))}
-G = {}  # arrays for figures
+campaign = validate(D, {'linux': {'primitives': LP, 'composites': LC},
+                        'windows': {'primitives': WP, 'composites': WC}},
+                    sys.argv[3] if len(sys.argv) > 3 else None)
+REPS = campaign['repetitions']
+F = {'campaign': campaign, 'repetitions': REPS, 'hosts': dict(linux=len({r['host'] for r in LP}), windows=len({r['host'] for r in WP})), 'rows': dict(linux_primitives=len(LP), windows_primitives=len(WP), linux_composites=len(LC), windows_composites=len(WC))}
+G = {'manifest_sha256': campaign['manifest_sha256']}  # arrays for figures
 
 def icc(groups):  # one-way ICC(1) for equal group size k
+    if len(groups) < 2: return None
     g = np.array(groups, float); k = g.shape[1]; n = g.shape[0]
     msb = k * g.mean(1).var(ddof=1); msw = ((g - g.mean(1, keepdims=True)) ** 2).sum() / (n * (k - 1))
     return float((msb - msw) / (msb + (k - 1) * msw)) if msb + msw > 0 else None
 
-for osn, P, cfgs in (('linux', LP, LCFG), ('windows', WP, WCFG), ('windows_first', [r for r in WP if r['rep'] == 1], WCFG), ('windows_second', [r for r in WP if r['rep'] == 2], WCFG)):
+def paired(rows):
+    hosts = {r['host'] for r in rows if r['rep'] == 2}
+    return [r for r in rows if r['host'] in hosts and r['rep'] in (1, 2)]
+
+
+paired_windows = paired(WP)
+paired_linux = paired(LP)
+F['paired_hosts'] = {os: len({r['host'] for r in rows})
+                     for os, rows in [('linux', paired_linux), ('windows', paired_windows)]}
+samples = [('linux', LP, LCFG), ('windows', WP, WCFG)]
+if paired_windows:
+    for label, rep in [('windows_first', 1), ('windows_second', 2)]:
+        samples.append((label, [r for r in paired_windows if r['rep'] == rep], WCFG))
+
+for osn, P, cfgs in samples:
     cases = sorted({r['case'] for r in P}); cell = co.defaultdict(list); byhost = co.defaultdict(lambda: co.defaultdict(dict))
     for r in P: cell[(r['case'], r['config'])].append(r['events']); byhost[(r['case'], r['config'])][r['host']][r['rep']] = r['events']
     N = len(cell[(cases[0], cfgs[0])])  # runs per build and behavior
@@ -35,7 +54,13 @@ for osn, P, cfgs in (('linux', LP, LCFG), ('windows', WP, WCFG), ('windows_first
     cv = np.array([[np.std(cell[(c, g)]) / np.mean(cell[(c, g)]) for g in cfgs] for c in cases])
     full = osn in ('linux', 'windows')
     iccs = {k: (icc([[h[1], h[2]] for h in v.values() if 1 in h and 2 in h]) if full else None) for k, v in byhost.items()}
-    rep_ratio = {k: (float(np.mean([h[1] for h in v.values()]) / np.mean([h[2] for h in v.values()])) if full else 1.0) for k, v in byhost.items()}
+    valid_iccs = [v for v in iccs.values() if v is not None]
+    rep_ratio = []
+    if full:
+        for hosts in byhost.values():
+            pairs = [h for h in hosts.values() if 1 in h and 2 in h]
+            if pairs:
+                rep_ratio.append(sum(h[1] for h in pairs) / sum(h[2] for h in pairs))
     # separation: pairs of builds within a case whose ranges over all runs do not overlap
     sep = tot = same = 0; ident = []
     for i, c in enumerate(cases):
@@ -44,8 +69,9 @@ for osn, P, cfgs in (('linux', LP, LCFG), ('windows', WP, WCFG), ('windows_first
                 tot += 1
                 if lo[i, a] > hi[i, b] or lo[i, b] > hi[i, a]: sep += 1
                 if med[i, a] == med[i, b]: same += 1; ident.append((c, short(cfgs[a]), short(cfgs[b])))
-    kw = {c: stats.kruskal(*[cell[(c, g)] for g in cfgs]) for c in cases}
-    eps = {c: float((kw[c].statistic - len(cfgs) + 1) / (len(cfgs) * N - len(cfgs))) for c in cases}
+    kw = {c: stats.kruskal(*[cell[(c, g)] for g in cfgs]) for c in cases
+          if N >= 5 and len({n for g in cfgs for n in cell[(c, g)]}) > 1}
+    eps = {c: float((kw[c].statistic - len(cfgs) + 1) / (len(cfgs) * N - len(cfgs))) for c in kw}
     floor = {g: st.median(cell[('empty', g)]) for g in cfgs}
     nonempty = [c for c in cases if c != 'empty']
     share = {g: st.median(floor[g] / st.median(cell[(c, g)]) for c in nonempty) for g in cfgs}
@@ -57,13 +83,16 @@ for osn, P, cfgs in (('linux', LP, LCFG), ('windows', WP, WCFG), ('windows_first
         if r['case'] == 'empty':
             etypes[r['config']].update(r['types']); names_e[r['config']].update(r['names']); span[r['config']].append(r['span_ms'])
             if r.get('teardown') is not None: td[r['config']].append(r['teardown'])
-    # runtime fingerprint: nearest-centroid on the event-name histogram; train on even hosts, test on odd hosts
+    # Hold out alternate hosts in sorted order, preserving whole hosts across splits.
     vocab = sorted({n for r in P for n in r['names']}); vi = {n: i for i, n in enumerate(vocab)}
     def vec(r):
-        v = np.zeros(len(vocab)); 
+        v = np.zeros(len(vocab))
         for n, c in r['names'].items(): v[vi[n]] = np.log1p(c)
         return v
-    train = [r for r in P if int(r['host'][-3:]) % 2 == 0]; test = [r for r in P if int(r['host'][-3:]) % 2 == 1]
+    host_ids = sorted({r['host'] for r in P})
+    held_out = set(host_ids[1::2])
+    train = [r for r in P if r['host'] not in held_out]
+    test = [r for r in P if r['host'] in held_out]
     cen = co.defaultdict(list)
     for r in train: cen[(r['case'], r['config'])].append(vec(r))
     keys = list(cen); C = np.array([np.mean(cen[k], 0) for k in keys])
@@ -82,11 +111,11 @@ for osn, P, cfgs in (('linux', LP, LCFG), ('windows', WP, WCFG), ('windows_first
         total_median={short(g): tot_med[g] for g in cfgs}, total_ratio=round(max(tot_med.values()) / min(tot_med.values()), 1),
         per_case_ratio={c: round(float(med[i].max() / med[i].min()), 1) for i, c in enumerate(cases)},
         cv=dict(median=float(np.median(cv)), p90=float(np.percentile(cv, 90)), max=float(cv.max()), zero_variance_cells=int((cv == 0).sum()), cells=int(cv.size),
-                by_build={short(g): float(np.median(cv[:, j])) for j, g in enumerate(cfgs)}),
-        icc_median=float(np.median([v for v in iccs.values() if v is not None] or [np.nan])),
-        rep1_over_rep2=dict(median=float(np.median(list(rep_ratio.values()))), min=float(min(rep_ratio.values())), max=float(max(rep_ratio.values()))),
+                by_build={short(g): float(np.median(cv[:, j])) for j, g in enumerate(cfgs)}) if N > 1 else None,
+        icc_median=float(np.median(valid_iccs)) if valid_iccs else None,
+        rep1_over_rep2=dict(median=float(np.median(rep_ratio)), min=min(rep_ratio), max=max(rep_ratio)) if rep_ratio else None,
         separated_pairs=[sep, tot], identical_median_pairs=[same, ident[:40]],
-        kruskal=dict(min_H=float(min(k.statistic for k in kw.values())), max_p=float(max(k.pvalue for k in kw.values())), epsilon2_min=min(eps.values()), epsilon2_median=float(np.median(list(eps.values())))),
+        kruskal=dict(min_H=float(min(k.statistic for k in kw.values())), max_p=float(max(k.pvalue for k in kw.values())), epsilon2_min=min(eps.values()), epsilon2_median=float(np.median(list(eps.values()))), cases=list(kw)) if kw else None,
         floor_share_pct={short(g): round(100 * share[g], 1) for g in cfgs},
         bytes_per_event={short(g): round(bpe[g][0] / bpe[g][1], 1) for g in cfgs},
         bytes_per_run_median={short(g): float(np.median([r['bytes'] for r in P if r['config'] == g])) for g in cfgs},
@@ -95,10 +124,10 @@ for osn, P, cfgs in (('linux', LP, LCFG), ('windows', WP, WCFG), ('windows_first
         top_names_empty={short(g): [(n, round(c / N, 1)) for n, c in names_e[g].most_common(8)] for g in cfgs},
         span_ms_empty={short(g): round(st.median(span[g]), 2) for g in cfgs},
         teardown_empty={short(g): dict(sorted(co.Counter(td[g]).items())) for g in cfgs} if td else None,
-        fingerprint=dict(test_runs=len(test), histogram_accuracy=ok / len(test), count_only_accuracy=ok_cnt / len(test), confusions=conf.most_common(6)))
+        fingerprint=dict(test_runs=len(test), histogram_accuracy=ok / len(test), count_only_accuracy=ok_cnt / len(test), confusions=conf.most_common(6)) if test else None)
     G[osn] = dict(cases=cases, cfgs=cfgs, med=med, lo=lo, hi=hi, cv=cv, empty={g: cell[('empty', g)] for g in cfgs}, types={g: dict(types[g]) for g in cfgs},
                   etypes={g: {k: v / N for k, v in etypes[g].items()} for g in cfgs}, share=share, floor=floor, cell={f'{c}|{g}': cell[(c, g)] for c in cases for g in cfgs})
-    seqs = {short(r['config']): r['seq'] for r in P if r.get('seq') and r['host'].endswith('000')}
+    seqs = {short(r['config']): r['seq'] for r in P if r.get('seq') and r['host'] == host_ids[0]}
     F[f'{osn}_primitives']['empty_sequence_sample'] = {k: v[:400] for k, v in seqs.items()} if osn == 'linux' else None
     if osn.startswith('windows'):
         im = {short(g): sorted(n[6:] for n in names_e[g] if n.startswith('image:') and names_e[g][n] >= 0.95 * N) for g in cfgs}
@@ -137,14 +166,14 @@ G['lfire'] = {c: [fire[(c, g)][0] for g in LCFG] for c in cases}; G['lrule'] = r
 wact = [r for r in WC if r['mode'] == 'active']; out = co.defaultdict(lambda: [0, 0])
 for r in wact: o = out[(r['profile'], r['case'], r['build'])]; o[0] += r['outcome'] == 'alert'; o[1] += 1
 pcs = sorted({(p, c) for p, c, _ in out})
-wdiff = {f'{p}/{c}': {short(b): out[(p, c, b)][0] for b in WB} for p, c in pcs if any(out[(p, c, b)][0] != out[(p, c, b)][1] for b in WB)}
+wdiff = {f'{p}/{c}': {short(b): out[(p, c, b)][0] for b in WB} for p, c in pcs if len({out[(p, c, b)][0] for b in WB}) > 1}
 chi = {}
 for k, v in wdiff.items():
     a = np.array([[x, REPS - x] for x in v.values()])
-    chi[k] = float(stats.chi2_contingency(a)[1]) if (a[:, 1] > 0).sum() > 1 and a[:, 1].sum() > 5 else None
+    chi[k] = float(stats.chi2_contingency(a)[1]) if a.sum(axis=0).min() >= 5 * len(a) else None
 std = [r for r in WC if r['profile'] == 'standard']
 GROUPS = [('Image load (7)', {7}), ('Process create/terminate (1, 5)', {1, 5}), ('Registry (12-14)', {12, 13, 14}), ('Process access (10)', {10}),
-          ('File events (2, 11, 15, 23, 29)', {2, 11, 15, 23, 26, 29}), ('Other', None)]
+          ('File events (2, 11, 15, 23, 26, 29)', {2, 11, 15, 23, 26, 29}), ('Other', None)]
 def grp(i):
     for n, s in GROUPS:
         if s and i in s: return n
@@ -188,24 +217,29 @@ F['windows_detection'] = dict(
     recovery_rows=sum(r['recovery'] for r in WC), recovery_hosts=len({r['host'] for r in WC if r['recovery']}), recovery_cases=sorted({r['case'] for r in WC if r['recovery']}), later_capture_rows=sum((r['capture'] or 0) > 0 for r in WC), incidental_rule_differences=incd,
     rule_ids={f'{p}/{c}': next(r['rule_id'] for r in wact if r['profile'] == p and r['case'] == c) for p, c in pcs if f'{p}/{c}' in wdiff})
 F['sysmon'] = dict(by_build=sysm, ratio=round(max(v['events_per_run'] for v in sysm.values()) / min(v['events_per_run'] for v in sysm.values()), 2),
-    cv=dict(median=float(np.median(cvw)), p90=float(np.percentile(cvw, 90))), target_primary_event_id=dict(co.Counter(primary.values())),
+    cv=dict(median=float(np.median(cvw)), p90=float(np.percentile(cvw, 90))) if REPS > 1 else None, target_primary_event_id=dict(co.Counter(primary.values())),
     cases_with_image_load_target=sorted(c for c, v in tcase.items() if '7' in v), runtime_dlls={short(b): sorted(always[b] - common) for b in WB}, common_dlls=len(common))
 G['wout'] = {f'{p}/{c}': [out[(p, c, b)][0] for b in WB] for p, c in pcs}; G['sysm'] = sysm; G['GROUPS'] = [g for g, _ in GROUPS]
-fr = {}
-for g in WCFG:
-    e1 = [r for r in WP if r['config'] == g and r['case'] == 'empty' and r['rep'] == 1]; e2 = [r for r in WP if r['config'] == g and r['case'] == 'empty' and r['rep'] == 2]
-    t1 = co.Counter(); t2 = co.Counter()
-    for r in e1: t1.update(r['types'])
-    for r in e2: t2.update(r['types'])
-    allc = [st.median(r['events'] for r in WP if r['config'] == g and r['case'] == c and r['rep'] == 1) / st.median(r['events'] for r in WP if r['config'] == g and r['case'] == c and r['rep'] == 2) for c in G['windows']['cases']]
-    i1 = co.Counter(); i2 = co.Counter()
-    for r in e1: i1.update(n for n in r['names'] if n.startswith('image:'))
-    for r in e2: i2.update(n for n in r['names'] if n.startswith('image:'))
-    fr[short(g)] = dict(modules_only_on_first=sorted(n[6:] for n in i1 if i1[n] >= .9 * len(e1) and i2[n] <= .1 * len(e2)), first=st.median(r['events'] for r in e1), second=st.median(r['events'] for r in e2), extra_by_kind={k: round((t1[k] - t2[k]) / len(e1), 1) for k in t1 if abs(t1[k] - t2[k]) >= 0.5 * len(e1)},
-                        ratio_all_cases=[round(min(allc), 3), round(float(np.median(allc)), 3), round(max(allc), 3)])
-F['windows_first_run_effect'] = fr
-F['sysmon']['events_per_run_by_rep'] = {short(b): [round(float(np.mean([r['events'] for r in std if r['build'] == b and r['rep'] == k])), 2) for k in (1, 2)] for b in WB}
-F['linux_first_run_effect'] = {short(g): round(float(np.mean([r['events'] for r in LP if r['config'] == g and r['rep'] == 1]) / np.mean([r['events'] for r in LP if r['config'] == g and r['rep'] == 2])), 4) for g in LCFG}
-G['wempty_rep'] = {g: [[r['events'] for r in WP if r['config'] == g and r['case'] == 'empty' and r['rep'] == k] for k in (1, 2)] for g in WCFG}
-json.dump(F, open(OUT / 'facts.json', 'w'), indent=1, default=str); pickle.dump(G, open(OUT / 'fig.pkl', 'wb'))
+F['windows_first_run_effect'] = F['linux_first_run_effect'] = None
+F['sysmon']['events_per_run_by_rep'] = None
+if paired_linux:
+    F['linux_first_run_effect'] = {short(g): round(float(np.mean([r['events'] for r in paired_linux if r['config'] == g and r['rep'] == 1]) / np.mean([r['events'] for r in paired_linux if r['config'] == g and r['rep'] == 2])), 4) for g in LCFG}
+if paired_windows:
+    paired_standard = paired(std)
+    fr = {}
+    for g in WCFG:
+        e1 = [r for r in paired_windows if r['config'] == g and r['case'] == 'empty' and r['rep'] == 1]; e2 = [r for r in paired_windows if r['config'] == g and r['case'] == 'empty' and r['rep'] == 2]
+        t1 = co.Counter(); t2 = co.Counter()
+        for r in e1: t1.update(r['types'])
+        for r in e2: t2.update(r['types'])
+        allc = [st.median(r['events'] for r in paired_windows if r['config'] == g and r['case'] == c and r['rep'] == 1) / st.median(r['events'] for r in paired_windows if r['config'] == g and r['case'] == c and r['rep'] == 2) for c in G['windows']['cases']]
+        i1 = co.Counter(); i2 = co.Counter()
+        for r in e1: i1.update(n for n in r['names'] if n.startswith('image:'))
+        for r in e2: i2.update(n for n in r['names'] if n.startswith('image:'))
+        fr[short(g)] = dict(modules_only_on_first=sorted(n[6:] for n in i1 if i1[n] >= .9 * len(e1) and i2[n] <= .1 * len(e2)), first=st.median(r['events'] for r in e1), second=st.median(r['events'] for r in e2), extra_by_kind={k: round((t1[k] - t2[k]) / len(e1), 1) for k in t1 if abs(t1[k] - t2[k]) >= 0.5 * len(e1)},
+                            ratio_all_cases=[round(min(allc), 3), round(float(np.median(allc)), 3), round(max(allc), 3)])
+    F['windows_first_run_effect'] = fr
+    F['sysmon']['events_per_run_by_rep'] = {short(b): [round(float(np.mean([r['events'] for r in paired_standard if r['build'] == b and r['rep'] == k])), 2) for k in (1, 2)] for b in WB}
+    G['wempty_rep'] = {g: [[r['events'] for r in paired_windows if r['config'] == g and r['case'] == 'empty' and r['rep'] == k] for k in (1, 2)] for g in WCFG}
+json.dump(F, open(OUT / 'facts.json', 'w'), indent=1, allow_nan=False); pickle.dump(G, open(OUT / 'fig.pkl', 'wb'))
 print('facts written:', OUT / 'facts.json')

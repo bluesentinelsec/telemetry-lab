@@ -30,8 +30,8 @@ comparison of primitive traces, [`tap`](tap/README.md) normalizes accepted
 | **TTP composite** | A program that performs a technique one named detection rule is written to detect. 89 on Linux (Falco), 56 on Windows (Sigma). Measures whether the rule alerts. |
 | **Repetition** | One accepted measurement of a case, build and mode. Invalid attempts are kept and replaced; valid misses are results and are never re-run. |
 
-Every primitive and composite source file opens with a header stating what the
-program does and, for composites, the rule under test
+The primitive and composite entry points document the requested behavior
+and, for composites, the rule under test
 ([primitives](ttp-primitives/README.md#source-header),
 [composites](ttp-composite/README.md#source-header)).
 
@@ -51,94 +51,104 @@ program does and, for composites, the rule under test
 
 ## Quick start
 
-The steps below deploy the lab, run every primitive and composite on both
-operating systems, and analyze the result. The hosts run without the launching
-machine, so it may disconnect after step 2.
+Start with a validation campaign on one Linux and one Windows host. It
+exercises every case twice. After deployment the hosts run unattended,
+upload evidence to S3 and stop. Stopped hosts retain their disks until
+teardown. EC2, storage, NAT gateways and other resources incur charges.
 
-### Requirements
+### 1. Prepare the account and tools
 
-- An AWS account with credentials configured (`aws sts get-caller-identity`
-  succeeds) and permission to create a VPC, EC2 instances, IAM roles and S3
-  buckets. Running a campaign incurs AWS charges.
-- AWS CLI v2, Node.js 18 or later, Python 3.11 or later, and the GitHub CLI
-  (`gh`, used to download release bundles).
-- The pinned Windows tools (`python.zip`, `sysmon.zip`, `detector.zip`) on the
-  first run only; see [lab-environment](lab-environment/README.md#run-the-full-experiment-hands-off-campaign).
-
-### 1. Prepare
+- Use AWS CLI v2 with credentials for an account that can deploy CDK stacks
+  and create networking, IAM, EC2 and S3 resources. The examples use
+  `us-west-2`. Other regions require a qualified `--windows-ami-id`.
+- The separate analysis host needs a default VPC with a public default subnet
+  and a free subnet range (`--cidr` defaults to `172.31.240.0/24`).
+- Install Node.js 20+, Python 3.11+, Git, Bash, curl, zip, and the GitHub CLI
+  (`gh`). Authenticate `gh` for GitHub Actions artifact downloads.
+- On first use, put the pinned `python.zip`, `sysmon.zip` and `detector.zip`
+  in one directory. See the [lab setup](lab-environment/README.md#run-the-full-experiment-hands-off-campaign).
+  Allow several GiB locally to stage builds. Raw experiment data stays in S3.
 
 ```sh
 git clone https://github.com/bluesentinelsec/telemetry-lab.git
 cd telemetry-lab/lab-environment
+export AWS_REGION=us-west-2
+aws sts get-caller-identity
 npm ci
 npx cdk bootstrap        # once per AWS account and region
 ```
 
-### 2. Run the experiment unattended
+### 2. Start a small campaign
 
 ```sh
-python3 scripts/campaign.py start --release v0.11.0 --repetitions 200 \
-    --linux-hosts 100 --windows-hosts 100
+python3 scripts/campaign.py start --from-ci --repetitions 2 --tools /path/to/windows-tools
 ```
 
-`start` freezes the inputs, uploads them to a permanent archive bucket, deploys
-the hosts and returns. Each host then runs its share of the repetitions in a
-random order, retries unresolved work itself, uploads its evidence and stops.
-With 100 hosts per operating system, 200 repetitions take two to three hours; one
-host per operating system (the default) takes days. A small run is a quick way
-to check an account end to end:
+Replace the tools path on the first run. Omit `--tools` once the tools are
+cached in the archive. `--from-ci` selects the latest main build of each
+component and records the run IDs. To reproduce a published bundle, replace
+`--from-ci` with `--release` and the desired tag. Linux builds through
+v0.11.0 could count worker threads as processes when a worker forked a child.
+
+### 3. Verify the evidence
 
 ```sh
-python3 scripts/campaign.py start --release v0.11.0 --repetitions 2
+python3 scripts/campaign.py status
+# After status reports COMPLETE
+python3 scripts/campaign.py verify
 ```
 
-### 3. Watch progress and verify
+Wait for a successful verification before analysis. For an incomplete
+campaign, consult [recovery instructions](lab-environment/README.md).
+Commands default to the latest campaign. Pass `--campaign ID` to select another.
 
-```sh
-python3 scripts/campaign.py status    # progress per cohort; ends in COMPLETE, FINISHED or STALLED
-python3 scripts/campaign.py verify    # check every host against the plan and write the campaign index
-```
-
-### 4. Retrieve the raw data
-
-All evidence is in the archive bucket, which the tool creates on first use
-(private, encrypted, versioned) and never deletes:
-
-```
-s3://telemetry-lab-archive-<account>-<region>/campaigns/<campaign id>/
-  campaign.json, index.json      the plan, the frozen inputs and the verified index
-  inputs/                        the exact bundles and tools the hosts ran
-  linux/hosts/NNN/               per-host raw telemetry, alerts, inventories and receipts
-  windows/hosts/NNN/             the same for Windows
-  analysis/                      analysis outputs (after step 5)
-```
-
-```sh
-aws s3 sync s3://telemetry-lab-archive-<account>-<region>/campaigns/<campaign id>/ ./campaign-data/
-```
-
-A 200-repetition campaign is large. The analysis in step 5 does not need a
-local copy: it runs next to the archive.
-
-### 5. Analyze and retrieve the processed data
+### 4. Analyze in AWS and fetch the report
 
 ```sh
 cd ..
-python3 scripts/analysis/analysis_host.py up      # a short-lived analysis host next to the archive
-python3 scripts/analysis/analysis_host.py run     # measure, compute statistics, draw figures, build the report
-python3 scripts/analysis/analysis_host.py fetch   # download the summaries
-python3 scripts/analysis/analysis_host.py down    # delete the analysis host
+python3 scripts/analysis/analysis_host.py up
+python3 scripts/analysis/analysis_host.py run
+python3 scripts/analysis/analysis_host.py fetch
+python3 scripts/analysis/analysis_host.py down
 ```
 
-`fetch` writes `facts.json` (every number the report cites), `mechanisms.json`,
-the figures and the report PDF to `~/telemetry-lab-campaigns/<campaign id>/report/`.
-The same files, and the code that produced them, are kept under `analysis/` in
-the archive. See [scripts/analysis](scripts/analysis/README.md) for each stage.
+The [analysis](scripts/analysis/README.md) checks the measured rows against
+the frozen plan and verified index. It omits statistics that require more
+hosts or repetitions than the campaign provides. `fetch` downloads
+`facts.json`, `mechanisms.json`, figures and `paper.pdf` to
+`~/telemetry-lab-campaigns/<id>/report/`. You can skip downloading raw data.
 
-### 6. Tear down
+### 5. Tear down
+
+Run `analysis_host.py down` as shown above even if analysis fails. Then
+remove the measurement stack from the repository root.
 
 ```sh
-python3 lab-environment/scripts/campaign.py destroy   # deletes the hosts; the archive is kept
+python3 lab-environment/scripts/campaign.py destroy
+```
+
+The private, encrypted, versioned archive remains at
+`s3://telemetry-lab-archive-<account>-<region>/campaigns/<id>/`.
+
+| Archive path | Contents |
+|---|---|
+| `campaign.json`, `index.json` | Frozen plan and verification receipts |
+| `inputs/` | Campaign bundles and study payload |
+| `linux/`, `windows/` | Evidence for one host per OS |
+| `linux/hosts/NNN/`, `windows/hosts/NNN/` | Per-host evidence when using a pool |
+| `analysis/` | Summaries, figures, PDF and analysis code |
+
+### Optional full-scale run
+
+After tearing down the validation stack, check instance quotas and budget.
+The following example provisions **200 hosts** and assigns two repetitions
+to each host. Run it from the repository root, then repeat verification,
+analysis and teardown.
+
+```sh
+cd lab-environment
+python3 scripts/campaign.py start --from-ci --repetitions 200 \
+    --linux-hosts 100 --windows-hosts 100
 ```
 
 ## Reproducibility
@@ -146,22 +156,22 @@ python3 lab-environment/scripts/campaign.py destroy   # deletes the hosts; the a
 - **Frozen inputs.** A campaign records the release bundles, tool digests, seed
   and repetition count before any host starts, and every host verifies each
   digest.
-- **Provenance.** Toolchains are current-stable, not pinned; each build and each
-  host records the versions and hashes it used, and that record travels with the
-  data.
+- **Provenance.** Some workflows pin toolchains and others track a stable
+  channel. Consult the build metadata and host inventories for the versions
+  used in a particular campaign.
 - **Randomized order.** Every host runs its cases in a random order drawn from
   its own recorded seed.
 - **Controls.** Every composite is also run in a control mode that starts the
   program without performing the technique, so an alert can be attributed to
   the technique.
-- **One data set per report.** Every number in a report is generated from the
-  campaign being analyzed; nothing is carried over from another campaign.
+- **One data set per report.** The report identifies its campaign, input
+  bundle hashes and manifest digest. Its measurements come from that campaign.
 
 ## Building and testing
 
 Releases are built by CI from this repository and published as per-OS bundles on
 the [releases page](https://github.com/bluesentinelsec/telemetry-lab/releases).
-Each component's README describes how to build and test it locally:
+For component scope and development instructions, see
 [tmon-linux](tmon-linux/README.md), [tmon-windows](tmon-windows/README.md),
 [tap](tap/README.md), [primitives](ttp-primitives/README.md),
 [composites](ttp-composite/README.md), [lab environment](lab-environment/README.md),
