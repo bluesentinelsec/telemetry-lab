@@ -7,11 +7,13 @@ on:
     branches: [main]
     paths:
       - 'ttp-primitives/go/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-go.yml'
   pull_request:
     paths:
       - 'ttp-primitives/go/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-go.yml'
 
@@ -40,10 +42,12 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y golang gcc python3
+          apt-get install -y strace golang gcc python3
 
       - name: Test
         working-directory: ttp-primitives/go
+        env:
+          CGO_ENABLED: ${{ matrix.cgo }}
         run: go test ./...
 
       # The Go axis is selected by CGO_ENABLED, not a toolchain file. Build each
@@ -63,6 +67,9 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
@@ -121,6 +128,10 @@ jobs:
             --config ${{ matrix.config }} `
             --json substrate-${{ matrix.config }}.json `
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        shell: pwsh
+        run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7

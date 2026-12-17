@@ -7,11 +7,13 @@ on:
     branches: [main]
     paths:
       - 'ttp-primitives/c/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-c.yml'
   pull_request:
     paths:
       - 'ttp-primitives/c/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-c.yml'
 
@@ -40,7 +42,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y build-essential cmake git python3 ${{ matrix.packages }}
+          apt-get install -y strace build-essential cmake git python3 ${{ matrix.packages }}
 
       - name: Configure (CMake)
         working-directory: ttp-primitives/c
@@ -69,6 +71,9 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
@@ -135,6 +140,10 @@ jobs:
             --config ${{ matrix.config }} `
             --json substrate-${{ matrix.config }}.json `
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        shell: pwsh
+        run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7

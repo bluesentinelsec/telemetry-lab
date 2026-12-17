@@ -31,9 +31,11 @@ func main() {
 	if _, err := f.WriteString("telemetry-lab\n"); err != nil {
 		os.Exit(1)
 	}
-	f.Close()
-	if _, err := os.ReadFile(name); err != nil {
+	if err := f.Close(); err != nil {
 		os.Exit(1)
 	}
-	os.Remove(name)
+	content, err := os.ReadFile(name)
+	if os.Remove(name) != nil || err != nil || string(content) != "telemetry-lab\n" {
+		os.Exit(1)
+	}
 }

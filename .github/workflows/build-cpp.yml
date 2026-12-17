@@ -7,11 +7,13 @@ on:
     branches: [main]
     paths:
       - 'ttp-primitives/cpp/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-cpp.yml'
   pull_request:
     paths:
       - 'ttp-primitives/cpp/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - '.github/workflows/build-cpp.yml'
 
@@ -41,7 +43,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y cmake git python3 clang libc++-dev libc++abi-dev
+          apt-get install -y strace cmake git python3 clang libc++-dev libc++abi-dev
 
       - name: Configure (CMake)
         working-directory: ttp-primitives/cpp
@@ -68,6 +70,9 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
@@ -149,6 +154,10 @@ jobs:
             | awk '$3 ~ /\/ucrt64\//{print $3}' | sort -u \
             | while read -r dll; do cp -v "$dll" "$distdir/"; done
           echo "bundle contents:"; ls -l "$distdir"
+
+      - name: Check primitive behavior
+        shell: pwsh
+        run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7

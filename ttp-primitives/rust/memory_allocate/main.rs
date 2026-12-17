@@ -24,7 +24,7 @@ fn main() {
     let mut buf = vec![0u8; ALLOC_BYTES];
     let mut i = 0;
     while i < ALLOC_BYTES {
-        buf[i] = i as u8;
+        buf[i] = 1;
         i += PAGE;
     }
     // Prevent the allocation + touch loop from being optimised away.

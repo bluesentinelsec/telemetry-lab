@@ -1,9 +1,7 @@
 name: Unit Tests
 
-# Every TTP primitive must build and exit 0. This workflow runs that assertion
-# for all four languages on both target operating systems using each runner's
-# default toolchain. Toolchain-specific validation (glibc/musl, MSVC/MinGW) is
-# handled separately.
+# Native unit tests and smoke checks on the default toolchains. Each
+# build workflow also runs testing/test_primitives.py on the staged binaries.
 
 on:
   push:

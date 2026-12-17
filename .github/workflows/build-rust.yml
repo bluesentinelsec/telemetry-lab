@@ -7,12 +7,14 @@ on:
     branches: [main]
     paths:
       - 'ttp-primitives/rust/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - 'ttp-composite/windows/harness/bundle_runtime.py'
       - '.github/workflows/build-rust.yml'
   pull_request:
     paths:
       - 'ttp-primitives/rust/**'
+      - 'ttp-primitives/testing/**'
       - 'tools/**'
       - 'ttp-composite/windows/harness/bundle_runtime.py'
       - '.github/workflows/build-rust.yml'
@@ -50,7 +52,7 @@ jobs:
       - name: Install Rust toolchain
         run: |
           apt-get update
-          apt-get install -y curl ca-certificates gcc python3
+          apt-get install -y strace curl ca-certificates gcc python3
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustup" target add ${{ matrix.target }}
@@ -78,6 +80,9 @@ jobs:
             --config ${{ matrix.config }} \
             --json substrate-${{ matrix.config }}.json \
             dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
@@ -190,6 +195,10 @@ jobs:
           set -eu
           python ttp-composite/windows/harness/bundle_runtime.py dist/${{ matrix.config }} --runtime-bin "$(cygpath -w "$MINGW_PREFIX/bin")"
           ls -l dist/${{ matrix.config }}
+
+      - name: Check primitive behavior
+        shell: pwsh
+        run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
         uses: actions/upload-artifact@v7
