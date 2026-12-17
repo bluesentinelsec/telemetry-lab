@@ -290,15 +290,19 @@ int tmon_sys_exit(struct trace_event_raw_sys_exit *ctx)
 	return 0;
 }
 
-SEC("tp/sched/sched_process_fork")
-int tmon_fork(struct trace_event_raw_sched_process_fork *ctx)
+// The formatted sched tracepoint exposes task IDs (TIDs), including
+// worker threads. Read both thread groups before the child can run.
+SEC("raw_tp/sched_process_fork")
+int tmon_fork(struct bpf_raw_tracepoint_args *ctx)
 {
-	__u32 parent_tgid = ctx->parent_pid;
+	struct task_struct *child = (struct task_struct *)ctx->args[1];
+	__u64 id = bpf_get_current_pid_tgid();
+	__u32 parent_tgid = id >> 32;
 	if (!is_traced(parent_tgid))
 		return 0;
 
-	__u32 child_tgid = ctx->child_pid;
-	if (follow_children) {
+	__u32 child_tgid = BPF_CORE_READ(child, tgid);
+	if (follow_children && child_tgid && child_tgid != parent_tgid) {
 		__u8 one = 1;
 		bpf_map_update_elem(&traced, &child_tgid, &one, BPF_ANY);
 	}
@@ -306,9 +310,9 @@ int tmon_fork(struct trace_event_raw_sched_process_fork *ctx)
 	struct tmon_event *e = scratch_get();
 	if (!e)
 		return 0;
-	init_event(e, TMON_FORK, parent_tgid,
-		   (__u32)bpf_get_current_pid_tgid());
-	e->child_pid = child_tgid;
+	init_event(e, TMON_FORK, parent_tgid, (__u32)id);
+	// Preserve the original fork record for thread creation as well.
+	e->child_pid = BPF_CORE_READ(child, pid);
 	bpf_get_current_comm(e->comm, sizeof(e->comm));
 	emit(e);
 	return 0;

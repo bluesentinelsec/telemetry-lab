@@ -5,7 +5,7 @@ name: Build tmon (Linux)
 # the primitive build workflows). The suite covers tmon_core -- the
 # kernel-independent logic (syscall-name resolution, wire->domain decoding, the
 # human/JSON formatters, --meta parsing). The BPF engine itself needs a real
-# kernel and root, so it is exercised by running tmon on the lab hosts, not here.
+# kernel and root, so a separate runner exercises the published binary.
 
 on:
   # Rebuild on demand (on main) when release inputs have aged out of artifact retention.
@@ -62,3 +62,17 @@ jobs:
           name: tmon-linux
           path: tmon-linux/build/tmon
           if-no-files-found: error
+
+  worker-fork:
+    needs: linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: tmon-linux
+          path: bin
+      - name: Verify process counts and thread attribution on the runner kernel
+        run: |
+          chmod +x bin/tmon
+          sudo python3 tmon-linux/tests/worker_fork.py ./bin/tmon
