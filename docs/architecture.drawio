@@ -1,0 +1,363 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false">
+  <diagram id="telemetry-lab" name="Experiment data flow">
+    <mxGraphModel dx="1200" dy="1080" grid="1" gridSize="10" guides="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1080" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="paper" parent="1" vertex="1" value="" style="shape=rectangle;fillColor=#FFFFFF;strokeColor=none;locked=1;connectable=0;collapsible=0;">
+          <mxGeometry as="geometry" x="0" y="0" width="1200" height="1080" />
+        </mxCell>
+        <mxCell id="shape-1" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=14;fillColor=#102842;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="24" width="40" height="30" />
+        </mxCell>
+        <mxCell id="shape-2" parent="1" vertex="1" value="01" style="text;html=0;align=center;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=16;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="24" width="40" height="30" />
+        </mxCell>
+        <mxCell id="shape-3" parent="1" vertex="1" value="Build and plan" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="84" y="23" width="176" height="32" />
+        </mxCell>
+        <mxCell id="shape-4" parent="1" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#DCE5EE;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="260" y="38" width="910" height="2" />
+        </mxCell>
+        <mxCell id="ci" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=28;fillColor=#FFFFFF;strokeColor=#C7D4E1;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="76" width="320" height="142" />
+        </mxCell>
+        <mxCell id="shape-5" parent="ci" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#E9F2FF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="18" y="16" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-6" parent="shape-5" vertex="1" value="&lt;/&gt;" style="text;html=0;align=center;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#1758AF;fontSize=21;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="0" y="0" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-7" parent="ci" vertex="1" value="GitHub Actions" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=23;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="74" y="19" width="238" height="38" />
+        </mxCell>
+        <mxCell id="shape-8" parent="ci" vertex="1" value="C, C++, Go and Rust" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="71" width="286" height="27" />
+        </mxCell>
+        <mxCell id="shape-9" parent="ci" vertex="1" value="Build and test 8 variants per OS" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="99" width="290" height="27" />
+        </mxCell>
+        <mxCell id="controller" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=28;fillColor=#FFFFFF;strokeColor=#C7D4E1;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="440" y="76" width="320" height="142" />
+        </mxCell>
+        <mxCell id="shape-10" parent="controller" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#E9F2FF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="18" y="16" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-11" parent="shape-10" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#1758AF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="9" y="12" width="26" height="2" />
+        </mxCell>
+        <mxCell id="shape-12" parent="shape-10" vertex="1" value="" style="shape=ellipse;strokeColor=none;strokeWidth=2;fillColor=#1758AF;collapsible=0;">
+          <mxGeometry as="geometry" x="13" y="10" width="6" height="6" />
+        </mxCell>
+        <mxCell id="shape-13" parent="shape-10" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#1758AF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="9" y="21" width="26" height="2" />
+        </mxCell>
+        <mxCell id="shape-14" parent="shape-10" vertex="1" value="" style="shape=ellipse;strokeColor=none;strokeWidth=2;fillColor=#1758AF;collapsible=0;">
+          <mxGeometry as="geometry" x="25" y="19" width="6" height="6" />
+        </mxCell>
+        <mxCell id="shape-15" parent="shape-10" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#1758AF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="9" y="30" width="26" height="2" />
+        </mxCell>
+        <mxCell id="shape-16" parent="shape-10" vertex="1" value="" style="shape=ellipse;strokeColor=none;strokeWidth=2;fillColor=#1758AF;collapsible=0;">
+          <mxGeometry as="geometry" x="16" y="28" width="6" height="6" />
+        </mxCell>
+        <mxCell id="shape-17" parent="controller" vertex="1" value="Campaign controller" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=23;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="74" y="19" width="238" height="38" />
+        </mxCell>
+        <mxCell id="shape-18" parent="controller" vertex="1" value="campaign.py selects builds" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="71" width="286" height="27" />
+        </mxCell>
+        <mxCell id="shape-19" parent="controller" vertex="1" value="and sets repetitions" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="99" width="290" height="27" />
+        </mxCell>
+        <mxCell id="inputs" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=28;fillColor=#FFFFFF;strokeColor=#C7D4E1;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="850" y="76" width="320" height="142" />
+        </mxCell>
+        <mxCell id="shape-20" parent="inputs" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#E9F2FF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="18" y="16" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-21" parent="shape-20" vertex="1" value="" style="shape=cylinder;strokeColor=#1758AF;strokeWidth=2;fillColor=#E9F2FF;size=5;collapsible=0;">
+          <mxGeometry as="geometry" x="10" y="8" width="24" height="28" />
+        </mxCell>
+        <mxCell id="shape-22" parent="inputs" vertex="1" value="Amazon S3" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=23;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="74" y="19" width="238" height="38" />
+        </mxCell>
+        <mxCell id="shape-23" parent="inputs" vertex="1" value="Frozen bundles and tools" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="71" width="286" height="27" />
+        </mxCell>
+        <mxCell id="shape-24" parent="inputs" vertex="1" value="Run plan, seed and hashes" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="99" width="290" height="27" />
+        </mxCell>
+        <mxCell id="flow-ci-controller" parent="1" edge="1" source="ci" target="controller" value="Bundles" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#50667C;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#50667C;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-18" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="flow-controller-inputs" parent="1" edge="1" source="controller" target="inputs" value="Freeze" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#50667C;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#50667C;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0" y="-18" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="shape-25" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=14;fillColor=#102842;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="248" width="40" height="30" />
+        </mxCell>
+        <mxCell id="shape-26" parent="1" vertex="1" value="02" style="text;html=0;align=center;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=16;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="248" width="40" height="30" />
+        </mxCell>
+        <mxCell id="shape-27" parent="1" vertex="1" value="Measure on EC2" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="84" y="247" width="230" height="32" />
+        </mxCell>
+        <mxCell id="ec2" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=32;fillColor=#F2F6FA;strokeColor=#C7D4E1;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="298" width="1140" height="354" />
+        </mxCell>
+        <mxCell id="flow-controller-ec2" parent="1" edge="1" source="controller" target="ec2" value="AWS CDK deploys hosts" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#6640AD;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#6640AD;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="-125" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="flow-inputs-ec2" parent="1" edge="1" source="inputs" target="ec2" value="Fetch and verify" style="exitX=0.5;exitY=1;entryX=0.8596491228070176;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#50667C;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#50667C;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="-81" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="shape-28" parent="ec2" vertex="1" value="Experiment runners" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=23;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="22" y="14" width="245" height="31" />
+        </mxCell>
+        <mxCell id="shape-29" parent="ec2" vertex="1" value="Randomize run order   •   Retry invalid attempts   •   Keep valid detection misses" style="text;html=0;align=right;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="259" y="16" width="857" height="27" />
+        </mxCell>
+        <mxCell id="linux" parent="ec2" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=26;fillColor=#FFFFFF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="22" y="62" width="538" height="270" />
+        </mxCell>
+        <mxCell id="shape-30" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=26;fillColor=#1758AF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="0" y="0" width="538" height="58" />
+        </mxCell>
+        <mxCell id="shape-31" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#1758AF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="0" y="32" width="538" height="26" />
+        </mxCell>
+        <mxCell id="shape-32" parent="linux" vertex="1" value="Linux" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=24;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="0" width="200" height="58" />
+        </mxCell>
+        <mxCell id="shape-33" parent="linux" vertex="1" value="Debian 13" style="text;html=0;align=right;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="244" y="0" width="274" height="58" />
+        </mxCell>
+        <mxCell id="shape-34" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#E3EBF2;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="163" width="498" height="2" />
+        </mxCell>
+        <mxCell id="linux-work-0" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=none;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="14" y="73" width="218" height="76" />
+        </mxCell>
+        <mxCell id="shape-35" parent="linux-work-0" vertex="1" value="13 primitives" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="8" width="212" height="30" />
+        </mxCell>
+        <mxCell id="shape-36" parent="linux-work-0" vertex="1" value="Single behaviors" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="39" width="212" height="26" />
+        </mxCell>
+        <mxCell id="linux-collector-0" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#EDF4FF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="276" y="73" width="246" height="76" />
+        </mxCell>
+        <mxCell id="shape-37" parent="linux-collector-0" vertex="1" value="tmon" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#1758AF;fontSize=20;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="8" width="225" height="28" />
+        </mxCell>
+        <mxCell id="shape-38" parent="linux-collector-0" vertex="1" value="eBPF kernel events" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="39" width="222" height="26" />
+        </mxCell>
+        <mxCell id="flow-linux-work-0-linux-collector-0" parent="1" edge="1" source="linux-work-0" target="linux-collector-0" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#1758AF;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#1758AF;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="linux-work-1" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=none;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="14" y="179" width="218" height="76" />
+        </mxCell>
+        <mxCell id="shape-39" parent="linux-work-1" vertex="1" value="89 composites" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="8" width="212" height="30" />
+        </mxCell>
+        <mxCell id="shape-40" parent="linux-work-1" vertex="1" value="Active and control runs" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="39" width="212" height="26" />
+        </mxCell>
+        <mxCell id="linux-collector-1" parent="linux" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#EDF4FF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="276" y="179" width="246" height="76" />
+        </mxCell>
+        <mxCell id="shape-41" parent="linux-collector-1" vertex="1" value="Falco" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#1758AF;fontSize=20;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="8" width="225" height="28" />
+        </mxCell>
+        <mxCell id="shape-42" parent="linux-collector-1" vertex="1" value="Container rule alerts" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="39" width="222" height="26" />
+        </mxCell>
+        <mxCell id="flow-linux-work-1-linux-collector-1" parent="1" edge="1" source="linux-work-1" target="linux-collector-1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#1758AF;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#1758AF;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="windows" parent="ec2" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=26;fillColor=#FFFFFF;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="580" y="62" width="538" height="270" />
+        </mxCell>
+        <mxCell id="shape-43" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=26;fillColor=#006D65;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="0" y="0" width="538" height="58" />
+        </mxCell>
+        <mxCell id="shape-44" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#006D65;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="0" y="32" width="538" height="26" />
+        </mxCell>
+        <mxCell id="shape-45" parent="windows" vertex="1" value="Windows" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=24;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="0" width="200" height="58" />
+        </mxCell>
+        <mxCell id="shape-46" parent="windows" vertex="1" value="Windows Server 2025" style="text;html=0;align=right;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="244" y="0" width="274" height="58" />
+        </mxCell>
+        <mxCell id="shape-47" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#E3EBF2;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="163" width="498" height="2" />
+        </mxCell>
+        <mxCell id="windows-work-0" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=none;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="14" y="73" width="218" height="76" />
+        </mxCell>
+        <mxCell id="shape-48" parent="windows-work-0" vertex="1" value="13 primitives" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="8" width="212" height="30" />
+        </mxCell>
+        <mxCell id="shape-49" parent="windows-work-0" vertex="1" value="Single behaviors" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="39" width="212" height="26" />
+        </mxCell>
+        <mxCell id="windows-collector-0" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#E4F6F3;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="276" y="73" width="246" height="76" />
+        </mxCell>
+        <mxCell id="shape-50" parent="windows-collector-0" vertex="1" value="tmon" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#006D65;fontSize=20;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="8" width="225" height="28" />
+        </mxCell>
+        <mxCell id="shape-51" parent="windows-collector-0" vertex="1" value="ETW kernel events" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="39" width="222" height="26" />
+        </mxCell>
+        <mxCell id="flow-windows-work-0-windows-collector-0" parent="1" edge="1" source="windows-work-0" target="windows-collector-0" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#006D65;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#006D65;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="windows-work-1" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=none;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="14" y="179" width="218" height="76" />
+        </mxCell>
+        <mxCell id="shape-52" parent="windows-work-1" vertex="1" value="56 composites" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="8" width="212" height="30" />
+        </mxCell>
+        <mxCell id="shape-53" parent="windows-work-1" vertex="1" value="Active and control runs" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="6" y="39" width="212" height="26" />
+        </mxCell>
+        <mxCell id="windows-collector-1" parent="windows" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#E4F6F3;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="276" y="179" width="246" height="76" />
+        </mxCell>
+        <mxCell id="shape-54" parent="windows-collector-1" vertex="1" value="Sysmon → Hayabusa" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#006D65;fontSize=20;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="8" width="225" height="28" />
+        </mxCell>
+        <mxCell id="shape-55" parent="windows-collector-1" vertex="1" value="Sigma rule matches" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=18;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="12" y="39" width="222" height="26" />
+        </mxCell>
+        <mxCell id="flow-windows-work-1-windows-collector-1" parent="1" edge="1" source="windows-work-1" target="windows-collector-1" value="" style="exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#006D65;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#006D65;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="shape-56" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=14;fillColor=#102842;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="682" width="40" height="30" />
+        </mxCell>
+        <mxCell id="shape-57" parent="1" vertex="1" value="03" style="text;html=0;align=center;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=16;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="682" width="40" height="30" />
+        </mxCell>
+        <mxCell id="shape-58" parent="1" vertex="1" value="Archive and analyze" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="84" y="681" width="234" height="32" />
+        </mxCell>
+        <mxCell id="evidence" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=28;fillColor=#102842;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="732" width="1140" height="104" />
+        </mxCell>
+        <mxCell id="shape-59" parent="evidence" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#2C4B69;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="22" y="30" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-60" parent="shape-59" vertex="1" value="" style="shape=cylinder;strokeColor=#FFFFFF;strokeWidth=2;fillColor=#2C4B69;size=5;collapsible=0;">
+          <mxGeometry as="geometry" x="10" y="8" width="24" height="28" />
+        </mxCell>
+        <mxCell id="shape-61" parent="evidence" vertex="1" value="Amazon S3 campaign archive" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=24;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="82" y="20" width="429" height="32" />
+        </mxCell>
+        <mxCell id="shape-62" parent="evidence" vertex="1" value="Traces, alerts, run logs and receipts" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#D6E7F7;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="82" y="56" width="442" height="27" />
+        </mxCell>
+        <mxCell id="shape-63" parent="evidence" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#486582;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="565" y="21" width="2" height="62" />
+        </mxCell>
+        <mxCell id="shape-64" parent="evidence" vertex="1" value="campaign.py verify" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#FFFFFF;fontSize=22;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="599" y="20" width="515" height="30" />
+        </mxCell>
+        <mxCell id="shape-65" parent="evidence" vertex="1" value="Check host receipts and write index.json" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#D6E7F7;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="599" y="56" width="521" height="27" />
+        </mxCell>
+        <mxCell id="flow-linux-evidence" parent="1" edge="1" source="linux" target="evidence" value="Traces and Falco results" style="exitX=0.741635687732342;exitY=1;entryX=0.36929824561403507;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#1758AF;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#1758AF;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="121" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="flow-windows-evidence" parent="1" edge="1" source="windows" target="evidence" value="Traces and Sigma results" style="exitX=0.741635687732342;exitY=1;entryX=0.8587719298245614;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#006D65;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#006D65;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="-123" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="analysis" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=26;fillColor=#FFFFFF;strokeColor=#C7D4E1;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="30" y="916" width="550" height="138" />
+        </mxCell>
+        <mxCell id="shape-66" parent="analysis" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#F1EBFC;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="18" y="15" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-67" parent="shape-66" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="10" y="25" width="6" height="9" />
+        </mxCell>
+        <mxCell id="shape-68" parent="shape-66" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="19" y="17" width="6" height="17" />
+        </mxCell>
+        <mxCell id="shape-69" parent="shape-66" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="28" y="10" width="6" height="24" />
+        </mxCell>
+        <mxCell id="shape-70" parent="analysis" vertex="1" value="Campaign analysis on AWS" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=23;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="76" y="16" width="449" height="40" />
+        </mxCell>
+        <mxCell id="shape-71" parent="analysis" vertex="1" value="Compare event counts and detection outcomes" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="68" width="510" height="27" />
+        </mxCell>
+        <mxCell id="shape-72" parent="analysis" vertex="1" value="Produce statistics, figures and a report" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="96" width="510" height="27" />
+        </mxCell>
+        <mxCell id="tap" parent="1" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=26;fillColor=#FFFFFF;strokeColor=#C7D4E1;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="620" y="916" width="550" height="138" />
+        </mxCell>
+        <mxCell id="shape-73" parent="tap" vertex="1" value="" style="shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#F1EBFC;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="18" y="15" width="44" height="44" />
+        </mxCell>
+        <mxCell id="shape-74" parent="shape-73" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="10" y="12" width="3" height="3" />
+        </mxCell>
+        <mxCell id="shape-75" parent="shape-73" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="16" y="12" width="19" height="3" />
+        </mxCell>
+        <mxCell id="shape-76" parent="shape-73" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="10" y="21" width="3" height="3" />
+        </mxCell>
+        <mxCell id="shape-77" parent="shape-73" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="16" y="21" width="13" height="3" />
+        </mxCell>
+        <mxCell id="shape-78" parent="shape-73" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="10" y="30" width="3" height="3" />
+        </mxCell>
+        <mxCell id="shape-79" parent="shape-73" vertex="1" value="" style="shape=rectangle;rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#6640AD;strokeColor=none;strokeWidth=2;collapsible=0;">
+          <mxGeometry as="geometry" x="16" y="30" width="17" height="3" />
+        </mxCell>
+        <mxCell id="shape-80" parent="tap" vertex="1" value="tap  ·  Optional trace analysis" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#16314E;fontSize=23;fontStyle=1;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="76" y="16" width="449" height="40" />
+        </mxCell>
+        <mxCell id="shape-81" parent="tap" vertex="1" value="Normalize Linux and Windows tmon records" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="68" width="510" height="27" />
+        </mxCell>
+        <mxCell id="shape-82" parent="tap" vertex="1" value="Compare runtimes using a common schema" style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;strokeColor=none;fillColor=none;fontFamily=Arial;fontColor=#384F66;fontSize=19;fontStyle=0;spacing=0;resizable=1;collapsible=0;">
+          <mxGeometry as="geometry" x="20" y="96" width="510" height="27" />
+        </mxCell>
+        <mxCell id="flow-evidence-analysis" parent="1" edge="1" source="evidence" target="analysis" value="Verified campaign data" style="exitX=0.2412280701754386;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#50667C;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#50667C;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="112" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="flow-evidence-tap" parent="1" edge="1" source="evidence" target="tap" value="Accepted tmon traces" style="exitX=0.7587719298245614;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;endArrow=block;endFill=1;endSize=7;strokeColor=#50667C;strokeWidth=2.5;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#50667C;labelBackgroundColor=#FFFFFF;dashed=0;dashPattern=4 3;rounded=0;html=0;">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="-108" y="0" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

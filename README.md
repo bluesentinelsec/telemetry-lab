@@ -2,14 +2,24 @@
 
 A reproducible laboratory for measuring how a program's **build configuration**
 (its language runtime and C library) shapes the endpoint telemetry it emits and
-the detection rules it triggers, when its **behavior is held constant**.
+the detection rules it triggers when the **requested behavior is held constant**.
 
-The same behavior is implemented in C, C++, Go and Rust and built in eight
-configurations per operating system. Each build is run on disposable Linux and
-Windows hosts, its telemetry is recorded, and unmodified off-the-shelf detection
-rules (Falco on Linux; Sigma rules evaluated by Hayabusa over Sysmon on Windows)
-are scored against it. One command runs the whole experiment unattended and
-archives the evidence; a second set of commands analyzes it.
+Each platform has eight build configurations across C, C++, Go and Rust.
+Disposable Linux and Windows hosts record telemetry and test unmodified
+detection rules. Linux uses Falco. On Windows, Hayabusa evaluates Sigma rules
+against Sysmon events. One command runs the experiment unattended and archives
+the evidence for analysis.
+
+## Experiment data flow
+
+[![GitHub Actions builds the programs. The campaign controller provisions Linux and Windows EC2 hosts. The hosts send primitive traces and composite detection results to S3 for verification and analysis.](docs/architecture.svg)](docs/architecture.svg)
+
+[Full-size diagram](docs/architecture.svg) · [Download the draw.io source](docs/architecture.drawio?raw=true)
+
+The [campaign analysis](scripts/analysis/README.md) uses the verified archive
+to compare telemetry and detection outcomes across builds. For a separate
+comparison of primitive traces, [`tap`](tap/README.md) normalizes accepted
+`tmon` records from both operating systems.
 
 ## What is measured
 
@@ -67,7 +77,7 @@ npx cdk bootstrap        # once per AWS account and region
 ### 2. Run the experiment unattended
 
 ```sh
-python3 scripts/campaign.py start --release v0.9.0 --repetitions 200 \
+python3 scripts/campaign.py start --release v0.11.0 --repetitions 200 \
     --linux-hosts 100 --windows-hosts 100
 ```
 
@@ -79,7 +89,7 @@ host per operating system (the default) takes days. A small run is a quick way
 to check an account end to end:
 
 ```sh
-python3 scripts/campaign.py start --release v0.9.0 --repetitions 2
+python3 scripts/campaign.py start --release v0.11.0 --repetitions 2
 ```
 
 ### 3. Watch progress and verify

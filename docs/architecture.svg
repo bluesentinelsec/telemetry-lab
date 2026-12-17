@@ -1,0 +1,490 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1080" viewBox="0 0 1200 1080" role="img" aria-labelledby="title desc">
+<title id="title">Telemetry lab experiment data flow</title>
+<desc id="desc">GitHub Actions builds the programs. The campaign controller freezes inputs in S3 and provisions Linux and Windows EC2 hosts. Each host records primitive telemetry and composite detection results. Verified evidence in S3 feeds campaign analysis. The optional tap tool reads accepted primitive traces.</desc>
+<g>
+<g>
+<g transform="translate(0.5,0.5)">
+<rect x="0" y="0" width="1200" height="1080" fill="#ffffff" stroke="none"/>
+</g>
+<g>
+<rect x="30" y="24" width="40" height="30" rx="7" ry="7" fill="#102842" stroke="none"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="16px">
+<text x="50" y="46">01</text>
+</g>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="84" y="49">Build and plan</text>
+</g>
+</g>
+<g>
+<rect x="260" y="38" width="910" height="2" fill="#dce5ee" stroke="none"/>
+</g>
+<g>
+<rect x="30" y="76" width="320" height="142" rx="14" ry="14" fill="#ffffff" stroke="#c7d4e1" stroke-width="2"/>
+</g>
+<g>
+<rect x="48" y="92" width="44" height="44" rx="10" ry="10" fill="#e9f2ff" stroke="none"/>
+</g>
+<g>
+<g fill="#1758AF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="21px">
+<text x="70" y="123.5">&lt;/&gt;</text>
+</g>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23px">
+<text x="104" y="124.5">GitHub Actions</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="50" y="169">C, C++, Go and Rust</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="50" y="197">Build and test 8 variants per OS</text>
+</g>
+</g>
+<g>
+<rect x="440" y="76" width="320" height="142" rx="14" ry="14" fill="#ffffff" stroke="#c7d4e1" stroke-width="2"/>
+</g>
+<g>
+<rect x="458" y="92" width="44" height="44" rx="10" ry="10" fill="#e9f2ff" stroke="none"/>
+</g>
+<g>
+<rect x="467" y="104" width="26" height="2" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<ellipse cx="474" cy="105" rx="3" ry="3" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<rect x="467" y="113" width="26" height="2" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<ellipse cx="486" cy="114" rx="3" ry="3" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<rect x="467" y="122" width="26" height="2" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<ellipse cx="477" cy="123" rx="3" ry="3" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23px">
+<text x="514" y="124.5">Campaign controller</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="460" y="169">campaign.py selects builds</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="460" y="197">and sets repetitions</text>
+</g>
+</g>
+<g>
+<rect x="850" y="76" width="320" height="142" rx="14" ry="14" fill="#ffffff" stroke="#c7d4e1" stroke-width="2"/>
+</g>
+<g>
+<rect x="868" y="92" width="44" height="44" rx="10" ry="10" fill="#e9f2ff" stroke="none"/>
+</g>
+<g>
+<path d="M 878 106 C 878 98 902 98 902 106 L 902 122 C 902 130 878 130 878 122 Z" fill="#e9f2ff" stroke="#1758af" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M 878 106 C 878 112 902 112 902 106" fill="none" stroke="#1758af" stroke-width="2" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23px">
+<text x="924" y="124.5">Amazon S3</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="870" y="169">Frozen bundles and tools</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="870" y="197">Run plan, seed and hashes</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 350 147 L 427.7 147" fill="none" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 437.2 147 L 427.7 151.75 L 427.7 142.25 Z" fill="#50667c" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#50667C" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="360" y="121" width="70" height="19" stroke-width="0"/>
+<text x="395" y="136.5">Bundles</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 760 147 L 837.71 147" fill="none" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 847.21 147 L 837.71 151.75 L 837.71 142.25 Z" fill="#50667c" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#50667C" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="777" y="121" width="56" height="19" stroke-width="0"/>
+<text x="805" y="136.5">Freeze</text>
+</g>
+</g>
+<g>
+<rect x="30" y="248" width="40" height="30" rx="7" ry="7" fill="#102842" stroke="none"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="16px">
+<text x="50" y="270">02</text>
+</g>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="84" y="273">Measure on EC2</text>
+</g>
+</g>
+<g>
+<rect x="30" y="298" width="1140" height="354" rx="16" ry="16" fill="#f2f6fa" stroke="#c7d4e1" stroke-width="2"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23px">
+<text x="52" y="338">Experiment runners</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" text-anchor="end" font-size="19px">
+<text x="1146" y="336">Randomize run order   •   Retry invalid attempts   •   Keep valid detection misses</text>
+</g>
+</g>
+<g>
+<rect x="52" y="360" width="538" height="270" rx="13" ry="13" fill="#ffffff" stroke="none"/>
+</g>
+<g>
+<rect x="52" y="360" width="538" height="58" rx="13" ry="13" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<rect x="52" y="392" width="538" height="26" fill="#1758af" stroke="none"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="24px">
+<text x="72" y="400">Linux</text>
+</g>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" text-anchor="end" font-size="19px">
+<text x="570" y="397.5">Debian 13</text>
+</g>
+</g>
+<g>
+<rect x="72" y="523" width="498" height="2" fill="#e3ebf2" stroke="none"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="72" y="466">13 primitives</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="72" y="493">Single behaviors</text>
+</g>
+</g>
+<g>
+<rect x="328" y="433" width="246" height="76" rx="10" ry="10" fill="#edf4ff" stroke="none"/>
+</g>
+<g>
+<g fill="#1758AF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="20px">
+<text x="340" y="464">tmon</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="340" y="493">eBPF kernel events</text>
+</g>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="72" y="572">89 composites</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="72" y="599">Active and control runs</text>
+</g>
+</g>
+<g>
+<rect x="328" y="539" width="246" height="76" rx="10" ry="10" fill="#edf4ff" stroke="none"/>
+</g>
+<g>
+<g fill="#1758AF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="20px">
+<text x="340" y="570">Falco</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="340" y="599">Container rule alerts</text>
+</g>
+</g>
+<g>
+<rect x="610" y="360" width="538" height="270" rx="13" ry="13" fill="#ffffff" stroke="none"/>
+</g>
+<g>
+<rect x="610" y="360" width="538" height="58" rx="13" ry="13" fill="#006d65" stroke="none"/>
+</g>
+<g>
+<rect x="610" y="392" width="538" height="26" fill="#006d65" stroke="none"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="24px">
+<text x="630" y="400">Windows</text>
+</g>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" text-anchor="end" font-size="19px">
+<text x="1128" y="397.5">Windows Server 2025</text>
+</g>
+</g>
+<g>
+<rect x="630" y="523" width="498" height="2" fill="#e3ebf2" stroke="none"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="630" y="466">13 primitives</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="630" y="493">Single behaviors</text>
+</g>
+</g>
+<g>
+<rect x="886" y="433" width="246" height="76" rx="10" ry="10" fill="#e4f6f3" stroke="none"/>
+</g>
+<g>
+<g fill="#006D65" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="20px">
+<text x="898" y="464">tmon</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="898" y="493">ETW kernel events</text>
+</g>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="630" y="572">56 composites</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="630" y="599">Active and control runs</text>
+</g>
+</g>
+<g>
+<rect x="886" y="539" width="246" height="76" rx="10" ry="10" fill="#e4f6f3" stroke="none"/>
+</g>
+<g>
+<g fill="#006D65" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="20px">
+<text x="898" y="570">Sysmon → Hayabusa</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="18px">
+<text x="898" y="599">Sigma rule matches</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 600 218 L 600 285.7" fill="none" stroke="#6640ad" stroke-width="2.5" stroke-miterlimit="10" stroke-dasharray="10 7.5"/>
+<path d="M 600 295.2 L 595.25 285.7 L 604.75 285.7 Z" fill="#6640ad" stroke="#6640ad" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#6640AD" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="374" y="250" width="202" height="19" stroke-width="0"/>
+<text x="475" y="265.5">AWS CDK deploys hosts</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 1010 218 L 1010 285.7" fill="none" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 1010 295.2 L 1005.25 285.7 L 1014.75 285.7 Z" fill="#50667c" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#50667C" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="862" y="250" width="133" height="19" stroke-width="0"/>
+<text x="929" y="265.5">Fetch and verify</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 284 471 L 315.7 471" fill="none" stroke="#1758af" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 325.2 471 L 315.7 475.75 L 315.7 466.25 Z" fill="#1758af" stroke="#1758af" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 284 577 L 315.7 577" fill="none" stroke="#1758af" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 325.2 577 L 315.7 581.75 L 315.7 572.25 Z" fill="#1758af" stroke="#1758af" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 842 471 L 873.71 471" fill="none" stroke="#006d65" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 883.21 471 L 873.71 475.75 L 873.71 466.25 Z" fill="#006d65" stroke="#006d65" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 842 577 L 873.71 577" fill="none" stroke="#006d65" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 883.21 577 L 873.71 581.75 L 873.71 572.25 Z" fill="#006d65" stroke="#006d65" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<rect x="30" y="682" width="40" height="30" rx="7" ry="7" fill="#102842" stroke="none"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="16px">
+<text x="50" y="704">03</text>
+</g>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="84" y="707">Archive and analyze</text>
+</g>
+</g>
+<g>
+<rect x="30" y="732" width="1140" height="104" rx="14" ry="14" fill="#102842" stroke="none"/>
+</g>
+<g>
+<rect x="52" y="762" width="44" height="44" rx="10" ry="10" fill="#2c4b69" stroke="none"/>
+</g>
+<g>
+<path d="M 62 776 C 62 768 86 768 86 776 L 86 792 C 86 800 62 800 62 792 Z" fill="#2c4b69" stroke="#ffffff" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M 62 776 C 62 782 86 782 86 776" fill="none" stroke="#ffffff" stroke-width="2" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="24px">
+<text x="112" y="779">Amazon S3 campaign archive</text>
+</g>
+</g>
+<g>
+<g fill="#D6E7F7" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="112" y="810">Traces, alerts, run logs and receipts</text>
+</g>
+</g>
+<g>
+<rect x="595" y="753" width="2" height="62" fill="#486582" stroke="none"/>
+</g>
+<g>
+<g fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22px">
+<text x="629" y="777">campaign.py verify</text>
+</g>
+</g>
+<g>
+<g fill="#D6E7F7" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="629" y="810">Check host receipts and write index.json</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 451 630 L 451 719.71" fill="none" stroke="#1758af" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 451 729.21 L 446.25 719.71 L 455.75 719.71 Z" fill="#1758af" stroke="#1758af" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#1758AF" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="471" y="673" width="201" height="19" stroke-width="0"/>
+<text x="572" y="688.5">Traces and Falco results</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 1009 630 L 1009 719.71" fill="none" stroke="#006d65" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 1009 729.21 L 1004.25 719.71 L 1013.75 719.71 Z" fill="#006d65" stroke="#006d65" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#006D65" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="782" y="673" width="208" height="19" stroke-width="0"/>
+<text x="886" y="688.5">Traces and Sigma results</text>
+</g>
+</g>
+<g>
+<rect x="30" y="916" width="550" height="138" rx="13" ry="13" fill="#ffffff" stroke="#c7d4e1" stroke-width="2"/>
+</g>
+<g>
+<rect x="48" y="931" width="44" height="44" rx="10" ry="10" fill="#f1ebfc" stroke="none"/>
+</g>
+<g>
+<rect x="58" y="956" width="6" height="9" rx="1" ry="1" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="67" y="948" width="6" height="17" rx="1" ry="1" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="76" y="941" width="6" height="24" rx="1" ry="1" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23px">
+<text x="106" y="962.5">Campaign analysis on AWS</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="50" y="1006">Compare event counts and detection outcomes</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="50" y="1034">Produce statistics, figures and a report</text>
+</g>
+</g>
+<g>
+<rect x="620" y="916" width="550" height="138" rx="13" ry="13" fill="#ffffff" stroke="#c7d4e1" stroke-width="2"/>
+</g>
+<g>
+<rect x="638" y="931" width="44" height="44" rx="10" ry="10" fill="#f1ebfc" stroke="none"/>
+</g>
+<g>
+<rect x="648" y="943" width="3" height="3" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="654" y="943" width="19" height="3" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="648" y="952" width="3" height="3" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="654" y="952" width="13" height="3" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="648" y="961" width="3" height="3" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<rect x="654" y="961" width="17" height="3" fill="#6640ad" stroke="none"/>
+</g>
+<g>
+<g fill="#16314E" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="23px">
+<text x="696" y="962.5">tap  ·  Optional trace analysis</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="640" y="1006">Normalize Linux and Windows tmon records</text>
+</g>
+</g>
+<g>
+<g fill="#384F66" font-family="Arial, Helvetica, sans-serif" font-size="19px">
+<text x="640" y="1034">Compare runtimes using a common schema</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 305 836 L 305 903.71" fill="none" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 305 913.21 L 300.25 903.71 L 309.75 903.71 Z" fill="#50667c" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#50667C" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="323" y="868" width="188" height="19" stroke-width="0"/>
+<text x="417" y="883.5">Verified campaign data</text>
+</g>
+</g>
+<g transform="translate(0.5,0.5)">
+<path d="M 895 836 L 895 903.71" fill="none" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+<path d="M 895 913.21 L 890.25 903.71 L 899.75 903.71 Z" fill="#50667c" stroke="#50667c" stroke-width="2.5" stroke-miterlimit="10"/>
+</g>
+<g>
+<g fill="#50667C" font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" font-size="17px">
+<rect fill="#FFFFFF" stroke="none" x="697" y="868" width="180" height="19" stroke-width="0"/>
+<text x="787" y="883.5">Accepted tmon traces</text>
+</g>
+</g>
+</g>
+</g>
+</svg>
