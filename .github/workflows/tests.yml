@@ -35,7 +35,7 @@ jobs:
 
       - name: Test
         working-directory: ttp-primitives/c
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --no-tests=error --timeout 30 --test-dir build -C Release --output-on-failure
 
   cpp:
     name: C++ (${{ matrix.os }})
@@ -57,7 +57,7 @@ jobs:
 
       - name: Test
         working-directory: ttp-primitives/cpp
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --no-tests=error --timeout 30 --test-dir build -C Release --output-on-failure
 
   go:
     name: Go (${{ matrix.os }})

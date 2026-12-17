@@ -66,7 +66,7 @@ class PrimitiveTests(unittest.TestCase):
         trace = self.observe("spawn")
         if WINDOWS:
             self.assertEqual(trace.children, ["cmd.exe"])
-            self.must_fail("spawn", ComSpec=str(self.work / "absent.exe"))
+            self.must_fail("spawn", COMSPEC=str(self.work / "absent.exe"))
         else:
             linux.check_spawn(self, trace)
 
@@ -138,13 +138,10 @@ class PrimitiveTests(unittest.TestCase):
             linux.check_pipe(self, trace, PAYLOAD)
 
     def network(self, name, *exchanges):
-        trace = self.observe(name)
         if WINDOWS:
-            size = sum(len(req) + len(resp) for req, resp in exchanges)
-            self.assertGreaterEqual(trace.written, size)
-            self.assertGreaterEqual(trace.read, size)
+            windows.check_network(self, self.binary(name), self.env, self.work, exchanges)
         else:
-            linux.check_network(self, trace, exchanges)
+            linux.check_network(self, self.observe(name), exchanges)
 
     def test_tcp_client(self):
         self.network("tcp_client", (PAYLOAD, b""))

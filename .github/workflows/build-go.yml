@@ -69,6 +69,7 @@ jobs:
             dist/${{ matrix.config }}
 
       - name: Check primitive behavior
+        timeout-minutes: 4
         run: python3 ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 
       - name: Upload verified primitives
@@ -130,6 +131,7 @@ jobs:
             dist/${{ matrix.config }}
 
       - name: Check primitive behavior
+        timeout-minutes: 4
         shell: pwsh
         run: python ttp-primitives/testing/test_primitives.py dist/${{ matrix.config }}
 

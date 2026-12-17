@@ -3,6 +3,7 @@ import ctypes as ct
 from ctypes import wintypes as w
 from dataclasses import dataclass, field
 from pathlib import PureWindowsPath
+import os
 import subprocess
 import time
 
@@ -58,7 +59,9 @@ def observe(test, binary, args, env, folder):
                 live.add(event.pid)
                 if data[0]:
                     kernel.CloseHandle(w.HANDLE(data[0]))
-                if event.pid != proc.pid:
+                if event.pid == proc.pid:
+                    handle = w.HANDLE(data[1])
+                else:
                     name = ct.create_unicode_buffer(32768)
                     length = w.DWORD(len(name))
                     check(kernel.QueryFullProcessImageNameW(w.HANDLE(data[1]), 0, name, ct.byref(length)))
@@ -70,7 +73,6 @@ def observe(test, binary, args, env, folder):
             elif event.kind == EXIT_PROCESS:
                 live.remove(event.pid)
                 if event.pid == proc.pid:
-                    handle = w.HANDLE(int(proc._handle))
                     mem = Memory(ct.sizeof(Memory))
                     check(psapi.GetProcessMemoryInfo(handle, ct.byref(mem), mem.cb))
                     result.peak = mem.peak
@@ -86,3 +88,40 @@ def observe(test, binary, args, env, folder):
         test.assertEqual(proc.returncode, 0, output)
         test.assertEqual(output, (b"", b""))
     return result
+
+
+def check_network(test, binary, env, folder, exchanges):
+    # Process I/O counters omit Winsock traffic. Capture only network metadata
+    # for the duration of this case and select TCP/IPv4 sends by payload PID.
+    session = f"PrimitiveTest-{os.getpid()}"
+    subprocess.run(["logman", "start", session, "-ets", "-p", "Microsoft-Windows-Kernel-Network",
+                    "-o", "network.etl"], cwd=folder, check=True, timeout=15)
+    try:
+        with subprocess.Popen([binary], cwd=folder, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE) as child:
+            try:
+                output = child.communicate(timeout=15)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                raise
+            test.assertEqual(child.returncode, 0, output)
+            test.assertEqual(output, (b"", b""))
+    finally:
+        subprocess.run(["logman", "stop", session, "-ets"], check=True, timeout=15)
+
+    # Event 10 fields are PID, size, destination/source IPv4 and ports.
+    script = r"""
+    $ErrorActionPreference = 'Stop'
+    Get-WinEvent -Oldest -Path .\network.etl | Where-Object Id -eq 10 | ForEach-Object {
+        $_.Properties.Value[0..5] -join ' '
+    }
+    """
+    rows = subprocess.check_output(["powershell", "-NoProfile", "-Command", script],
+                                   cwd=folder, timeout=20, text=True)
+    sends = []
+    for line in rows.splitlines():
+        pid, size, dst, src, dport, sport = line.split()
+        if int(pid) == child.pid:
+            test.assertEqual((src, dst), ("16777343", "16777343"))  # 127.0.0.1
+            sends.append(int(size))
+    test.assertEqual(sends, [len(data) for pair in exchanges for data in pair if data])
